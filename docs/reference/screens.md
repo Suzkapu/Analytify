@@ -19,12 +19,12 @@ Use the same Appearance panel as in Settings. Preview palette and background imm
 
 ## Mobile and desktop
 
-Use available space to choose the layout. A narrow desktop window can use the mobile navigation. Do not lose the current page, search, selected date or unsaved choices during a resize.
+Apply the [shared tile or list preference](../explanation/design.md#compact-mode) on every screen with repeated items. Use available space to choose the layout. A narrow desktop window can use the mobile navigation. Do not lose the current page, search, selected date or unsaved choices during a resize.
 
 | Area | Mobile and narrow windows | Desktop and wide windows |
 | --- | --- | --- |
 | Main navigation | Use a floating bottom bar with labelled icons for Stats, History, Playlists, Friends and More. More opens Sharing, Compare and Song League. | Use a fixed top bar with the wordmark on the left, destinations centred and Settings on the right. Show all seven destinations in mobile order when they fit. |
-| Header | The menu at the top left opens the full destination list. Centre the wordmark and keep Settings on the right. | Move trailing destinations into More before the labels collide. Switch to mobile navigation when the bar no longer fits. |
+| Header | The menu at the top left opens the shared sidebar with all destinations. Centre the wordmark and keep Settings on the right. | Move trailing destinations into More before the labels collide. Switch to mobile navigation when the bar no longer fits. |
 | Settings | Open a category as a page. | Show the category list beside its details when both fit. |
 | Feature notifications | Quiet bell at the right of the page title. Open a bottom sheet. | Same bell in the page header. Open a popover anchored to it. |
 | Back | Dismiss the active sheet, dialog or menu first. Then return to the previous level. | Escape closes the active overlay. In-app and browser Back follow the same history. |
@@ -71,7 +71,7 @@ Check access on the server for every read and change. If access expires, clear p
 | STATS-01 | Songs, Artists and Genres | Start on Songs. Give the first result a larger cover and title in its normal list position below search. Keep the period and date across tabs. Open the trend and values in a sheet on mobile or beside the list on desktop. |
 | STATS-02 | Calendar and comparison | Select actual saved dates. Explain when a second date is missing. Return to the same filtered list. |
 | HISTORY-01 | Listening history | Keep the plays in the main column and a small date picker to the side on desktop. Use a short date strip on mobile. Search or jump to a day, open play details and return to the same time. Mark gaps. |
-| LIBRARY-01 | Playlists | Show covers or a list on mobile and a single list on desktop. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
+| LIBRARY-01 | Playlists | Show tiles in Normal and rows in Compact on both devices. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
 | LIBRARY-02 | Playlist details | Songs, Artists, Albums and Analysis share one header. Start a copy, comparison or share from the selected playlist. |
 | FRIENDS-01 | Friends and requests | Show requests before contacts on mobile. Put contacts and their actions on the left and requests on the right on desktop. Place Add friend beside the contact count in the list header with a full touch target. Invite, respond, open a friend and manage contact. Explain what happens to separate shares. |
 | SHARE-01 | Private sharing | Put requests awaiting a response above active access. Group access by person and show who shares what with whom. Manage sent, received and pending access. Review an invitation before accepting. Confirm revocation. |

@@ -25,8 +25,14 @@ At 320, 390, 600, 1024 and 1440 widths and between them, try a three-digit rank,
 
 Return measured pairs, affected modes, width, proposed role or layout change and outstanding checks. Never infer measured contrast from a screenshot alone.
 
+## Review the shared design
+
+Use glass sparingly on navigation and controls. Check the final text over the busiest backdrop, including dots behind glass. Aim for 7:1 for normal text and 4.5:1 for large text. Report failures separately from the AA minimum below. Keep the cover and label in one bordered card. Use one panel with dividers for related rows. Check Normal tiles and Compact rows with the same data and one device-wide preference. Verify two, three and four items, wrapping and aligned group headings.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — UEN Design Principles & Patterns pp. 6–29 on perception and grouping. Prototyping pp. 53–68 on colour, type and grids. Design und Prototyping mit Figma pp. 35–39. WDP3 CSS pp. 74–89, 105–110.
 
 [W3C · Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [MDN · Grid accessibility](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Accessibility)
+
+[Apple · Materials](https://developer.apple.com/design/human-interface-guidelines/materials) · [Apple · Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) · [Nielsen Norman Group · Glassmorphism](https://www.nngroup.com/articles/glassmorphism/) · [Nielsen Norman Group · Cards](https://www.nngroup.com/articles/cards-component/)

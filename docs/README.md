@@ -8,7 +8,7 @@ Analytify is still being planned. Start with [what you can do with your music](e
 - [Features](reference/features.md) covers the pages, what happens when you click something and what you can do next.
 - [Why these flows?](explanation/decisions/README.md) explains the choices around login, comparisons, sharing and weekly picks.
 - [Song League](reference/song-league.md) explains what counts as a discovery and where the points come from.
-- [Design](explanation/design.md) covers the layout, colour scheme and the next checks in [Figma](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=44-985).
+- [Design](explanation/design.md) covers the layout, colour scheme and the next checks in [Figma](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=74-3997). Start at [mobile Login](https://www.figma.com/proto/6wZ4lNqx127uZ0ut9rmMZN/Analytify?page-id=74%3A3997&node-id=78-548&starting-point-node-id=78%3A548&scaling=scale-down) or [desktop Login](https://www.figma.com/proto/6wZ4lNqx127uZ0ut9rmMZN/Analytify?page-id=74%3A3997&node-id=78-900&starting-point-node-id=78%3A900&scaling=scale-down).
 - [Privacy](reference/privacy.md) and [notifications](reference/notifications.md) cover what you choose to share and which device receives updates.
 - [Walk through the features](how-to/test.md#feature-walkthroughs) when reviewing a design or testing the app.
 

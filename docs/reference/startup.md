@@ -27,10 +27,12 @@ These timings describe the 2.7-second previews. They set no minimum loading time
 
 Use the active accent for the A, bolt, branches, edge, impact light, bars and dots. Derive brighter tints for the hot core and darker shades for the bars from that accent. Keep those colours in the shared scheme. The repository artwork uses the default green. In the app, use the accent for the current palette and background.
 
-| Figma reference | Accent on Dark | Mobile | Desktop |
+| Figma reference | Accent in preview | Mobile | Desktop |
 | --- | --- | --- | --- |
-| [Spotify](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=10-500) | `#1ED760` | [Portrait](../assets/brand/startup/spotify-mobile.mp4) | [Landscape](../assets/brand/startup/spotify-desktop.mp4) |
-| [Iris](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=10-870) | `#BA90FF` | [Portrait](../assets/brand/startup/iris-mobile.mp4) | [Landscape](../assets/brand/startup/iris-desktop.mp4) |
+| [Spotify](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=76-191) | `#1ED760` | [Portrait](../assets/brand/startup/spotify-mobile.mp4) | [Landscape](../assets/brand/startup/spotify-desktop.mp4) |
+| [Iris](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=76-191) | `#BA90FF` | [Portrait](../assets/brand/startup/iris-mobile.mp4) | [Landscape](../assets/brand/startup/iris-desktop.mp4) |
+
+The Iris clip uses the earlier violet. The current Dark accent in Foundations is `#CCADFF`.
 
 Each clip contains one bright lightning strike. The table above describes the sequence without playback. The videos are visual references. Resolve the colours from the theme at runtime so a palette change never needs another video.
 

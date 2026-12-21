@@ -22,8 +22,14 @@ For a ranking row, keep cover navigation separate from row expansion. Record eac
 - Verify representative instances on two screens and in a nested component. Switch modes, check that the shared change propagates and confirm local labels and icons survive. Investigate detached copies, overrides and pinned modes before resetting anything.
 - For a published library, distinguish changes in the source file from updates applied in consuming files. Report pending library updates. Publishing requires its own authorisation.
 
+## Review the shared design
+
+Start with the [two Login flows](../../../docs/explanation/design.md#try-the-figma-prototype). Keep reference images on 01, main components and variables on 00 and linked screen instances on 02. Reuse one layout per structure and one panel with properties for copy changes. Check the phone at 402 × 874, then resize and check the wide layout. Exercise every palette, both densities and a category change. Preserve selection when changing density. Record simulated actions and unlinked destinations explicitly.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — UEN Prototyping pp. 8–13, 19–26, 41–51, 69–74. Design und Prototyping mit Figma pp. 13–22, 25–35, 40–42, 47–56.
 
 [Figma · Auto layout](https://help.figma.com/hc/en-us/articles/360040451373-Guide-to-auto-layout) · [Figma · Variables](https://help.figma.com/hc/en-us/articles/15339657135383-Guide-to-variables-in-Figma) · [Figma · Component properties](https://help.figma.com/hc/en-us/articles/5579474826519-Explore-component-properties) · [Figma · Main components](https://help.figma.com/hc/en-us/articles/360038665934-Edit-main-components)
+
+[Apple · Materials](https://developer.apple.com/design/human-interface-guidelines/materials) · [Apple · Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) · [Nielsen Norman Group · Glassmorphism](https://www.nngroup.com/articles/glassmorphism/) · [Nielsen Norman Group · Cards](https://www.nngroup.com/articles/cards-component/)

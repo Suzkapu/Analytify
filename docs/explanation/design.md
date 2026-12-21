@@ -1,10 +1,19 @@
-# How should Stats feel to use?
+# Login and Stats
 
-Start with a list you can search. If you know the song, you should be able to find it, see where it was last week and get back to the same spot without leaving the list.
+## Try the Figma prototype
+
+Start at [Mobile Login · 402 × 874](https://www.figma.com/proto/6wZ4lNqx127uZ0ut9rmMZN/Analytify?page-id=74%3A3997&node-id=78-548&starting-point-node-id=78%3A548&scaling=scale-down) or [Desktop Login · 1320 × 944](https://www.figma.com/proto/6wZ4lNqx127uZ0ut9rmMZN/Analytify?page-id=74%3A3997&node-id=78-900&starting-point-node-id=78%3A900&scaling=scale-down). Both use German labels and sample data.
+
+1. Click **Bearbeiten** to cycle through Spotify → Ocean → Iris → Ember → Evergreen → Spotify. The pencil only changes the accent for this review.
+2. Choose **Mit Spotify verbinden** to jump to Stats. This simulates a successful return. The [planned login flow](../reference/screens.md#first-visit) includes setup, consent and recovery.
+3. Switch between Songs, Artists and Genres. Choose a rank. The phone opens a sheet. The desktop updates the panel on the right. Try rank three to see a drop.
+4. Open the gear and select **Kompakt**. Check the same ranking as a list, then switch back to **Normal**. Try another background independently of the accent. Close the panel with **×** or click outside it.
+
+Search offers one example result. The period, date, comparison, refresh and notification controls show sample information. Other destinations and the legal link are placeholders. This preview has no Spotify connection, free-text search, saved settings or live data.
 
 ## First screen
 
-Use the expandable list from direction 07 in the [Discovery Lab](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=44-985) as the starting point. Borrow the before and after labels from 12 and the rank history from 13. This is a proposal for the next prototype.
+Keep the ranking in view. Give first place more space in the same ranking. Someone looking for #87 should be able to search immediately.
 
 Read the screen from top to bottom.
 
@@ -14,8 +23,6 @@ Read the screen from top to bottom.
 4. **Search** followed by the ranking. Keep the first results visible on a phone.
 5. **Rank, cover, title and artist**. Put the change beside the rank or below the title if space is tight. Let long titles wrap.
 6. **Song details** with “Up 12 places, from #18 to #6”, the graph and an option to read the values by date. Close the sheet or side panel to return to the same song.
-
-Keep the cover poster and large typography from 08 and 10 as ideas for a separate recap. A returning user looking for #87 should get to the list immediately.
 
 ## Use the same actions everywhere
 
@@ -28,7 +35,15 @@ Keep the cover poster and large typography from 08 and 10 as ideas for a separat
 
 ## Shared Figma components
 
-Use the current design system as the starting point. Course examples can help explain grouping, hierarchy and contrast. Revisit their visual choices when the content, devices or platform conventions change.
+Open the [Analytify file](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=74-3997).
+
+- [00 · Foundations](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=76-191) contains the colour matrix, type styles, wordmark, icons and main components. Edit palette values in Background and their semantic aliases in Theme. Use Layout for spacing and radii. Keep instances free to inherit modes.
+- [01 · Sketches](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=74-3996) contains 18 reference images. The current density rules below take precedence over older sketches.
+- [02 · High Fidelity](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=74-3997) contains one Login and one Stats frame per device. Change the shared Login content, navigation, ranking, history chart or panel in Foundations. Use text, visibility and icon properties for differences in content. Reuse a single panel for messages. Add a new layout only when the structure changes.
+
+Density selects tiles or rows. Ranking supplies the category and text for both layouts. Selection identifies the rank shown in the shared chart. Keep these independent. The sidebar, mobile bars and desktop bar share destinations. Use the sidebar as the full menu on narrow screens.
+
+Course examples can help explain grouping, hierarchy and contrast. Revisit their visual choices when the content, devices or platform conventions change.
 
 | What changes? | Where to change it |
 | --- | --- |
@@ -47,7 +62,7 @@ Use one mobile design for Android and iOS. Respect the platform’s safe areas, 
 - use the active colour scheme for every UI colour, including icons, charts, focus, shadows, gradients, overlays and disabled states. Define values centrally and use named roles everywhere else
 - add a missing role to the scheme and check it in all 20 combinations. Keep individual colour values out of user settings
 - changing appearance must keep the selection, search, scroll position and focus
-- aim for WCAG AA with at least 4.5:1 for normal text and 3:1 for large text and relevant controls. Always include a symbol, label or pattern where colour carries meaning
+- target AAA text contrast of 7:1 for normal text and 4.5:1 for large text. Check essential control boundaries and chart marks at 3:1. Always include a symbol, label or pattern where colour carries meaning
 
 ### Glass and motion
 
@@ -76,13 +91,15 @@ On a cold start, a single lightning strike follows the open line through the A. 
 
 ### Compact mode
 
-Use large tiles for grouped choices by default. **Settings → Appearance → Compact mode** switches tile groups to lists on this device. Keep group names, order, actions, current values, focus and scroll position. Keep text scaling and touch targets usable in both modes.
+Use one device preference in **Settings → Appearance**. Normal shows large tiles by default. Compact shows the same items as list rows. Apply the choice immediately to every eligible collection, including the next screen opened. Remember it on this device. Keep group names, order, actions, current values, focus and scroll position. Keep text scaling and touch targets usable in both modes.
 
 Group related settings by task. On wide screens, align neighbouring headings and give the tile groups below them the same total height. Let the tallest content set the height for each band. Two tiles can fill the height of four in the next group. Start the next heading below both groups.
 
 For three tiles, place one tall tile beside two stacked tiles. Preserve reading and keyboard order. Reflow when permissions, text size or available width change. A single tile spans the row. When groups stack on a phone, let each use its natural height. Fall back to a single column when the labels need more room. Apply these rules to Settings and Legal & Privacy.
 
-Apply the same preference to mobile playlists, with a view switch beside the active filter. Desktop playlists always use rows. Keep rankings and listening history in order in both modes. See the [screen map](../reference/screens.md#mobile-and-desktop).
+Apply this to rankings, history, playlists and tracks, contacts and requests, shares, comparison results, league recommendations and standings, settings, legal topics and admin collections. Keep ranks and plays in order. On desktop, playlists can use wide single-column tiles. Keep the active filter in both views. Avoid separate page switches.
+
+Keep single actions, login, forms, charts, playback controls and navigation in their own layout. A calendar stays a calendar. Change the results beneath it. See the [screen map](../reference/screens.md#mobile-and-desktop).
 
 ## Logo and wordmark
 
@@ -101,16 +118,6 @@ The standalone A is the app symbol. In the wordmark it is the first letter of An
 
 ## Next design checks
 
-Treat the sketches as the layout reference and Figma as a source of palette values and component studies. Keep the chosen screen behaviour when revisiting older studies.
-
-The previous Figma review recorded 37 colour pairs across 20 combinations. These measurements describe the reviewed designs. Repeat them when the components change.
-
-| Previous finding | What to try |
-| --- | --- |
-| The inner focus ring missed 3:1 on all 20 primary and destructive fills. The lowest ratios were 1.22:1 and 1.05:1. | Move the ring outside with a gap. Check scroll edges, dialogs and tinted surfaces. |
-| The chart colours missed 3:1 against each other in 17 combinations. | Label the lines directly and use different markers and line patterns. |
-| The two ranking rows overlap in purpose. | Compare [Ranking](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=4-30) and [Ranked Row](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=25-113) with the same long title, missing cover and expanded details. Keep one shared row. |
-
-Use shared assets with editable labels, icons and states. Check that changing variants keeps the content and that nested instances follow the parent theme. Check the imported reference frame for a remaining fixed colour. Start with the button and ranking row. Record their reading order, minimum size, keyboard actions and what changes when space runs out.
+Across all 20 palette and background combinations, the lowest measured ratios on solid fills were 8.01:1 for primary text, 7.70:1 for muted text and 7.06:1 for text on the accent. The first two checks covered background, surface, raised and accent surface. Repeat after changing a role. Check the actual composited glass over dots, focus rings, badges and chart markers separately before making any accessibility claim.
 
 Try the [walkthroughs](../how-to/test.md#feature-walkthroughs) at 320, 390, 600, 1024 and 1440 pixels and between those widths. Check the mobile keyboard, larger text, screen reader, reduced motion and focus order on the running app once available.
