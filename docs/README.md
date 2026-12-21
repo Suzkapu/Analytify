@@ -12,4 +12,6 @@ Analytify is still being planned. Start with [what you can do with your music](e
 
 ## Project
 
-[Roadmap](../ROADMAP.md) · [Platforms](reference/platform-support.md) · [Architecture](explanation/architecture.md) · [Tech stack](reference/tech-stack.md) · [Backend](explanation/backend.md) · [Server operations](how-to/server-operations.md) · [Backup and recovery](how-to/backup-and-recovery.md)
+Start with the [version milestones](../ROADMAP.md). See [build checks](how-to/build.md), [testing](how-to/test.md) and [releases](how-to/release.md) for how a patch reaches users.
+
+[Platforms](reference/platform-support.md) · [Architecture](explanation/architecture.md) · [Tech stack](reference/tech-stack.md) · [Backend](explanation/backend.md) · [Server operations](how-to/server-operations.md) · [Backup and recovery](how-to/backup-and-recovery.md)

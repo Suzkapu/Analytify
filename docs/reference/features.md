@@ -9,7 +9,10 @@ These are the plans for Analytify. Start with the [first visit](../tutorials/get
 - preview a [palette and background](../explanation/design.md) on sample playlists and genre stats. Start with Spotify + Dark
 - show the terms, privacy information and permissions before connecting Spotify
 - ask for playlist write access when someone chooses to save a playlist
-- keep **Use your own Spotify app** under connection options. Explain where to enter the public client ID. Never ask for a client secret
+- on the first connection, explain how to register a Spotify application, show the callback address for this platform and ask for the client ID once. Never ask for a client secret
+- use Spotify login with PKCE. After a successful return, save the client ID locally and keep the session credentials separate
+- on later visits, restore the session or offer **Connect Spotify** with the saved ID. Signing out keeps the ID. **Remove connection settings** clears it on this device
+- check [public access and storage permissions](../explanation/decisions/README.md#which-data-can-we-use) before offering this setup publicly
 - allow finishing login on another device. Verify the same Spotify account before replacing the client ID
 - while restoring a session, wait for the account check before showing any personal data
 - if login is cancelled, keep the theme and let the user try again. If access expires, show **Reconnect Spotify**
@@ -17,6 +20,8 @@ These are the plans for Analytify. Start with the [first visit](../tutorials/get
 - ask the user to sign in or register with Analytify when they choose an online feature that needs it
 
 ## Stats
+
+Show the current ranking as soon as Spotify returns it. A saved ranking records where songs or artists placed on a given date. History records individual plays. Having one does not mean the other is available.
 
 - start with **Songs → 4 weeks** and the latest available ranking. Show when it was saved and allow a manual refresh
 - switch between Songs, Artists and Genres without losing the date, period or comparison
@@ -161,6 +166,15 @@ For example, comparing A, B, B, C with B, C, D gives two songs in common, one un
 Create or join a league, recommend one discovery a week and see how it ranks with the others. See [weekly picks, scoring and membership](song-league.md).
 
 ## User settings
+
+### Sync and automatic collection
+
+- leave both off by default. Opening Stats or History can refresh the current device directly
+- **Sync** lets you select permitted rankings and plays to keep across devices. Preview the first upload before confirming
+- **Automatic collection** lets an authorised service collect new results while the app is closed. Show the data needed for each job and let the user stop it independently
+- show pending transfers separately from missed collection windows. Sync can copy an existing ranking but cannot recreate a day that was never collected
+
+### Account and device
 
 - open your profile to change appearance, manage connections, sync, automatic updates, notifications and blocked accounts
 - show which settings apply to this device and which apply to the account

@@ -1,9 +1,9 @@
 # Testing requirements
 
-These requirements are still being worked on.
+These are planned checks. See the [build plan](build.md) for when each job runs.
 
 - Use test-driven development: write tests before production code.
-- Tests should cover everything.
+- Cover the successful flow, cancellation, missing data and recovery for each feature.
 - Use `cargo test` and use `dioxus-test` for some GUI tests.
 
 - Use GitHub Actions to run tests and build public-project releases, including Apple builds on macOS runners. Apple signing and distribution still need setup.
@@ -14,9 +14,28 @@ These requirements are still being worked on.
 
 ## Test layers
 
-- **Unit tests:** very fast; run on every build.
-- **Integration tests:** run on every push.
-- **System tests:** run on pull requests when trying to merge into main.
+- **Unit tests:** run on every code build.
+- **Integration tests:** run on every code push.
+- **System tests:** run on code PRs targeting main and on release candidates.
+
+## Before 0.1.0
+
+Use two devices, two sample accounts and a controllable clock. Run the same collection twice to catch duplicates. Record live provider and device checks separately from tests with sample data.
+
+| Check | Expected result |
+| --- | --- |
+| Sign in, restart, sign out and reconnect | Enter the client ID once. A cancelled login or an expired session never exposes another account’s data. |
+| Disconnect the Analytify server | The client can still refresh directly from Spotify. With no network, only permitted saved data is shown with its date. |
+| Save zero, one and two rankings for the same period | Show the current list when available. Offer comparison only with two distinct dates. A missing date never counts as a new entry. |
+| Enable sync on a second device and interrupt the first transfer | Retry to get the same ranks and plays on both devices. Keep separate listens of the same track. |
+| Delete a synced entry while one device is offline | Reconnecting the older device keeps the entry deleted. |
+| Enable collection with sync off, close the app and restart the worker mid-run | Retrieve the result once on reopening. Unrelated local data stays on the device. |
+| Disable collection with sync on, then revoke access during a retry | No new scheduled requests run. Sync of other permitted data remains independent. |
+| Upgrade an earlier patch and rehearse a restore | Compare account ownership, dates, ranks and individual plays using the [recovery plan](backup-and-recovery.md). |
+
+## Before each later milestone
+
+Repeat earlier checks affected by the change. Use the [roadmap](../../ROADMAP.md) to select the relevant walkthroughs below. For 0.8.0 record performance on every target, for 0.9.0 rehearse the [release and rollback](release.md), and for 1.0.0 repeat the full matrix with the release artifacts.
 
 ## Feature walkthroughs
 
