@@ -55,6 +55,14 @@ Keep the background neutral. Use a subtle translucent surface and a fine edge on
 
 Let a few small accent dots drift behind the interface, including behind glass panels. Keep text, badges and controls legible throughout the movement. Use one shared panel with subtle row dividers for each list, including friends, requests, rankings, plays and playlists. Keep requests above active shares.
 
+### Cards and headings
+
+- Give standalone items and groups the same fine outline and corner radius. Keep a playlist cover and its title inside one card with a single activation target. Use the same treatment for each source in Compare. Give grouped rows a shared outline and internal dividers. Leave page titles and explanatory text free of borders.
+- Put **Add friend** beside the contact count in the Friends list header on both layouts. Keep Accept and Decline with the incoming request. Let the header wrap when text grows.
+- Use a semibold title on a stable surface below the cover. Give secondary details a quieter colour with at least 4.5:1 contrast for normal text. Allow long titles to wrap. Keep the action and label together as the card grows.
+
+See [Apple on typography](https://developer.apple.com/design/human-interface-guidelines/typography), [Apple on toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) and [Nielsen Norman Group on cards](https://www.nngroup.com/articles/cards-component/).
+
 ### Startup
 
 On a cold start, centre the large A in the selected accent. A single bolt enters from the top, follows the open line in the symbol and lands about a third of the way across the bottom. Adjust its angle to the viewport. The upper trail fades before impact. Briefly brighten the surrounding surface at impact, then let equaliser bars rise from the bottom and settle as the pulse spreads out from the strike.
