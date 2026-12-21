@@ -18,6 +18,12 @@ Example: background work falls behind while HTTP requests still succeed. Check t
 
 Return release evidence, untested targets, stop conditions, recovery steps and remaining risks. Never infer a successful deployment from a green build.
 
+## Release evidence
+
+Require the complete unit, integration and system results for every major and minor release against the exact artifact revision. Verify [manual GitHub controls](../../../docs/how-to/github-actions.md) use the same release gates. Run independent packaging and compatible deployments in parallel. Queue conflicting changes to one resource. Check backup creation, isolated restore and rollback separately.
+
+Review the [legal evidence](../analytify-legal/SKILL.md) and [licence and storage checks](../analytify-foss/SKILL.md). Distinguish machine-collected evidence from human decisions.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — TCD3 CI-CD pp. 6–9 and Deployment & Monitoring pp. 2–14.

@@ -16,6 +16,8 @@ Start with the [version milestones](../ROADMAP.md). See [build checks](how-to/bu
 
 [Platforms](reference/platform-support.md) · [Architecture](explanation/architecture.md) · [Tech stack](reference/tech-stack.md) · [Backend](explanation/backend.md) · [Server operations](how-to/server-operations.md) · [Backup and recovery](how-to/backup-and-recovery.md)
 
+[Run operations from GitHub](how-to/github-actions.md) · [Workflow combinations](how-to/test.md#replay-every-workflow) · [Third-party notices](reference/third-party-notices.md)
+
 ## Which skill fits the task?
 
 The [project skills](../.agents/skills/) combine course material with external references. Pick the ones that help with the current question. Each skill links to its project context and gives an example. Use the names below to request a specific review.
@@ -28,6 +30,8 @@ The [project skills](../.agents/skills/) combine course material with external r
 | Does it work with a keyboard, touch and a screen reader? | [$analytify-accessibility](../.agents/skills/analytify-accessibility/SKILL.md) |
 | Is the ranking, percentage or chart meaningful? | [$analytify-statistics](../.agents/skills/analytify-statistics/SKILL.md) |
 | Who owns the state and what survives a retry? | [$analytify-rust-architecture](../.agents/skills/analytify-rust-architecture/SKILL.md), [$analytify-sync](../.agents/skills/analytify-sync/SKILL.md) |
+| Does the feature meet Spotify, EU and Austrian requirements? | [$analytify-legal](../.agents/skills/analytify-legal/SKILL.md) |
+| Can we ship the dependency and keep optional storage off? | [$analytify-foss](../.agents/skills/analytify-foss/SKILL.md) |
 | Who can see data after a permission changes? | [$analytify-privacy](../.agents/skills/analytify-privacy/SKILL.md) |
 | Which tests catch a regression and what should they isolate? | [$analytify-testing](../.agents/skills/analytify-testing/SKILL.md), [$analytify-test-doubles](../.agents/skills/analytify-test-doubles/SKILL.md) |
 | Which changes are risky and which checks need to run? | [$analytify-code-review](../.agents/skills/analytify-code-review/SKILL.md), [$analytify-ci](../.agents/skills/analytify-ci/SKILL.md) |

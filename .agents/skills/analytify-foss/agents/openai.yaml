@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · FOSS and local defaults"
+  short_description: "Audit licences, source delivery and optional storage"
+  default_prompt: "Use $analytify-foss to audit a release for licence compatibility and first-visit storage."

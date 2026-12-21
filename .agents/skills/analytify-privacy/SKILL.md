@@ -16,6 +16,10 @@ Map actor, verified account, resource, action, purpose, recipient and lifetime. 
 
 Example: revoking a playlist share must stop future reads and scheduled updates. Explain that a separately saved Spotify copy can remain. Report action, expected policy, observed evidence and remaining exposure. Mark unverified provider or legal questions explicitly.
 
+## First visit
+
+Check [device access before interaction](../../../docs/reference/privacy.md#first-visit-without-a-blanket-cookie-banner), after refusal and after withdrawal. Local storage also needs review. Keep optional traffic off until a deliberate choice. Refer contractual and statutory questions to the [legal review](../analytify-legal/SKILL.md) and dependency defaults to the [FOSS review](../analytify-foss/SKILL.md).
+
 ## Sources
 
 Course basis (PDF page numbers where given) — UEN Design Principles & Patterns pp. 69–79, 89–94 on constraints, mental models and deceptive choices. Technical security controls come from the external references.

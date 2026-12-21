@@ -14,6 +14,12 @@ Start with [the project plan](../../../docs/how-to/test.md) and the actual mater
 5. Give each test an independent setup and a descriptive name. Follow Arrange → Act → Assert. Prefer one focused assertion. Keep unrelated behaviours separate. Keep examples readable even if setup repeats. Control time, account, locale, data and cleanup.
 6. Run the exact case alone, then its suite with normal parallelism when available. Verify the runner selected the intended test. Report pass, failure, skipped, blocked and unrun separately.
 
+## Complete workflow coverage
+
+Use the [scenario matrix](../../../docs/how-to/test.md#replay-every-workflow). Give every flow a stable ID, fixture, reset and observable outcome. Enumerate the complete finite set of reachable combinations per flow and test rejected transitions separately. Include role, permission, platform, connectivity, missing data and cross-feature state. Explain exclusions. Check Back, cancellation, retry, restart and account changes.
+
+Every push needs all unit tests. Every major and minor release must reconcile all unit, integration and system cases against actual results. Split by measured runtime using isolated fixtures. A small PR sample or manual rerun of one suite cannot establish complete coverage.
+
 ## Worked case
 
 | Layer | Given and action | Observable result |

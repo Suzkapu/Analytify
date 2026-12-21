@@ -16,6 +16,13 @@ Start with the event, changed paths and dependency graph. Check the planned targ
 
 Exercise a Markdown edit, a Markdown plus Rust edit, a shared theme change, a failing ARM build and a failed change detector. Report expected jobs, actual status, artifact provenance and checks that still require devices. Separate estimated times from measured runs.
 
+## Required checks and operator controls
+
+- Start the full unit suite on every push, including docs and tags, without waiting for path detection. Test the actual pushed revision. Check for suppressed events and automation-created commits. Cancel only redundant PR work.
+- For major and minor releases require all unit, integration and system cases, including cross-feature combinations. Reconcile expected IDs against shard results. Missing, empty or cancelled required suites cannot pass. Preserve stricter checks in the build plan.
+- Draw the dependency graph. Run independent jobs concurrently, start each system shard as soon as its own target is ready and prevent contention with isolated fixtures. Compare wall time, queue, setup, cold and warm cache runs and slowest shard. Never trade required coverage for speed.
+- Verify every automated repository operation against the [GitHub controls](../../../docs/how-to/github-actions.md). Require a manual entry on the default branch calling the same jobs. Check inputs, least privilege, output and safe retries for scheduled backups, tests and deployment. Use a resource-specific queue for incompatible writes.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — TCD3 CI-CD pp. 2–9, 17–19, 20–36 on pipelines, artifacts, jobs and strategies.

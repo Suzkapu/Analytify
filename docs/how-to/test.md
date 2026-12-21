@@ -14,9 +14,29 @@ These are planned checks. See the [build plan](build.md) for when each job runs.
 
 ## Test layers
 
-- **Unit tests:** run on every code build.
-- **Integration tests:** run on every code push.
-- **System tests:** run on code PRs targeting main and on release candidates.
+- **Unit tests:** run in parallel on every push, including documentation and tags.
+- **Integration tests:** run on every code push and in full for every major and minor release.
+- **System tests:** run on code PRs targeting main, release candidates and all releases including every major and minor version.
+
+## Replay every workflow
+
+Maintain a scenario list per feature from [the feature requirements](../reference/features.md). Every flow needs a start state, goal, reproducible sample data, steps, expected result, side effects, way back and reset. Give each case a stable ID for the [GitHub test form](github-actions.md). Include deep links and handoffs between features.
+
+1. Enumerate the relevant states for each flow. Include platform and input method, session and role, connectivity, data availability, permissions, sync, collection and notification choices. Document why a dimension is irrelevant or a state is impossible. Test attempts to enter forbidden states as rejection cases.
+2. Generate every reachable combination of those states. Cover transitions as well as static screens. Exercise forward, Back, cancel, retry, interruption, restart, permission withdrawal and account switch at meaningful steps. For repeated actions check zero, once, twice and the relevant limit.
+3. Check what the user sees, focus, preserved choices, data written or sent, and available recovery. Use realistic tasks without button hints. Record independent completion, confusion and assistance separately from automated correctness.
+4. Split the full set across isolated workers. A quick subset on a PR cannot stand in for the full release run. Report expected, executed, failed, blocked and missing IDs by platform. Require device or human evidence for cases automation cannot verify.
+
+Example for a signed-in listener with two devices and a permitted source. Exercise all four choices below online and offline, with and without saved data. That gives 16 starting cases per target before transitions. Offline refers to the client. A separately authorised server may still run.
+
+| Sync | Collection | Expected when the client reconnects |
+| --- | --- | --- |
+| Off | Off | Only local results and explicitly requested refreshes |
+| On | Off | Existing selected data reconciles without new unattended collection |
+| Off | On | Retrieve authorised background results without uploading unrelated local history |
+| On | On | Merge both paths without duplicate plays or rankings |
+
+From each case, toggle one option, close the app and reopen it. Verify the other option stays unchanged. Also test a revoked session during retry and a cancellation before confirming a new permission.
 
 ## Before 0.1.0
 

@@ -1,40 +1,63 @@
 # Build and GitHub Actions plan
 
-Aim for quick feedback on a small change and full coverage before release. These jobs and timing targets are planned. Record actual commands and timings once verified.
+Get the first failure back quickly. Every push must run the full unit suite for its revision, including documentation changes. These are requirements for future workflows. See [Run from GitHub](github-actions.md) for the planned manual controls.
 
-## Decide what needs to run
+## Which checks run?
 
-Start one change check for each pull request and push. Compare the changed paths with the base revision. Run independent jobs in parallel once their inputs are known.
+Apply all matching rows. A narrower check can never replace a required suite.
 
-| Change or event | Planned checks |
+| Event or change | Required work |
 | --- | --- |
-| Documentation only | Markdown links, anchors and release references. Skip Rust builds. |
-| Code push or feature PR | Formatting, Clippy, unit and integration tests, Linux x86-64 and web builds, plus affected targets. |
-| Shared client, core, UI, workspace, lockfile, toolchain or workflow change | Include every affected platform. Use the full matrix when the impact is unclear. |
-| Code on development | Full matrix, smoke tests and installable test packages where available. |
+| Every branch or tag push | Start all unit tests immediately, including automated pushes and docs-only changes. Test the pushed revision. |
+| Documentation change | Check links, anchors and release references. For docs alone skip packaging and extra platform builds. |
+| Code push or code PR | Formatting, Clippy, unit and integration tests, Linux x86-64, web and affected platforms. |
+| Shared client, core, UI, workspace, lockfile, toolchain or workflow change | Include all affected targets. Use the full matrix when impact is unknown. |
+| Code on development | Full matrix, smoke tests and test packages where available. |
 | Code PR targeting main | Full matrix and system tests including update and recovery. |
-| Release candidate or release tag | Full matrix, system tests and optimised versioned artifacts for the release checks. |
+| Release candidate or release tag, including patches | Full matrix, all unit, integration and system tests, versioned artifacts. |
+| Every minor or major release | Require complete results for all three suites on the exact revision before publication, including releases started in GitHub. No path exclusions. |
 
-Include documentation checks in mixed changes. Build the server independently when affected and in every full run. Use the [platform table](../reference/platform-support.md) for matrix targets. Run Apple builds on macOS runners. Record any unavailable target as unverified.
+Treat 0.1.0, 0.2.0 and 1.0.0 as full milestones. Compare the intended version to the previous release as well as checking the tag. A version bump in Cargo.toml alone is not a release. Reject inconsistent version, tag and artifact metadata. A manual subset never satisfies a full release check.
 
-## Keep the checks fast
+Keep the unit job independent of path filters, skip directives, PR cancellation and change detection. Avoid push patterns that suppress events. If automation creates a revision using the repository token, explicitly call the same checks for the new SHA. Reconcile expected branch and tag revisions with actual runs and report missing results. See [GitHub event limits](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) and [token-triggered events](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
 
-- Reuse the same jobs across PRs, development and releases. Keep platform jobs independent so one failure still leaves results for other targets.
-- Cache Cargo downloads separately from compiled dependencies. Separate compiled caches by runner OS, architecture, target, toolchain, profile, feature selection and lockfile. A cache miss must still produce a clean build.
-- Cancel superseded PR runs for the same PR. Keep release and deployment runs outside that cancellation group.
-- Keep signing credentials out of PR jobs. Use isolated release builds and keep artifacts traceable to their commit.
-- Always run a final status check. Verify that every expected job succeeded. Accept skips only when the change check excluded that job. A cancelled or missing required job cannot count as success.
+## Run independent work in parallel
 
-## Measure before tuning
+For a release, the arrows below are dependencies. Jobs on different paths can run together.
 
-Measure from job start to completion and report runner queue time separately. Compare cold and warm runs after changes to the workspace or pipeline.
+```mermaid
+flowchart LR
+    A[Revision] --> U[Unit shards]
+    A --> L[Format, lint and docs]
+    A --> I[Integration shards]
+    A --> B[Build by target]
+    B --> S[System tests per ready target]
+    U --> G[Verify required results]
+    L --> G
+    I --> G
+    S --> G
+    B --> G
+    G --> R[Release decision]
+```
 
-| Warm run | Initial target |
+- Start unit tests, change detection and known required checks together. On a full run, start builds and integration fixtures immediately. On smaller runs, only jobs whose scope depends on changed paths wait for detection.
+- Use separate [platform jobs](../reference/platform-support.md), including macOS runners for Apple builds. Build the server independently. Start each system shard when its own artifact and fixtures are ready. Avoid a barrier across the whole build matrix.
+- Split slow suites by measured test duration. Give each shard isolated accounts, database, ports and time controls. Verify the union of shard manifests against the expected cases. Avoid recompiling the full workspace per tiny shard when setup costs more than the saved time.
+- Bound parallel jobs and test threads by runner capacity, memory and service quotas. Use [matrix controls](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations) to collect independent failures without cancelling siblings. Reserve capacity for quick checks.
+- Cache Cargo downloads separately from compiled dependencies. Separate compiled caches by runner, target, toolchain, profile, flags, features and lockfile. Test cold runs. Reuse trusted, immutable artifacts for the same SHA, target and configuration. Never reuse test outcomes from another revision.
+- Cancel superseded PR-only work for the same PR. Never cancel mandatory push tests, backups or releases this way. Serialise conflicting writes per resource, not the entire pipeline. See [GitHub concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+- Always aggregate expected results. A failed detector, missing shard, empty required suite, cancellation or unverified required device leaves the gate incomplete. Only allow exclusions declared in the plan for that event.
+
+## Measure speed
+
+Record queue time, setup and cache restore, compile, test, packaging and total wall time separately. Show time to first useful result and the longest dependency chain. Parallel job minutes add up for cost, but elapsed time follows the slowest required path. Compare median and p95 on similar cold and warm runs with sample counts.
+
+| Warm run, excluding queue | Initial target |
 | --- | ---: |
-| Documentation | under 1 minute |
+| Documentation checks alone | under 1 minute |
 | Formatting and first test results | under 2 minutes |
 | Typical feature PR | under 5 minutes |
 | Full platform checks | under 15 minutes |
 | Release including packaging | under 30 minutes |
 
-If a target is missed, inspect queue time, cache hits and the longest dependent jobs before changing the test coverage.
+These are goals, not measurements. For example, independent 4, 6 and 9 minute jobs followed by a 3 minute check take about 12 minutes with enough runners. If capacity is limited, report queue delays. Rebalance slow shards or remove repeated builds before considering any coverage change.

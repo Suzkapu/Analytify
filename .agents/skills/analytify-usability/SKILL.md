@@ -14,6 +14,10 @@ Choose a formative review to find problems or a comparative test to measure an o
 - For a study, give a realistic task with synthetic data and no button names. Let participants think aloud, note where help was needed and separate quotes from interpretation. Do not invent participants, results or satisfaction scores.
 - Record independent completion, errors, assistance, time and perceived ease separately. Keep conditions comparable and flag that thinking aloud can affect time. Report sample size and limitations.
 
+## Walk the combinations
+
+Use the [workflow matrix](../../../docs/how-to/test.md#replay-every-workflow) for each journey, including deep links and handoffs between features. For each reachable case check whether someone can start, understand current state, finish or safely exit, and resume with the expected selection. Include denied permissions and offline recovery. Retest the same task after changing one setting. Separate expert walkthroughs, automation and observations of real participants. Never extrapolate a successful happy path to all combinations.
+
 ## Example task
 
 “You want yesterday’s ranking on your second phone without collecting anything while both phones are closed.” Success means sync on and background collection off. Ask the person to explain what will happen overnight.
