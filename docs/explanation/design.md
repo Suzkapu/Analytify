@@ -1,0 +1,52 @@
+# How should Stats feel to use?
+
+Start with a list you can search. If you know the song, you should be able to find it, see where it was last week and get back to the same spot without leaving the list.
+
+## First screen
+
+Use the expandable list from direction 07 in the [Discovery Lab](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=44-985) as the starting point. Borrow the before and after labels from 12 and the rank history from 13. This is a proposal for the next prototype.
+
+Read the screen from top to bottom.
+
+1. **Stats** with the last successful update. If offline, show the date of the saved data here.
+2. **Songs · Artists · Genres**. Keep the same controls when switching.
+3. **4 weeks · 14 May · Compare**. Only show the second date when comparing.
+4. **Search** followed by the ranking. Keep the first results visible on a phone.
+5. **Rank, cover, title and artist**. Put the change beside the rank or below the title if space is tight. Let long titles wrap.
+6. **Expanded song** with “Up 12 places, from #18 to #6”, the graph and an option to read the values by date. Close it in place.
+
+Keep the cover poster and large typography from 08 and 10 as ideas for a separate recap. A returning user looking for #87 should get to the list immediately.
+
+## Use the same actions everywhere
+
+- the row opens details, the picture opens Spotify. Give both a separate keyboard action and accessible name
+- start Compare and Share on the playlist itself. Use Private sharing to manage access afterwards
+- keep search, sorting and filters close to the list they change. Show the active filter even when there are no results and make it easy to clear
+- distinguish loading, no entries, no matches, unavailable data and a failed refresh. Keep the last good result with its date and offer retry
+- show progress only when the total is known. Keep large lists usable while more songs load
+- give dialogs a title, start focus on a safe action, allow closing with Escape and return focus to the control that opened them
+
+## Appearance
+
+Use one mobile design for Android and iOS. Respect the platform’s safe areas, keyboard and back gesture. Add space for details beside the list on wider screens when both still fit.
+
+- start with **Spotify + Dark**. Use Spotify green `#1ED760` as the starting colour for the palette
+- choose Spotify, Evergreen, Ember, Ocean or Iris independently of Light, Ash, Dark or Onyx. Keep backgrounds neutral. Ash is lighter than Dark and Onyx is black
+- use the active colour scheme for every UI colour, including icons, charts, focus, shadows, gradients, overlays and disabled states. Define values centrally and use named roles everywhere else
+- add a missing role to the scheme and check it in all 20 combinations. Keep individual colour values out of user settings
+- changing appearance must keep the selection, search, scroll position and focus
+- aim for WCAG AA with at least 4.5:1 for normal text and 3:1 for large text and relevant controls. Always include a symbol, label or pattern where colour carries meaning
+
+## Next design checks
+
+The previous Figma review recorded 37 colour pairs across 20 combinations. These measurements describe the reviewed designs. Repeat them when the components change.
+
+| Previous finding | What to try |
+| --- | --- |
+| The inner focus ring missed 3:1 on all 20 primary and destructive fills. The lowest ratios were 1.22:1 and 1.05:1. | Move the ring outside with a gap. Check scroll edges, dialogs and tinted surfaces. |
+| The chart colours missed 3:1 against each other in 17 combinations. | Label the lines directly and use different markers and line patterns. |
+| The two ranking rows overlap in purpose. | Compare [Ranking](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=4-30) and [Ranked Row](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=25-113) with the same long title, missing cover and expanded details. Keep one shared row. |
+
+Use shared assets with editable labels, icons and states. Check that changing variants keeps the content and that nested instances follow the parent theme. Check the imported reference frame for a remaining fixed colour. Start with the button and ranking row. Record their reading order, minimum size, keyboard actions and what changes when space runs out.
+
+Try the [walkthroughs](../how-to/test.md#feature-walkthroughs) at 320, 390, 600, 1024 and 1440 pixels and between those widths. Check the mobile keyboard, larger text, screen reader, reduced motion and focus order on the running app once available.

@@ -14,7 +14,7 @@ The smart-features backend is optional. Core app features must work without it.
 
 - Use the optional backend for privileged operations, callbacks, and other server-only logic where needed. Check administrator authorization on the server.
 - Evaluate moving the old Spotify credential, Song League sync, and notification functions to Rust server code. Supabase can still provide its database API.
-- Investigate whether existing accounts, settings, history, or playlists need to be migrated. Do not modify the existing database without separate approval.
+- Follow the [recovery plan](../how-to/backup-and-recovery.md) for stats and history. Review accounts, settings and playlists separately. Do not modify the existing database without separate approval.
 
 ## Database
 
