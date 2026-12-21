@@ -53,6 +53,8 @@ Use one mobile design for Android and iOS. Respect the platform’s safe areas, 
 
 Use large tiles for grouped choices by default. **Settings → Appearance → Compact mode** switches tile groups to lists on this device. Keep group names, order, actions, current values, focus and scroll position. Keep text scaling and touch targets usable in both modes.
 
+Arrange related settings in groups of two or four. Reflow after checking permissions. When only Legal & Privacy is visible in the last group, let it span the row. At larger text sizes or narrow widths stack items in reading order. Keep the same categories in compact mode.
+
 Apply the same preference to mobile playlists, with a view switch beside the active filter. Desktop playlists always use rows. Keep rankings and listening history in order in both modes. See the [screen map](../reference/screens.md#mobile-and-desktop).
 
 ## Logo and wordmark

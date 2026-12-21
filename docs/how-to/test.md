@@ -62,6 +62,8 @@ Run these [screen scenarios](../reference/screens.md) as the relevant features b
 | LOGIN-01, try a theme and cancel. Apply another one and sign in. | Cancel restores the original. SET-02 shows the applied theme. There is no required appearance step. |
 | LOGIN-02, enter an ID and open Legal & Privacy. Return without signing in. | Public information is readable and the draft ID survives. No optional service starts. |
 | SET-02, toggle compact mode with a playlist filter active. | Settings keep their groups. Mobile playlists switch between covers and rows. Desktop keeps rows. The filter and selection survive. |
+| SET-08, compare an admin account with a regular account in both densities. | The regular account sees a full-width Legal & Privacy entry. The admin sees two entries in the last group. Both have four topics in each legal group. |
+| LEAGUE-01, open a league with more than three members on mobile and desktop. | Show the current choice, recommendations with their author and expiry, and standings before other leagues. Open all standings and find a rank below third place. |
 | Receive one friend request and one league invitation with push off. Open both, then accept the invitation on another device. | Friends and More each show 1 on mobile. Opening keeps both counts. After sync, only Friends shows 1. |
 | STATS-01, filter the list and open Settings. Resize from the desktop top bar to the mobile bottom bar. | Keep the current category and selection. Back restores the filtered list with focus. |
 | FRIENDS-01, allow requests only. Mute from the bell and enable again. | SET-05 reflects both changes. Only requests resume. Other features and devices are unchanged. |

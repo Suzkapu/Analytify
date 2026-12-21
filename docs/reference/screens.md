@@ -31,7 +31,7 @@ Highlight the current destination, including More when it contains the open feat
 
 ## Settings
 
-Group categories under **This device** (Appearance, Accessibility, Notifications), **My account** (Account & connections, Sync & automatic collection, Privacy & data) and **Information & administration** (Legal & privacy and, for administrators, Admin settings). Link to the public legal topics from Login as well. Group those topics under Data & rights and About Analytify.
+Group categories under **This device** (Appearance, Accessibility), **Account & services** (Account & connections, Sync & automatic collection, Notifications, Privacy & data) and **Information & administration** (Legal & privacy and, for administrators, Admin settings). Link to the public legal topics from Login as well. Group those topics under Data & rights and About Analytify. Give Source code and Licences separate entries so each group contains four topics.
 
 Open **Settings** from the labelled gear or profile. Show the category name, a short description and a useful current value. For example, “Appearance · Iris, Dark” and “Notifications · Off on this device”. Keep the same categories and order on both layouts. A direct link opens the requested category. Back returns to the originating screen.
 
@@ -71,10 +71,10 @@ Check access on the server for every read and change. If access expires, clear p
 | HISTORY-01 | Listening history | Keep the plays in the main column and a small date picker to the side on desktop. Use a short date strip on mobile. Search or jump to a day, open play details and return to the same time. Mark gaps. |
 | LIBRARY-01 | Playlists | Show covers or a list on mobile and a single list on desktop. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
 | LIBRARY-02 | Playlist details | Songs, Artists, Albums and Analysis share one header. Start a copy, comparison or share from the selected playlist. |
-| FRIENDS-01 | Friends and requests | Show requests before contacts on mobile. Put contacts and their actions on the left and requests on the right on desktop. Invite, respond, open a friend and manage contact. Explain what happens to separate shares. |
-| SHARE-01 | Private sharing | Group access by person and show who shares what with whom. Manage sent, received and pending access. Review an invitation before accepting. Confirm revocation. |
+| FRIENDS-01 | Friends and requests | Show requests before contacts on mobile. Put contacts and their actions on the left and requests on the right on desktop. Keep Add friend compact with a full touch target. Invite, respond, open a friend and manage contact. Explain what happens to separate shares. |
+| SHARE-01 | Private sharing | Put requests awaiting a response above active access. Group access by person and show who shares what with whom. Manage sent, received and pending access. Review an invitation before accepting. Confirm revocation. |
 | COMPARE-01 | Compare playlists | Show both sources side by side above the results on mobile. Keep both visible while filtering. Choose sources, review visibility, confirm the result and save a copy. Ask again after relevant changes. |
-| LEAGUE-01 | Leagues and invitations | Show the current week and song choice first, then its leaderboard before the other leagues. Create or join, review membership and open the current week. |
+| LEAGUE-01 | Leagues and invitations | Start with the current week, next reset and song choice. Show other members’ active recommendations and the leaderboard before other leagues. On desktop place them side by side. Include the song, artist, recommender and expiry. Keep the full standings accessible from the preview. Create or join, review membership and open the current week. |
 | LEAGUE-02 | League details | Pick a song, inspect standings, manage membership or leave. See [league rules](song-league.md). |
 
 Use [feature requirements](features.md) for detailed behaviour. For every applicable destination cover loading, empty data, no search results, offline data with its date, unavailable permissions, expired access and recovery. Keep the last usable content where permitted. Never display a missing result as zero.
