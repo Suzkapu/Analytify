@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Build and test pipelines"
+  short_description: "Check parallel builds and reliable CI status"
+  default_prompt: "Use $analytify-ci to review which checks a shared UI change must trigger."

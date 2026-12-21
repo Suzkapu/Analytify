@@ -1,0 +1,30 @@
+---
+name: analytify-visual-design
+description: "Design or review Analytify colours, themes, typography, spacing, responsive layout and visual hierarchy in Figma or Dioxus."
+---
+
+# Colour and layout
+
+Start with [the project plan](../../../docs/explanation/design.md) and the actual material under review. Treat examples as illustrative.
+
+Start with what the user must recognise at a glance. Identify one main action and a reading order before picking colours. Use proximity to join related data, extra separation between groups and consistent shapes for equivalent actions. Reserve strong contrast for meaning.
+
+## Colour and type
+
+- Follow the current design document. Resolve semantic roles against the actual background for every state, including hover, selection, focus, errors and charts. Keep palette and neutral background independent. Check the five palettes against all four backgrounds. Change a failing role centrally.
+- Measure foreground against the composited surface, including overlays. Compare unrounded contrast to 4.5:1 for normal text and 3:1 for large text. Check essential control boundaries and graphical details at 3:1 against adjacent colours. Test focus on both the control and the surrounding surface. Include labels, shapes or patterns alongside colour.
+- Start with one type family and a compact hierarchy for heading, content and supporting text. Use tabular numbers for ranks if available. Allow font scaling, wrapping, translated labels and a missing cover. Never sacrifice the key value to keep a decorative element.
+
+## Layout check
+
+Use existing spacing tokens. If exploring a new layout, try 4/8/16/24 logical units as a starting scale. Use Flexbox for a row and Grid for aligned columns. Let the container decide when details fit alongside the list. Keep the reading and keyboard order intact.
+
+At 320, 390, 600, 1024 and 1440 widths and between them, try a three-digit rank, long title, artist and change. Move the change below the title before clipping content. Check bottom navigation, keyboard and safe areas. Change theme with a song expanded.
+
+Return measured pairs, affected modes, width, proposed role or layout change and outstanding checks. Never infer measured contrast from a screenshot alone.
+
+## Sources
+
+Course basis (PDF page numbers where given) — UEN Design Principles & Patterns pp. 6–29 on perception and grouping. Prototyping pp. 53–68 on colour, type and grids. Design und Prototyping mit Figma pp. 35–39. WDP3 CSS pp. 74–89, 105–110.
+
+[W3C · Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [MDN · Grid accessibility](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Accessibility)

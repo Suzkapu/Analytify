@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Test doubles"
+  short_description: "Isolate dependencies and diagnose flaky tests"
+  default_prompt: "Use $analytify-test-doubles to choose test doubles for a scheduled refresh after revocation."

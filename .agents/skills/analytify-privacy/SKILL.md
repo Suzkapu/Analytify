@@ -1,0 +1,23 @@
+---
+name: analytify-privacy
+description: "Review Analytify sign-in, privacy, consent, account isolation, sharing permissions and provider data boundaries."
+---
+
+# Access and privacy
+
+Start with [the project plan](../../../docs/reference/privacy.md) and the actual material under review. Treat examples as illustrative.
+
+Map actor, verified account, resource, action, purpose, recipient and lifetime. Distinguish application identity, user identity and permission to access an individual item. Check current provider terms before treating public access or storage as permitted.
+
+- For login, trace the system browser, registered callback, PKCE, request binding, expiry, cancellation and credential removal. Keep secrets and personal data out of client builds, examples and logs.
+- For each online action check the server decision and any direct database policy. Default to denial without an active grant. A hidden button or friendship alone cannot authorise private reads. Keep privileged keys on trusted infrastructure.
+- Separate login, sync, unattended collection, sharing and notification choices. Explain what remains after revoking access, deleting synced data or disconnecting. Check local caches, pending work and device subscriptions.
+- Use isolated synthetic accounts for checks. Include owner, named recipient, unrelated user and formerly authorised recipient. Repeat the check after blocking, switching accounts and revocation.
+
+Example: revoking a playlist share must stop future reads and scheduled updates. Explain that a separately saved Spotify copy can remain. Report action, expected policy, observed evidence and remaining exposure. Mark unverified provider or legal questions explicitly.
+
+## Sources
+
+Course basis (PDF page numbers where given) — UEN Design Principles & Patterns pp. 69–79, 89–94 on constraints, mental models and deceptive choices. Technical security controls come from the external references.
+
+[IETF · OAuth security practices](https://www.rfc-editor.org/rfc/rfc9700.html) · [OWASP · Authorisation](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) · [Supabase · Access policies](https://supabase.com/docs/guides/database/postgres/row-level-security)

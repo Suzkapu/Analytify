@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Release and monitoring"
+  short_description: "Check rollout, monitoring and recovery evidence"
+  default_prompt: "Use $analytify-release to rehearse a server update with older clients still active."

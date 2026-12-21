@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Test design and TDD"
+  short_description: "Design independent tests and regression cases"
+  default_prompt: "Use $analytify-testing to derive unit and integration tests for comparing two rankings."

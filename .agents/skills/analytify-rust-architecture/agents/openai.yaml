@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Rust architecture"
+  short_description: "Review ownership and feature boundaries in Rust"
+  default_prompt: "Use $analytify-rust-architecture to trace the lifetime of a Stats refresh across account switches."

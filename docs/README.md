@@ -15,3 +15,22 @@ Analytify is still being planned. Start with [what you can do with your music](e
 Start with the [version milestones](../ROADMAP.md). See [build checks](how-to/build.md), [testing](how-to/test.md) and [releases](how-to/release.md) for how a patch reaches users.
 
 [Platforms](reference/platform-support.md) · [Architecture](explanation/architecture.md) · [Tech stack](reference/tech-stack.md) · [Backend](explanation/backend.md) · [Server operations](how-to/server-operations.md) · [Backup and recovery](how-to/backup-and-recovery.md)
+
+## Which skill fits the task?
+
+The [project skills](../.agents/skills/) combine course material with external references. Pick the ones that help with the current question. Each skill links to its project context and gives an example. Use the names below to request a specific review.
+
+| What do we need to decide or check? | Skills |
+| --- | --- |
+| Who needs the feature and when is it done? | [$analytify-requirements](../.agents/skills/analytify-requirements/SKILL.md) |
+| Can people complete the task and understand the result? | [$analytify-usability](../.agents/skills/analytify-usability/SKILL.md) |
+| How should it look, resize and respond in Figma? | [$analytify-visual-design](../.agents/skills/analytify-visual-design/SKILL.md), [$analytify-prototype](../.agents/skills/analytify-prototype/SKILL.md) |
+| Does it work with a keyboard, touch and a screen reader? | [$analytify-accessibility](../.agents/skills/analytify-accessibility/SKILL.md) |
+| Is the ranking, percentage or chart meaningful? | [$analytify-statistics](../.agents/skills/analytify-statistics/SKILL.md) |
+| Who owns the state and what survives a retry? | [$analytify-rust-architecture](../.agents/skills/analytify-rust-architecture/SKILL.md), [$analytify-sync](../.agents/skills/analytify-sync/SKILL.md) |
+| Who can see data after a permission changes? | [$analytify-privacy](../.agents/skills/analytify-privacy/SKILL.md) |
+| Which tests catch a regression and what should they isolate? | [$analytify-testing](../.agents/skills/analytify-testing/SKILL.md), [$analytify-test-doubles](../.agents/skills/analytify-test-doubles/SKILL.md) |
+| Which changes are risky and which checks need to run? | [$analytify-code-review](../.agents/skills/analytify-code-review/SKILL.md), [$analytify-ci](../.agents/skills/analytify-ci/SKILL.md) |
+| Can we update and recover safely? | [$analytify-release](../.agents/skills/analytify-release/SKILL.md) |
+
+For a new Stats comparison, define what “up 12” means, sketch the two dates and check that the change makes sense without colour. Test a missing date before testing two complete rankings. Record what you observed, what remains unverified and the next check.

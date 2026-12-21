@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Sync and recovery"
+  short_description: "Check retries, offline sync and data recovery"
+  default_prompt: "Use $analytify-sync to design a retry test for an interrupted listening history import."

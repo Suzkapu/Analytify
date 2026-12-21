@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Figma prototyping"
+  short_description: "Prototype components and verify interaction paths"
+  default_prompt: "Use $analytify-prototype to plan the Figma flow for comparing two saved rankings."

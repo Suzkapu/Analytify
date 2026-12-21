@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Usability evaluation"
+  short_description: "Evaluate tasks, feedback and user comprehension"
+  default_prompt: "Use $analytify-usability to review whether users can tell sync and collection apart."

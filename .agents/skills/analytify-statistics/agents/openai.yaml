@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Statistics and charts"
+  short_description: "Validate rankings, denominators and chart scales"
+  default_prompt: "Use $analytify-statistics to check the genre percentages and missing ranking dates."

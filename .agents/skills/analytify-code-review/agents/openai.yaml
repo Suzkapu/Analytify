@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Static analysis and review"
+  short_description: "Review changes, lint evidence and test gaps"
+  default_prompt: "Use $analytify-code-review to review a Stats service change for stale state and test gaps."
