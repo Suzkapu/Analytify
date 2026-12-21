@@ -66,7 +66,7 @@ Check access on the server for every read and change. If access expires, clear p
 
 | ID | Destination | Details and return path |
 | --- | --- | --- |
-| STATS-01 | Songs, Artists and Genres | Start on Songs. Give the first result a larger cover and title in its normal list position below search. Keep the period and date across tabs. Expand a row in place for its trend and values. |
+| STATS-01 | Songs, Artists and Genres | Start on Songs. Give the first result a larger cover and title in its normal list position below search. Keep the period and date across tabs. Open the trend and values in a sheet on mobile or beside the list on desktop. |
 | STATS-02 | Calendar and comparison | Select actual saved dates. Explain when a second date is missing. Return to the same filtered list. |
 | HISTORY-01 | Listening history | Keep the plays in the main column and a small date picker to the side on desktop. Use a short date strip on mobile. Search or jump to a day, open play details and return to the same time. Mark gaps. |
 | LIBRARY-01 | Playlists | Show covers or a list on mobile and a single list on desktop. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
