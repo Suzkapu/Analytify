@@ -5,7 +5,7 @@ description: "Review Analytify sign-in, privacy, consent, account isolation, sha
 
 # Access and privacy
 
-Start with [the project plan](../../../docs/reference/privacy.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/reference/privacy.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Map actor, verified account, resource, action, purpose, recipient and lifetime. Distinguish application identity, user identity and permission to access an individual item. Check current provider terms before treating public access or storage as permitted.
 

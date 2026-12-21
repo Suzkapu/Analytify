@@ -5,13 +5,15 @@ description: "Design or review Analytify colours, themes, typography, spacing, r
 
 # Colour and layout
 
-Start with [the project plan](../../../docs/explanation/design.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/explanation/design.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
+
+Treat slide layouts, font counts, spacing scales and sample widths as starting points. Judge alternatives by readability, task completion and accessibility on the actual device. A difference from a slide alone is no reason to flag a design.
 
 Start with what the user must recognise at a glance. Identify one main action and a reading order before picking colours. Use proximity to join related data, extra separation between groups and consistent shapes for equivalent actions. Reserve strong contrast for meaning.
 
 ## Colour and type
 
-- Follow the current design document. Resolve semantic roles against the actual background for every state, including hover, selection, focus, errors and charts. Keep palette and neutral background independent. Check the five palettes against all four backgrounds. Change a failing role centrally.
+- Follow the current design document. Resolve semantic roles against the actual background for every state, including hover, selection, focus, errors and charts. Keep palette and neutral background independent. Check every active palette and background combination. Inspect the shared component and its variable bindings before changing individual screens. Fix an incorrect binding at the component or a failing role in the scheme, then check other uses of that role.
 - Measure foreground against the composited surface, including overlays. Compare unrounded contrast to 4.5:1 for normal text and 3:1 for large text. Check essential control boundaries and graphical details at 3:1 against adjacent colours. Test focus on both the control and the surrounding surface. Include labels, shapes or patterns alongside colour.
 - Start with one type family and a compact hierarchy for heading, content and supporting text. Use tabular numbers for ranks if available. Allow font scaling, wrapping, translated labels and a missing cover. Never sacrifice the key value to keep a decorative element.
 

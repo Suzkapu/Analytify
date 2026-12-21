@@ -26,6 +26,18 @@ Keep the cover poster and large typography from 08 and 10 as ideas for a separat
 - show progress only when the total is known. Keep large lists usable while more songs load
 - give dialogs a title, start focus on a safe action, allow closing with Escape and return focus to the control that opened them
 
+## Shared Figma components
+
+Use the current design system as the starting point. Course examples can help explain grouping, hierarchy and contrast. Revisit their visual choices when the content, devices or platform conventions change.
+
+| What changes? | Where to change it |
+| --- | --- |
+| The accent across the app | Edit the shared colour variable for the affected mode. |
+| Padding on every button | Edit the main button component. Keep instances linked. |
+| One button’s label, icon or tone | Set its component properties. The tone uses the theme’s colour roles. |
+
+Check the result in Stats and another screen that uses the same component. Verify that shared changes reach nested instances while their labels remain intact. Check for local overrides and pending library updates if a screen still shows the old design.
+
 ## Appearance
 
 Use one mobile design for Android and iOS. Respect the platform’s safe areas, keyboard and back gesture. Add space for details beside the list on wider screens when both still fit.

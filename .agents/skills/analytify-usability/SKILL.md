@@ -5,7 +5,7 @@ description: "Review Analytify interactions, prepare usability studies or interp
 
 # Usability evaluation
 
-Start with [the project plan](../../../docs/reference/features.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/reference/features.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Choose a formative review to find problems or a comparative test to measure an outcome. State the device, user goal, starting state and success condition. Distinguish expert inspection from observations of participants.
 

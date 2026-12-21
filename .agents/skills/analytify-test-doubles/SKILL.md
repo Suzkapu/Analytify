@@ -5,7 +5,7 @@ description: "Choose stubs, fakes, spies or mocks for Analytify dependencies and
 
 # Test doubles
 
-Start with [the project plan](../../../docs/how-to/test.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/how-to/test.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Identify the dependency that makes the test slow, unstable or hard to observe. Prefer a small real value or deterministic collaborator first. Put a narrow adapter around outside types that need substitution.
 

@@ -5,7 +5,7 @@ description: "Plan, write or review Analytify unit, integration, UI, regression 
 
 # Test design and TDD
 
-Start with [the project plan](../../../docs/how-to/test.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/how-to/test.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 1. State the observable requirement and what a failure would cost. For an incident separate the reported symptom, reproduced failure, suspected fault and confirmed cause. Do not copy the current implementation into the expected result.
 2. Partition inputs into meaningful classes. Check just below, at and above each boundary. Add missing, empty, duplicate, interrupted or concurrent input only where it changes behaviour.

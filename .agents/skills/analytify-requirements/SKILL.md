@@ -5,7 +5,7 @@ description: "Turn Analytify feature ideas, workflows and milestone changes into
 
 # Feature planning
 
-Start with [the project plan](../../../ROADMAP.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../ROADMAP.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 1. Read the relevant feature description and milestone. Identify the actor, setting, goal, starting data and observable outcome. Separate observed needs from hypotheses. Use a behaviour-based persona only when evidence warrants it.
 2. Write the scenario without controls first. Then map entry → action → feedback → return. Include cancellation, missing data and a service outage when relevant. Remove steps that do not change a decision or protect data.

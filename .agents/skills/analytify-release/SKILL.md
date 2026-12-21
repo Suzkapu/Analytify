@@ -5,7 +5,7 @@ description: "Plan or assess Analytify rollout, deployment compatibility, teleme
 
 # Release and monitoring
 
-Start with [the project plan](../../../docs/how-to/release.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/how-to/release.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Identify the release artifact, commit, configuration, client versions and schema compatibility. Separate producing a releasable build from authorising distribution. For a planning request use a rehearsal on paper.
 

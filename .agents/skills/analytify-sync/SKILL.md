@@ -5,7 +5,7 @@ description: "Plan or verify Analytify storage, offline reconciliation, backgrou
 
 # Sync and recovery
 
-Start with [the project plan](../../../docs/explanation/backend.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/explanation/backend.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Start with a table of data owner, source, stable identity, permitted lifetime and destination. Treat a play, a ranking snapshot and a sync checkpoint as different records. If identity cannot be established, surface ambiguity and preserve the original.
 

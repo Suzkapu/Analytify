@@ -5,7 +5,7 @@ description: "Plan or review Analytify Rust workspace boundaries, resource lifet
 
 # Rust architecture
 
-Start with [the project plan](../../../docs/explanation/architecture.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/explanation/architecture.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Trace one action from the screen through the feature service to storage, platform or provider and back. Identify who owns each resource, who can modify it and what happens on failure or cancellation.
 

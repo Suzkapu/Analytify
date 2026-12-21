@@ -5,7 +5,7 @@ description: "Define or review Analytify metrics, ranking comparisons, playlist 
 
 # Statistics and charts
 
-Start with [the project plan](../../../docs/reference/features.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/reference/features.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Write the question and define the unit, source, sample, time zone, window, inclusion rule and denominator. Distinguish individual plays, distinct tracks, playlist entries and ranking snapshots. Verify the source permits the proposed use before working with real data.
 

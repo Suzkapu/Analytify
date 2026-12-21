@@ -5,7 +5,7 @@ description: "Audit Analytify screens and interactions for accessibility, keyboa
 
 # Accessibility review
 
-Start with [the project plan](../../../docs/reference/platform-support.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/reference/platform-support.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Identify the surface first. Apply WCAG 2.2 AA criteria to web content, and test operating system accessibility conventions on each native target. State whether the evidence is a mockup, markup, running app or physical device.
 

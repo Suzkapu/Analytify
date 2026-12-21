@@ -5,7 +5,7 @@ description: "Plan or review Analytify GitHub Actions, Rust build matrices, test
 
 # Build and test pipelines
 
-Start with [the project plan](../../../docs/how-to/build.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/how-to/build.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Start with the event, changed paths and dependency graph. Check the planned target table against actual workspace members and workflow files. If workflows do not exist, present a design and label it as such.
 

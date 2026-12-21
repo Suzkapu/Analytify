@@ -5,7 +5,7 @@ description: "Inspect an Analytify change for correctness, maintainability, coup
 
 # Static analysis and review
 
-Start with [the project plan](../../../docs/how-to/test.md) and the actual material under review. Treat examples as illustrative.
+Start with [the project plan](../../../docs/how-to/test.md) and the actual material under review. Use course material as guidance. Check dated advice against current project decisions, applicable standards and evidence from the task.
 
 Read the requested diff, changed contract and affected callers. Trace one normal case and one failure across the boundary. Keep inspection findings distinct from executed tests.
 
