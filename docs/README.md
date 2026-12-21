@@ -3,7 +3,7 @@
 Analytify is still being planned. Start with [what you can do with your music](explanation/product-overview.md).
 
 - [First time using Analytify](tutorials/getting-started.md) walks through connecting Spotify and comparing your first two rankings.
-- [Screens and navigation](reference/screens.md) maps the first login, mobile drawer, desktop sidebar, settings and feature screens.
+- [Screens and navigation](reference/screens.md) maps the first login, mobile bottom bar, desktop top bar, settings and feature screens.
 - [Features](reference/features.md) covers the pages, what happens when you click something and what you can do next.
 - [Why these flows?](explanation/decisions/README.md) explains the choices around login, comparisons, sharing and weekly picks.
 - [Song League](reference/song-league.md) explains what counts as a discovery and where the points come from.
@@ -39,3 +39,7 @@ The [project skills](../.agents/skills/) combine course material with external r
 | Can we update and recover safely? | [$analytify-release](../.agents/skills/analytify-release/SKILL.md) |
 
 For a new Stats comparison, define what “up 12” means, sketch the two dates and check that the change makes sense without colour. Test a missing date before testing two complete rankings. Record what you observed, what remains unverified and the next check.
+
+## Text encoding
+
+Use UTF-8 for all project text, including source code, documentation, configuration, translations, database text, API payloads, logs, imports and exports. Set editors and tools to UTF-8. Check that text such as “Hörverlauf”, “東京” and “🎧” survives saving, syncing and exporting.

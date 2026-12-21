@@ -61,9 +61,11 @@ Run these [screen scenarios](../reference/screens.md) as the relevant features b
 | --- | --- |
 | LOGIN-01, try a theme and cancel. Apply another one and sign in. | Cancel restores the original. SET-02 shows the applied theme. There is no required appearance step. |
 | LOGIN-02, enter an ID and open Legal & Privacy. Return without signing in. | Public information is readable and the draft ID survives. No optional service starts. |
-| STATS-01, filter the list and open Settings. Resize from a sidebar to a drawer. | Keep the current category and selection. Back restores the filtered list with focus. |
+| SET-02, toggle compact mode with a playlist filter active. | Settings keep their groups. Mobile playlists switch between covers and rows. Desktop keeps rows. The filter and selection survive. |
+| Receive one friend request and one league invitation with push off. Open both, then accept the invitation on another device. | Friends and More each show 1 on mobile. Opening keeps both counts. After sync, only Friends shows 1. |
+| STATS-01, filter the list and open Settings. Resize from the desktop top bar to the mobile bottom bar. | Keep the current category and selection. Back restores the filtered list with focus. |
 | FRIENDS-01, allow requests only. Mute from the bell and enable again. | SET-05 reflects both changes. Only requests resume. Other features and devices are unchanged. |
-| SET-05, deny system permission and reopen the feature bell. | Show the blocked status and recovery action without prompting again. INBOX-01 remains usable. |
+| SET-05, deny system permission and reopen the feature bell. | Show the blocked status and recovery action without prompting again. Pending counts and requests remain available in the feature. |
 | Open ADMIN-01 as a regular user, then revoke access during an admin session. | The server denies access in both cases. No job details remain visible. Personal settings still work. |
 
 ## Before each later milestone

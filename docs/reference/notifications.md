@@ -4,7 +4,7 @@ Notifications are planned for native apps and the website/PWA, including unsched
 
 ## Notification controls
 
-Use a single shared bell button at the right of the page title on every feature that offers alerts. Keep it visually secondary with a full touch target, keyboard focus and a label such as “Friends notifications, muted on this device”. Use a crossed bell for muted alerts. Keep unread counts in **Inbox**. Hide the bell when there are no events to configure.
+Use a single shared bell button at the right of the page title on every feature that offers alerts. Keep it visually secondary with a full touch target, keyboard focus and a label such as “Friends notifications, muted on this device”. Use a crossed bell for muted alerts. Hide the bell when there are no events to configure.
 
 ### Quick change on a feature page
 
@@ -29,12 +29,12 @@ Start with **Push on this device** and its permission status. Then group event s
 
 Keep push off initially. Deliver only when the device, feature and event are enabled, permission is granted and access is still valid. Muting a feature preserves the event choices. The last event switched off leaves the feature silent. Both entry points read and update the same preferences.
 
-If device push is off, show “Push is off on this device” with a link to enable it. Ask for system permission only after a deliberate enable action. If denied, link to system settings. If unsupported or a subscription needs repair, explain the next step. Avoid repeated permission prompts. Leave other devices, the in-app inbox, collection schedules and sharing permissions unchanged.
+If device push is off, show “Push is off on this device” with a link to enable it. Ask for system permission only after a deliberate enable action. If denied, link to system settings. If unsupported or a subscription needs repair, explain the next step. Avoid repeated permission prompts. Leave other devices, pending actions, collection schedules and sharing permissions unchanged.
 
 ## Delivery and privacy
 
 - Use an optional online service to record social events and send remote notifications. Local-only use remains available without it.
-- Keep an authenticated notification inbox or event record so users can see missed events. Push is a delivery signal, not the only copy of an event. Retention and delivery ownership are not decided yet.
+- Keep a durable event record with the originating feature so users can find missed events there. Push is a delivery signal, not the only copy of an event. Retention and delivery ownership are not decided yet.
 - Register each device or browser subscription only after user consent. Store only the subscription data needed, remove it on sign-out or opt-out where appropriate, and do not include sensitive data in notification payloads.
 - Delivery and timing depend on the operating system and push providers.
 
@@ -51,3 +51,9 @@ If device push is off, show “Push is off on this device” with a link to enab
 - Which service detects events and sends notifications, and whether it needs the optional backend.
 - Which notification libraries and providers to use.
 - Notification retention and delivery ownership.
+
+## Pending actions
+
+Show a number on each feature with items awaiting the user's response. For example, a friend request counts under Friends, a request to see Stats under Sharing and a league invitation under Song League. On mobile, More sums only the hidden destinations and shows their individual counts inside the menu.
+
+Count each pending item once. Opening the page or muting alerts keeps the count. Update it after a response, withdrawal or expiry, including changes on another device. Hide zero counts and include the count in the accessible name. Open requests and decisions in the relevant feature. Explain expired links there.

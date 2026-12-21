@@ -49,6 +49,12 @@ Use one mobile design for Android and iOS. Respect the platform’s safe areas, 
 - changing appearance must keep the selection, search, scroll position and focus
 - aim for WCAG AA with at least 4.5:1 for normal text and 3:1 for large text and relevant controls. Always include a symbol, label or pattern where colour carries meaning
 
+### Compact mode
+
+Use large tiles for grouped choices by default. **Settings → Appearance → Compact mode** switches tile groups to lists on this device. Keep group names, order, actions, current values, focus and scroll position. Keep text scaling and touch targets usable in both modes.
+
+Apply the same preference to mobile playlists, with a view switch beside the active filter. Desktop playlists always use rows. Keep rankings and listening history in order in both modes. See the [screen map](../reference/screens.md#mobile-and-desktop).
+
 ## Logo and wordmark
 
 The standalone A is the app symbol. In the wordmark it is the first letter of Analytify. Use the supplied wordmark artwork wherever the full name is shown.

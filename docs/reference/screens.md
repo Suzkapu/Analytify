@@ -21,22 +21,24 @@ Use available space to choose the layout. A narrow desktop window can use the mo
 
 | Area | Mobile and narrow windows | Desktop and wide windows |
 | --- | --- | --- |
-| Main navigation | Hamburger button at the top left opens a temporary drawer. Tap outside, press Escape or use Back to dismiss it. | Keep a labelled sidebar on the left. Let the list scroll independently when space runs out. |
-| Frequent destinations | Bottom bar for Stats, History and Playlists as they become available. Hide the bar when only one destination exists. | Use the sidebar once. Leave the bottom edge free. |
-| Settings | **Settings** with a gear beside the profile at the bottom of the drawer. Open a category as a page. | Same entry at the foot of the sidebar. Show the category list beside its details when both fit. |
+| Main navigation | Use a floating bottom bar with labelled icons for Stats, History, Playlists, Friends and More. More opens Sharing, Compare and Song League. | Use a fixed top bar with the wordmark on the left, destinations centred and Settings on the right. Show all seven destinations in mobile order when they fit. |
+| Header | The menu at the top left opens the full destination list. Centre the wordmark and keep Settings on the right. | Move trailing destinations into More before the labels collide. Switch to mobile navigation when the bar no longer fits. |
+| Settings | Open a category as a page. | Show the category list beside its details when both fit. |
 | Feature notifications | Quiet bell at the right of the page title. Open a bottom sheet. | Same bell in the page header. Open a popover anchored to it. |
-| Back | Close the top sheet, dialog or drawer first. Then return to the previous level. | Escape closes the active overlay. In-app and browser Back follow the same history. |
+| Back | Dismiss the active sheet, dialog or menu first. Then return to the previous level. | Escape closes the active overlay. In-app and browser Back follow the same history. |
 
-Group destinations in the same order on both layouts. Show **Listening** with Stats and History, **Library** with Playlists, **Social** with Friends, Song League and Private Sharing, and **Tools** with Compare playlists. Put **Inbox** and **Settings** near the profile. Hide empty groups and unreleased destinations. Highlight the current page and give icon controls accessible names. Keep the last row clear of the keyboard, safe areas and bottom bar.
+Highlight the current destination, including More when it contains the open feature. Give icon controls accessible names. Hide unreleased destinations and empty menus. Keep the last row clear of the keyboard, safe areas and bottom bar. Show [pending counts](notifications.md#pending-actions) on the relevant destinations.
 
 ## Settings
+
+Group categories under **This device** (Appearance, Accessibility, Notifications), **My account** (Account & connections, Sync & automatic collection, Privacy & data) and **Information & administration** (Legal & privacy and, for administrators, Admin settings). Link to the public legal topics from Login as well. Group those topics under Data & rights and About Analytify.
 
 Open **Settings** from the labelled gear or profile. Show the category name, a short description and a useful current value. For example, “Appearance · Iris, Dark” and “Notifications · Off on this device”. Keep the same categories and order on both layouts. A direct link opens the requested category. Back returns to the originating screen.
 
 | ID | Category | What belongs here |
 | --- | --- | --- |
 | SET-01 | Account & connections | Current Spotify account, reconnect, change client ID, optional Analytify account, connected devices and sign-out |
-| SET-02 | Appearance | Palette, background, preview and restore defaults. Reuse this panel on Login. |
+| SET-02 | Appearance | Palette, background, compact mode, preview and restore defaults. Reuse this panel on Login. |
 | SET-03 | Accessibility | Text size preview, reduced motion and system preferences. Keep essential keyboard and screen reader support available by default. |
 | SET-04 | Sync & automatic collection | Separate switches, scope, first upload preview, intervals, last success, next run and retry |
 | SET-05 | Notifications | Delivery on this device, permission status and [events by feature](notifications.md#notification-controls) |
@@ -64,16 +66,15 @@ Check access on the server for every read and change. If access expires, clear p
 
 | ID | Destination | Details and return path |
 | --- | --- | --- |
-| STATS-01 | Songs, Artists and Genres | Start on Songs. Keep the period and date across tabs. Expand a row in place for its trend and values. |
+| STATS-01 | Songs, Artists and Genres | Start on Songs. Give the first result a larger cover and title in its normal list position below search. Keep the period and date across tabs. Expand a row in place for its trend and values. |
 | STATS-02 | Calendar and comparison | Select actual saved dates. Explain when a second date is missing. Return to the same filtered list. |
-| HISTORY-01 | Listening history | Search or jump to a day, open play details and return to the same time. Mark gaps. |
-| LIBRARY-01 | Playlists | Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
+| HISTORY-01 | Listening history | Keep the plays in the main column and a small date picker to the side on desktop. Use a short date strip on mobile. Search or jump to a day, open play details and return to the same time. Mark gaps. |
+| LIBRARY-01 | Playlists | Show covers or a list on mobile and a single list on desktop. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
 | LIBRARY-02 | Playlist details | Songs, Artists, Albums and Analysis share one header. Start a copy, comparison or share from the selected playlist. |
-| FRIENDS-01 | Friends and requests | Invite, respond, open a friend and manage contact. Explain what happens to separate shares. |
-| SHARE-01 | Private sharing | Manage sent, received and pending access. Review an invitation before accepting. Confirm revocation. |
-| COMPARE-01 | Compare playlists | Choose sources, review visibility, confirm the result and save a copy. Ask again after relevant changes. |
-| LEAGUE-01 | Leagues and invitations | Create or join, review membership and open the current week. |
+| FRIENDS-01 | Friends and requests | Show requests before contacts on mobile. Put contacts and their actions on the left and requests on the right on desktop. Invite, respond, open a friend and manage contact. Explain what happens to separate shares. |
+| SHARE-01 | Private sharing | Group access by person and show who shares what with whom. Manage sent, received and pending access. Review an invitation before accepting. Confirm revocation. |
+| COMPARE-01 | Compare playlists | Show both sources side by side above the results on mobile. Keep both visible while filtering. Choose sources, review visibility, confirm the result and save a copy. Ask again after relevant changes. |
+| LEAGUE-01 | Leagues and invitations | Show the current week and song choice first, then its leaderboard before the other leagues. Create or join, review membership and open the current week. |
 | LEAGUE-02 | League details | Pick a song, inspect standings, manage membership or leave. See [league rules](song-league.md). |
-| INBOX-01 | Inbox | Open a request or decision. Explain expired items and return to the same message. |
 
 Use [feature requirements](features.md) for detailed behaviour. For every applicable destination cover loading, empty data, no search results, offline data with its date, unavailable permissions, expired access and recovery. Keep the last usable content where permitted. Never display a missing result as zero.
