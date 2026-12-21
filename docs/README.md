@@ -2,6 +2,7 @@
 
 Analytify is still being planned. Start with [what you can do with your music](explanation/product-overview.md).
 
+- [Startup, logo and login](reference/startup.md) covers the four motion previews, session checks and where each sign-in path leads.
 - [First time using Analytify](tutorials/getting-started.md) walks through connecting Spotify and comparing your first two rankings.
 - [Screens and navigation](reference/screens.md) maps the first login, mobile bottom bar, desktop top bar, settings and feature screens.
 - [Features](reference/features.md) covers the pages, what happens when you click something and what you can do next.

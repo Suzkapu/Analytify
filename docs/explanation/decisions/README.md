@@ -41,3 +41,24 @@ A ranking row should work the same way in Stats and in a comparison. Keep the ro
 - Keep an independent source for rankings and league scoring as an open decision. No provider has been selected. Check its permissions and data boundaries before connecting it.
 
 The local database, server job storage, browser session storage, notification providers and distribution details still need decisions. Changes to the [tech stack](../../reference/tech-stack.md) require explicit developer approval.
+
+## Which decisions guide the new design?
+
+The previous app and early sketches explain the tasks people need to complete. The [screen map](../../reference/screens.md) records the current choices. The examples below explain why they fit together.
+
+| Decision | Reason |
+| --- | --- |
+| Use the segmented A alone as the icon and as the first letter of Analytify. | Its open line suggests a changing rank. The [startup sequence](../../reference/startup.md) follows that same line, then leaves the mark charged. The planned landing reuses the A in the destination wordmark. |
+| Keep the background neutral, with faint moving dots and restrained glass on navigation. | A stable surface keeps titles, covers and charts readable. Follow [Apple and Nielsen Norman Group guidance](../design.md#glass-and-motion) and test the actual colour combinations. |
+| Use a floating mobile bar and a centred desktop top bar. | Frequent destinations stay visible. A number on each feature shows what needs an answer. More includes only hidden destinations. Notification preferences stay with the bell and Settings. |
+| Keep first place in the ranking and give it a larger cover. | Search stays above the list. History puts plays first and keeps the date picker small. |
+| Put cover and title in one card. Keep compact mode available across grouped views. | The whole item is easy to identify. Mobile playlists switch between covers and rows while the active filter stays visible. Desktop uses rows. |
+| Keep Add friend with contacts and replies with requests. | Pending shares and invitations need a decision. People can see who gets access before acting. Show both sources together when comparing playlists. |
+| Start Song League with the current week, recommendations and podium. | People can choose a song and see what others suggested. Points come from actual rankings. A full table remains available beyond the top three. |
+| Group settings by task and keep administration inside Settings. | Permission changes can alter the tile count. Align neighbouring groups and let the first of three tiles span both rows. Keep public legal information available from Login. |
+
+## How do we deliver these features?
+
+- Follow the [roadmap](../../../ROADMAP.md). Start with Spotify login and rankings. Finish local storage, history, optional sync and automatic collection before playlists. Then add friends and the features that need them. Each patch delivers a usable step toward the next minor release.
+- Keep the [shared Rust client and platform adapters](../architecture.md) together. Use local features independently of optional online services. Review [privacy](../../reference/privacy.md), provider permissions, licences and the independent source decision before public distribution.
+- Use UTF-8 throughout. Follow the [test-first cycle and workflow combinations](../../how-to/test.md). Run unit tests in parallel on each push and full integration and system suites for major and minor releases. Keep automated operations, including backups, tests and deployment, [manually accessible in GitHub Actions](../../how-to/github-actions.md).

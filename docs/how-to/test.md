@@ -2,7 +2,7 @@
 
 These are planned checks. See the [build plan](build.md) for when each job runs.
 
-- Use test-driven development: write tests before production code.
+- For each behaviour, write a test and see it fail for the expected reason. Make the smallest change that passes, refactor with the suite green and repeat.
 - Cover the successful flow, cancellation, missing data and recovery for each feature.
 - Use `cargo test` and use `dioxus-test` for some GUI tests.
 
@@ -59,6 +59,9 @@ Run these [screen scenarios](../reference/screens.md) as the relevant features b
 
 | Start and action | Expected result |
 | --- | --- |
+| Cold start in Spotify and Iris on both screen shapes. | Compare with the [motion studies](../reference/startup.md). Check a single strike, local light, bars after impact, both contours traced once and a steady outline. |
+| Try a fast restore, slow restore, failed verification, reduced motion, resume and return from Spotify. | A ready screen opens promptly. Show status and recovery when needed. Respect reduced motion and avoid replaying the strike on return. |
+| Once the landing transition exists, resize while restoring an invitation and repeat after sign-out. | The A lands once in the current header or login wordmark. There is one readable name. Opening the invitation still requires a decision. |
 | LOGIN-01, try a theme and cancel. Apply another one and sign in. | Cancel restores the original. SET-02 shows the applied theme. There is no required appearance step. |
 | LOGIN-02, enter an ID and open Legal & Privacy. Return without signing in. | Public information is readable and the draft ID survives. No optional service starts. |
 | SET-02, toggle compact mode with a playlist filter active. | Settings keep their groups. Mobile playlists switch between covers and rows. Desktop keeps rows. The filter and selection survive. |

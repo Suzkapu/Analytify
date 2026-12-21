@@ -4,6 +4,8 @@ Planned screen map. An ID identifies a destination or a reusable panel. Loading,
 
 ## First visit
 
+See [startup and session restoration](startup.md) for the transition into the first screen.
+
 **Login → Connect Spotify → Stats** is the shortest path. Show Login first on a new device or after sign-out. Someone with a valid session can go straight to Stats or back to the invitation they opened.
 
 | ID | What the user sees | What happens next |
@@ -74,7 +76,7 @@ Check access on the server for every read and change. If access expires, clear p
 | FRIENDS-01 | Friends and requests | Show requests before contacts on mobile. Put contacts and their actions on the left and requests on the right on desktop. Place Add friend beside the contact count in the list header with a full touch target. Invite, respond, open a friend and manage contact. Explain what happens to separate shares. |
 | SHARE-01 | Private sharing | Put requests awaiting a response above active access. Group access by person and show who shares what with whom. Manage sent, received and pending access. Review an invitation before accepting. Confirm revocation. |
 | COMPARE-01 | Compare playlists | Show both sources side by side above the results on mobile. Keep both visible while filtering. Choose sources, review visibility, confirm the result and save a copy. Ask again after relevant changes. |
-| LEAGUE-01 | Leagues and invitations | Start with the current week, next reset and song choice. Show other members’ active recommendations and the leaderboard before other leagues. On desktop place them side by side. Include the song, artist, recommender and expiry. Keep the full standings accessible from the preview. Create or join, review membership and open the current week. |
+| LEAGUE-01 | Leagues and invitations | Start with the current week, next reset and song choice. Show other members’ active recommendations and the top three on a podium before other leagues. On desktop put the podium on the left and recommendations on the right. On mobile show recommendations first. Include the song, artist, recommender and expiry. Keep the full standings accessible from the preview. Create or join, review membership and open the current week. |
 | LEAGUE-02 | League details | Pick a song, inspect standings, manage membership or leave. See [league rules](song-league.md). |
 
 Use [feature requirements](features.md) for detailed behaviour. For every applicable destination cover loading, empty data, no search results, offline data with its date, unavailable permissions, expired access and recovery. Keep the last usable content where permitted. Never display a missing result as zero.

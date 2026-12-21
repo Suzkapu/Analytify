@@ -4,9 +4,11 @@ These are the plans for Analytify. Start with the [first visit](../tutorials/get
 
 ## Login
 
+Follow the [startup and login sequence](startup.md) for the initial destination and recovery paths.
+
 - show [Login](screens.md#first-visit) first on a new device. Include a short explanation of what you can do with your Spotify data
 - make **Connect Spotify** the main action. Open the same optional **Appearance** panel here and in Settings
-- preview a [palette and background](../explanation/design.md) on sample playlists and genre stats. Start with Spotify + Dark
+- preview a [palette and background](../explanation/design.md) on a sample ranking. Start with Spotify + Dark
 - show the terms, privacy information and permissions before connecting Spotify
 - ask for playlist write access when someone chooses to save a playlist
 - on the first connection, explain how to register a Spotify application, show the callback address for this platform and ask for the client ID once. Never ask for a client secret
@@ -38,12 +40,12 @@ Show the current ranking as soon as Spotify returns it. A saved ranking records 
 - use a dot and “New” if the entry was missing from the earlier list. If the earlier list itself is missing, show “No comparison”
 - reserve flames for the biggest measurable climbs. New entries have no previous rank to measure a climb from
 - use theme roles for movement and respect reduced motion for the flame animation
-- expand a row to see the rank over time with #1 at the top. Show the dates and values as text as well. Leave gaps where data is missing
+- open a row for details in a mobile sheet or desktop side panel to see the rank over time with #1 at the top. Show the dates and values as text as well. Leave gaps where data is missing
 
 ### Songs and artists
 
 - show up to 100 top songs with cover, song name, artist and rank. Show all available top artists with picture, name and rank
-- search by song or artist name. Open the picture in Spotify or expand the row for the graph
+- search by song or artist name. Open the picture in Spotify or open the row for the graph
 
 ### Genres
 

@@ -13,7 +13,7 @@ Read the screen from top to bottom.
 3. **4 weeks · 14 May · Compare**. Only show the second date when comparing.
 4. **Search** followed by the ranking. Keep the first results visible on a phone.
 5. **Rank, cover, title and artist**. Put the change beside the rank or below the title if space is tight. Let long titles wrap.
-6. **Expanded song** with “Up 12 places, from #18 to #6”, the graph and an option to read the values by date. Close it in place.
+6. **Song details** with “Up 12 places, from #18 to #6”, the graph and an option to read the values by date. Close the sheet or side panel to return to the same song.
 
 Keep the cover poster and large typography from 08 and 10 as ideas for a separate recap. A returning user looking for #87 should get to the list immediately.
 
@@ -65,9 +65,7 @@ See [Apple on typography](https://developer.apple.com/design/human-interface-gui
 
 ### Startup
 
-On a cold start, centre the large A in the selected accent. A single bolt enters from the top, follows the open line in the symbol and lands about a third of the way across the bottom. Adjust its angle to the viewport. The upper trail fades before impact. Briefly brighten the surrounding surface at impact, then let equaliser bars rise from the bottom and settle as the pulse spreads out from the strike.
-
-Use a static mark with reduced motion or reduced flashing. Skip the effect on resume. Let people disable decorative motion and avoid delaying a ready screen. Login remains the first interactive screen on a new device.
+On a cold start, a single lightning strike follows the open line through the A. The border lights up once and stays charged while the app gets ready. Use the same theme accent for the mark, bolt, outline, bars and dots. See [startup and login](../reference/startup.md) for timing, colour references, reduced motion and the planned move into the destination wordmark.
 
 ### List controls
 
@@ -102,6 +100,8 @@ The standalone A is the app symbol. In the wordmark it is the first letter of An
 - Use the standalone A for the mobile launcher. The Light reference uses `#08783A` on white and the Dark reference uses `#1ED760` on charcoal `#151515`. These are design previews. When packaging Android and iOS, prepare light and dark assets using the platform's launcher icon options and check the mark against the platform masks at small sizes.
 
 ## Next design checks
+
+Treat the sketches as the layout reference and Figma as a source of palette values and component studies. Keep the chosen screen behaviour when revisiting older studies.
 
 The previous Figma review recorded 37 colour pairs across 20 combinations. These measurements describe the reviewed designs. Repeat them when the components change.
 
