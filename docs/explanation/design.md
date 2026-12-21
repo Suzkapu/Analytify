@@ -49,6 +49,21 @@ Use one mobile design for Android and iOS. Respect the platform’s safe areas, 
 - changing appearance must keep the selection, search, scroll position and focus
 - aim for WCAG AA with at least 4.5:1 for normal text and 3:1 for large text and relevant controls. Always include a symbol, label or pattern where colour carries meaning
 
+## Logo and wordmark
+
+The standalone A is the app symbol. In the wordmark it is the first letter of Analytify. Use the supplied wordmark artwork wherever the full name is shown.
+
+| Asset | Preview |
+| --- | --- |
+| [Symbol](../assets/brand/symbol.svg) | <img src="../assets/brand/symbol.svg" alt="Analytify A symbol" width="64"> |
+| [Wordmark](../assets/brand/wordmark.svg) | <img src="../assets/brand/wordmark.svg" alt="Analytify" width="240"> |
+| [Mobile Light](../assets/brand/mobile-light.svg) | <img src="../assets/brand/mobile-light.svg" alt="Dark green A on white" width="64"> |
+| [Mobile Dark](../assets/brand/mobile-dark.svg) | <img src="../assets/brand/mobile-dark.svg" alt="Bright green A on charcoal" width="64"> |
+
+- In the app, use the active palette's foreground accent for the symbol and wordmark. Resolve that role against the current surface. Both transparent SVGs use one fill for the entire design, so the colour can change with the selected appearance.
+- Use the default palette green `#1ED760` for the GitHub artwork and repository documentation.
+- Use the standalone A for the mobile launcher. The Light reference uses `#08783A` on white and the Dark reference uses `#1ED760` on charcoal `#151515`. These are design previews. When packaging Android and iOS, prepare light and dark assets using the platform's launcher icon options and check the mark against the platform masks at small sizes.
+
 ## Next design checks
 
 The previous Figma review recorded 37 colour pairs across 20 combinations. These measurements describe the reviewed designs. Repeat them when the components change.
