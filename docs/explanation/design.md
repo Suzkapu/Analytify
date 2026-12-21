@@ -49,11 +49,19 @@ Use one mobile design for Android and iOS. Respect the platform’s safe areas, 
 - changing appearance must keep the selection, search, scroll position and focus
 - aim for WCAG AA with at least 4.5:1 for normal text and 3:1 for large text and relevant controls. Always include a symbol, label or pattern where colour carries meaning
 
+### Glass and motion
+
+Keep the background neutral. Use a subtle translucent surface and a fine edge on navigation and controls. Keep text and rankings easy to read over every surface. Use opaque surfaces when transparency is reduced. See [Apple’s material guidance](https://developer.apple.com/design/human-interface-guidelines/materials) and [Nielsen Norman Group on glassmorphism](https://www.nngroup.com/articles/glassmorphism/).
+
+One sketch explores a few small accent dots drifting slowly in the margins. Keep them clear of content, controls and pending counts. If used, let people turn the effect off and respect reduced motion. The static background should work on its own.
+
 ### Compact mode
 
 Use large tiles for grouped choices by default. **Settings → Appearance → Compact mode** switches tile groups to lists on this device. Keep group names, order, actions, current values, focus and scroll position. Keep text scaling and touch targets usable in both modes.
 
-Arrange related settings in groups of two or four. Reflow after checking permissions. When only Legal & Privacy is visible in the last group, let it span the row. At larger text sizes or narrow widths stack items in reading order. Keep the same categories in compact mode.
+Group related settings by task. On wide screens, align neighbouring headings and give the tile groups below them the same total height. Let the tallest content set the height for each band. Two tiles can fill the height of four in the next group. Start the next heading below both groups.
+
+For three tiles, compare two equal tiles above one full-width tile with one tall tile beside two stacked tiles. Preserve reading and keyboard order. Reflow when permissions, text size or available width change. A single tile spans the row. When groups stack on a phone, let each use its natural height. Fall back to a single column when the labels need more room. Apply these rules to Settings and Legal & Privacy.
 
 Apply the same preference to mobile playlists, with a view switch beside the active filter. Desktop playlists always use rows. Keep rankings and listening history in order in both modes. See the [screen map](../reference/screens.md#mobile-and-desktop).
 

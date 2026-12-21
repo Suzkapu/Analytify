@@ -31,7 +31,7 @@ Highlight the current destination, including More when it contains the open feat
 
 ## Settings
 
-Group categories under **This device** (Appearance, Accessibility), **Account & services** (Account & connections, Sync & automatic collection, Notifications, Privacy & data) and **Information & administration** (Legal & privacy and, for administrators, Admin settings). Link to the public legal topics from Login as well. Group those topics under Data & rights and About Analytify. Give Source code and Licences separate entries so each group contains four topics.
+Group categories under **This device** (Appearance, Accessibility), **Account & services** (Account & connections, Sync & automatic collection, Notifications, Privacy & data) and **Information & administration** (Legal & privacy and, for administrators, Admin settings). Link to the public legal topics from Login as well. Group those topics under Data & rights and About Analytify. Keep source code and licences together under About Analytify. Use the same [adaptive tile layout](../explanation/design.md#compact-mode) for both screens.
 
 Open **Settings** from the labelled gear or profile. Show the category name, a short description and a useful current value. For example, “Appearance · Iris, Dark” and “Notifications · Off on this device”. Keep the same categories and order on both layouts. A direct link opens the requested category. Back returns to the originating screen.
 
