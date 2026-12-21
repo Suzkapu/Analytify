@@ -2,10 +2,10 @@
 
 These are the plans for Analytify. Start with the [first visit](../tutorials/getting-started.md) for an example.
 
-## Landing and login
+## Login
 
-- show what you can do with your Spotify data and a small example of a ranking changing over time
-- make **Connect Spotify** the main action. Keep **Preview appearance** optional and available later in settings
+- show [Login](screens.md#first-visit) first on a new device. Include a short explanation of what you can do with your Spotify data
+- make **Connect Spotify** the main action. Open the same optional **Appearance** panel here and in Settings
 - preview a [palette and background](../explanation/design.md) on sample playlists and genre stats. Start with Spotify + Dark
 - show the terms, privacy information and permissions before connecting Spotify
 - ask for playlist write access when someone chooses to save a playlist
@@ -167,6 +167,8 @@ Create or join a league, recommend one discovery a week and see how it ranks wit
 
 ## User settings
 
+Use the [category list](screens.md#settings) for all settings. Keep detailed notification choices in Settings and provide a [feature shortcut](notifications.md#notification-controls) in the page header.
+
 ### Sync and automatic collection
 
 - leave both off by default. Opening Stats or History can refresh the current device directly
@@ -192,6 +194,8 @@ Create or join a league, recommend one discovery a week and see how it ranks wit
 
 ## Administration
 
+Open [Admin settings](screens.md#admin-settings) from Settings and reuse the same layout.
+
 - show service health, last successful updates and failed jobs. Allow retrying a failed update and reviewing its result
 - manage announcements, schedule limits and whether new leagues can be created. Keep existing leagues running when creation is paused
 - review reports and appeals, record a reason and notify each person separately. Keep a history of administrative actions
@@ -199,48 +203,7 @@ Create or join a league, recommend one discovery a week and see how it ranks wit
 
 ## Navigation
 
-### Menu
-
-- the menu should be available on every page after login and show where you are currently
-- group the pages in the menu:
-  - Library
-    - Playlists
-  - Listening
-    - Stats
-    - History
-  - Social
-    - Friends
-    - Song Leagues
-    - Private Sharing
-  - Tools
-    - Compare playlists
-  - Administration
-    - only shown to administrators (check needs to be server-side)
-- each page should have an icon and a name
-- highlight the page that is currently selected
-- show the Analytify logo and name in the menu
-- show the user picture and name at the bottom of the menu
-  - clicking the user opens the settings
-
-#### Desktop
-
-- show the menu as a sidebar on the left side
-- the sidebar should stay usable when the screen is smaller or the menu has more entries
-
-#### Mobile
-
-- show the logo and a button to open the menu at the top
-- open the menu as a sidebar with the same grouped pages as desktop
-- allow closing the menu without selecting a page
-- keep Stats, History and Playlists at the bottom without covering the last row
-- the bottom navigation should highlight the selected page
-- menu buttons need to be usable with touch and keyboard
-
-### Back
-
-- close the open details or dialog first, then go back to the previous page
-- keep search, filters, scroll position and keyboard focus when coming back
-- use the same order for the back button, browser back and the platform back gesture
+Use the [mobile and desktop navigation](screens.md#mobile-and-desktop) after login. Keep the menu order, selected page and Back behaviour consistent. Show the Analytify logo and name, label each destination and keep Settings easy to reach from the profile.
 
 ### Footer
 

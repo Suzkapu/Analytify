@@ -3,6 +3,7 @@
 Analytify is still being planned. Start with [what you can do with your music](explanation/product-overview.md).
 
 - [First time using Analytify](tutorials/getting-started.md) walks through connecting Spotify and comparing your first two rankings.
+- [Screens and navigation](reference/screens.md) maps the first login, mobile drawer, desktop sidebar, settings and feature screens.
 - [Features](reference/features.md) covers the pages, what happens when you click something and what you can do next.
 - [Why these flows?](explanation/decisions/README.md) explains the choices around login, comparisons, sharing and weekly picks.
 - [Song League](reference/song-league.md) explains what counts as a discovery and where the points come from.

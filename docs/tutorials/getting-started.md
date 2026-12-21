@@ -2,7 +2,7 @@
 
 This is the planned flow for 0.1.0, subject to the [provider checks](../explanation/decisions/README.md#which-data-can-we-use). The dates and rankings are examples.
 
-1. Open Analytify. Use **Preview appearance** to try a colour scheme in the preview or keep Spotify + Dark.
+1. Open Analytify on the login screen. Keep Spotify + Dark or select **Appearance**, try a palette and background and choose **Apply**. You can change them later in **Settings → Appearance**.
 2. Select **Connect Spotify**. Follow the setup instructions to register the callback address shown for your device and paste your Spotify application’s client ID. Leave the client secret out.
 3. Review the permissions and terms, then sign in with Spotify. On this device you only need to set up the ID once. Leave sync and automatic collection off for this example.
 4. Open **Stats → Songs**. Keep **4 weeks** selected. Say it’s 7 May and a song you like is at #18. Tap the title to see the first saved rank. There’s nothing to compare yet.

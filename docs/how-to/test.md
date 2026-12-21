@@ -53,6 +53,19 @@ Use two devices, two sample accounts and a controllable clock. Run the same coll
 | Disable collection with sync on, then revoke access during a retry | No new scheduled requests run. Sync of other permitted data remains independent. |
 | Upgrade an earlier patch and rehearse a restore | Compare account ownership, dates, ranks and individual plays using the [recovery plan](backup-and-recovery.md). |
 
+## Navigation and settings walkthroughs
+
+Run these [screen scenarios](../reference/screens.md) as the relevant features become available. Repeat with touch and keyboard. Record any cases that still need a device or screen reader.
+
+| Start and action | Expected result |
+| --- | --- |
+| LOGIN-01, try a theme and cancel. Apply another one and sign in. | Cancel restores the original. SET-02 shows the applied theme. There is no required appearance step. |
+| LOGIN-02, enter an ID and open Legal & Privacy. Return without signing in. | Public information is readable and the draft ID survives. No optional service starts. |
+| STATS-01, filter the list and open Settings. Resize from a sidebar to a drawer. | Keep the current category and selection. Back restores the filtered list with focus. |
+| FRIENDS-01, allow requests only. Mute from the bell and enable again. | SET-05 reflects both changes. Only requests resume. Other features and devices are unchanged. |
+| SET-05, deny system permission and reopen the feature bell. | Show the blocked status and recovery action without prompting again. INBOX-01 remains usable. |
+| Open ADMIN-01 as a regular user, then revoke access during an admin session. | The server denies access in both cases. No job details remain visible. Personal settings still work. |
+
 ## Before each later milestone
 
 Repeat earlier checks affected by the change. Use the [roadmap](../../ROADMAP.md) to select the relevant walkthroughs below. For 0.8.0 record performance on every target, for 0.9.0 rehearse the [release and rollback](release.md), and for 1.0.0 repeat the full matrix with the release artifacts.

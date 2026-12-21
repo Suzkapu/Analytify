@@ -2,6 +2,35 @@
 
 Notifications are planned for native apps and the website/PWA, including unscheduled events such as friend requests. The PWA notification path must work independently of native iOS distribution.
 
+## Notification controls
+
+Use a single shared bell button at the right of the page title on every feature that offers alerts. Keep it visually secondary with a full touch target, keyboard focus and a label such as “Friends notifications, muted on this device”. Use a crossed bell for muted alerts. Keep unread counts in **Inbox**. Hide the bell when there are no events to configure.
+
+### Quick change on a feature page
+
+- Open a bottom sheet on mobile or a popover on desktop. Opening it never changes a setting or requests permission.
+- Name the affected feature and device. Show **Alerts for Friends**, for example, with a single switch and **All notification settings**. The switch affects Friends on this device across its pages.
+- Turning the switch off mutes the feature and remembers its individual choices. Turning it back on restores them. If none were selected, open the event list and let the user choose.
+- Link directly to the same group in **Settings → Notifications**. Closing the panel or returning from Settings preserves the page, selection, scroll position and focus.
+
+### Detailed settings
+
+Start with **Push on this device** and its permission status. Then group event switches by feature. Only show events available to the current account.
+
+| Feature | Example choices |
+| --- | --- |
+| Stats & History | Collection failed, Spotify needs reconnecting |
+| Playlists | An opted-in copy could not update |
+| Friends | New request, request accepted |
+| Private Sharing | New invitation, access requested, access ended |
+| Compare playlists | Invitation, selection changed, result ready |
+| Song League | Invitation, new round, pick reminder, results |
+| Admin settings | Failed jobs and service alerts for authorised administrators |
+
+Keep push off initially. Deliver only when the device, feature and event are enabled, permission is granted and access is still valid. Muting a feature preserves the event choices. The last event switched off leaves the feature silent. Both entry points read and update the same preferences.
+
+If device push is off, show “Push is off on this device” with a link to enable it. Ask for system permission only after a deliberate enable action. If denied, link to system settings. If unsupported or a subscription needs repair, explain the next step. Avoid repeated permission prompts. Leave other devices, the in-app inbox, collection schedules and sharing permissions unchanged.
+
 ## Delivery and privacy
 
 - Use an optional online service to record social events and send remote notifications. Local-only use remains available without it.

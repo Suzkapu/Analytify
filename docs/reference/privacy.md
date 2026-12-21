@@ -5,6 +5,26 @@ These requirements are not finished yet.
 - AGPL v3 license.
 - Conform with international, EU, and Austrian law.
 
+## Legal and Privacy screen
+
+Open **Legal & Privacy** from Login, the footer or **Settings → Legal & Privacy**. Make the same information available without an account. Start with a short answer to each question and let people open the full text. Show the effective date, version and a way to ask for help.
+
+| Question | What the page needs to explain |
+| --- | --- |
+| Who runs Analytify? | Operator details, required legal notice, contact and privacy contact. Include the data protection officer where applicable. |
+| What stays on my device? | Local preferences, session information, saved data, storage duration and how to clear each category. Explain website delivery and hosting logs separately. |
+| What does Spotify receive? | What connecting does, permissions requested, when data is refreshed and what disconnecting stops. Link to the provider’s terms and privacy notice. |
+| What changes if I turn on an online feature? | Explain sync, automatic collection, invitations, sharing and notifications separately. Show who receives which data and what remains after revocation. |
+| What choices do I have? | Link to **Privacy & data** for access, export and deletion. Explain correction, restriction, objection, withdrawal, applicable portability rights and complaints. Provide a contact route without login. |
+| What rules apply? | Full terms, acceptable use, reporting, appeals, service limits, account closure and changes to the terms. Keep optional choices separate from accepting the terms. |
+| Where is the code? | Link to the matching source, project licence and [third-party notices](third-party-notices.md). |
+
+For each purpose in the full privacy notice identify the data and its source, legal basis, applicable legitimate interests, recipients, retention period or criteria, international transfers and safeguards. Explain required versus optional data, the consequences of refusal and any applicable automated decisions. Check the [GDPR information duties in Articles 12–14](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng/) and Austrian requirements against the actual operator and service before publication.
+
+For example, the sync summary could read “Sync copies the data you select to your account so you can use it on another device. Turning sync off stops transfers. You can delete the online copy separately.”
+
+This is the content plan. Operator details, processors, legal bases and retention periods must be verified before publishing the actual notices.
+
 ## Privacy
 
 - show what is saved here, what is synced and who has access to each shared item
