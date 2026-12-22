@@ -49,12 +49,12 @@ The previous app and early sketches explain the tasks people need to complete. T
 | Decision | Reason |
 | --- | --- |
 | Use the segmented A alone as the icon and as the first letter of Analytify. | Its open line suggests a changing rank. The [startup sequence](../../reference/startup.md) follows that same line, then leaves the mark charged. The planned landing reuses the A in the destination wordmark. |
-| Keep the background neutral, with faint moving dots and restrained glass on navigation. | A stable surface keeps titles, covers and charts readable. Follow [Apple and Nielsen Norman Group guidance](../design.md#glass-and-motion) and test the actual colour combinations. |
+| Keep the background neutral, with faint moving dots and accent-tinted glass on navigation and controls. | A stable surface keeps titles, covers and charts readable. Follow [Apple and Nielsen Norman Group guidance](../design.md#glass-and-motion) and test the actual colour combinations. |
 | Use a floating mobile bar and a centred desktop top bar. | Frequent destinations stay visible. A number on each feature shows what needs an answer. More includes only hidden destinations. Notification preferences stay with the bell and Settings. |
-| Keep first place in the ranking and give it a larger cover. | Search stays above the list. History puts plays first and keeps the date picker small. |
-| Put cover and title in one card. Keep compact mode available across grouped views. | The whole item is easy to identify. One device setting changes eligible collections across screens. Filters, order and selection survive the switch. |
+| Keep first place in the ranking and give it a larger cover. | Search stays above the list. The ranking keeps its width until selection. History moves the small date picker above the plays. |
+| Put cover and title in one card. Keep compact mode available across grouped views. | The whole item is easy to identify. Image and title have separate actions. Feature overrides take precedence over the shared device default. Filters, order and selection survive the switch. |
 | Keep Add friend with contacts and replies with requests. | Pending shares and invitations need a decision. People can see who gets access before acting. Show both sources together when comparing playlists. |
-| Start Song League with the current week, recommendations and podium. | People can choose a song and see what others suggested. Points come from actual rankings. A full table remains available beyond the top three. |
+| Start Song League with the current week, recommendations and podium. | Recommendations come first because they invite listening. The star chooses the default league. Points come from actual rankings. A full table remains available beyond the top three. |
 | Group settings by task and keep administration inside Settings. | Permission changes can alter the tile count. Align neighbouring groups and let the first of three tiles span both rows. Keep public legal information available from Login. |
 
 ## How do we deliver these features?

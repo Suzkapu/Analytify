@@ -8,7 +8,7 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Dioxus:** shared interface for web, desktop, and mobile. Platform integration and mobile behavior still need testing.
 - **RSX and CSS:** write interface structure in Rust using RSX and use CSS for styling. The web build may generate or use HTML and other required web assets.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.
-- **QR codes:** use QR code generation if the sharing or login flows need it. The use case and library are not chosen yet.
+- **QR codes:** plan for device linking and invitations. The library remains open.
 
 ## Data and background work
 

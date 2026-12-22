@@ -2,6 +2,12 @@
 
 The idea is to recommend a song the others don’t know yet and see if they keep listening to it. You get points when it ends up in their Top Songs. Nobody needs to vote.
 
+## Opening Song League
+
+Show this week, the next reset and your pick. Put the favourite star beside the bell. Selecting a new favourite replaces the previous one. Clearing it restores the earliest active membership by join time, with league ID as a stable tie-breaker. Drop an unavailable favourite. With no memberships offer Create or Join. An invitation opens its own review without changing the favourite.
+
+Show active recommendations on the left and the top three on the right. On mobile stack them in that order. Give each recommendation a song, artist, recommender and expiry. People can choose what to listen to before checking the result. Open full standings from the podium. Put a league dropdown underneath, with the current league selected. Switching here leaves the star unchanged.
+
 ## Create or join a league
 
 - give the league a name, select the time zone and set a limit of 2 to 50 members including yourself

@@ -53,10 +53,10 @@ If the window changes size before the move, use the new layout. If the target di
 
 1. **Login** is the first interactive screen on a new device or after sign-out. Show the wordmark, one sentence about the app, **Connect Spotify**, **Appearance** and **Legal & Privacy**. Show public information without requiring a session.
 2. **Appearance** opens the same controls as Settings. Preview the palette and background with sample data. Apply saves the choice on this device. Cancel or Back restores the previous appearance. Return to the draft setup if one was open.
-3. **Connect Spotify** uses the saved client ID when available. Otherwise show the callback address for this platform, a copy action, registration help and a field for the user's own Spotify application ID. Explain invalid input beside the field. Keep the draft during help and legal views. Never request a client secret.
-4. **Review access** explains the terms, privacy information and permissions needed for the current task. Request playlist write access when someone chooses to save a playlist. Spotify hosts sign-in and consent. Use the planned PKCE flow and return to the same task.
+3. **Connect Spotify** reuses a saved ID. Otherwise open a full page with Back at the top left. Link to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard). Show the fixed, read-only [registered callback](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri) for this target with Copy on the right. Explain how to register it, save it and paste the client ID. Show copy feedback and errors inline. Keep the draft across browser switches, help, legal views and resume. Never request a secret.
+4. **Continue from setup** after the inline permissions summary and [agreement action](privacy.md#do-we-need-an-agreement-control). Ask for write access only when saving a playlist. Use PKCE and Spotify-hosted sign-in and consent. A regular reconnect with a valid ID and current agreement goes directly to Spotify without entering a username or pairing PIN.
 5. **Verify the return** before displaying personal data. Save the working client ID locally after success and store session credentials separately. When continuing on another device, check that the Spotify account matches before replacing the connection.
-6. **Open Stats** on Songs, four weeks, latest available ranking. A pending invitation or interrupted action takes precedence. Check that the item is still available and ask before accepting it. Show an expired invitation in its own feature.
+6. **Open Stats** on Songs, four weeks, latest available ranking without a selected song. A pending invitation or interrupted action takes precedence. Check availability and ask before accepting. Show an expired invitation in its own feature.
 7. **Online features** can ask for an Analytify account when needed. Keep sync and automatic collection separate and off until each is enabled. Explain what will leave the device before the first upload.
 
 ### Returning, cancelling and signing out
@@ -71,3 +71,22 @@ If the window changes size before the move, use the new layout. If the target di
 | Sign out | End the session and unregister this device for personal notifications. Keep the theme and client ID. **Remove connection settings** clears the saved ID on this device. |
 
 See the [screen IDs](screens.md#first-visit), [provider checks before public distribution](../explanation/decisions/README.md#which-data-can-we-use) and [workflow tests](../how-to/test.md#feature-walkthroughs).
+
+## Link another device
+
+This is an optional shortcut for an existing signed-in installation. It needs the service. Ordinary Spotify reconnect uses the saved client ID and the provider's sign-in flow without a pairing PIN. A local-only user can set up each device separately.
+
+1. On the trusted device open **Settings → Account & connections → Connected devices → Add device**. Require a current verified session. The server creates a short-lived, single-use pairing challenge. Show the QR code, a manual PIN, expiry and Cancel.
+2. On the new device choose **Continue on another device** from setup. Scan the code or enter the Spotify username and the server-issued PIN. Treat the username as a lookup hint. Support the scan path if a usable username is unavailable. A display name, a QR scan or knowledge of the PIN alone never authenticates anyone.
+3. Bind the pending request to the new installation and its private session. Show a short matching phrase on both devices, the requesting device and exactly what will be linked. Require explicit approval on the original device. Reject unfamiliar requests. Opening a link alone must not approve it.
+4. After approval, redeem a one-time grant on that requesting device only. Verify the provider account through Spotify's own authorisation on the new device before associating private data or replacing an existing connection. Keep a working connection intact on mismatch. Never transport a Spotify password, client secret, session or refresh token in either code.
+5. Show the newly linked device and let the owner revoke it. Linking grants no personal sync, background collection, sharing or notifications. Offer those separately.
+
+### Failure and abuse cases
+
+- Generate both references on the server with a secure random source. Use an opaque high-entropy QR reference. Keep short manual codes bound to one purpose and transaction. Limit attempts per challenge, account, requesting device and network. Apply a service-wide budget. Use generic responses for unknown names and invalid codes.
+- Expire outstanding requests promptly. Reissuing, rejecting, signing out or removing access invalidates the old challenge. Atomically consume the approved grant once. Two devices racing to redeem it cannot both succeed. Suppress codes from logs, analytics, notifications and referrer data.
+- Return from the camera, help or browser to the same setup state. Resume only a valid pending transaction. Clear expired secrets. After an outage offer ordinary Spotify setup. Do not retry approval automatically.
+- Before enabling pairing, decide the exact validity window, attempt limits, reauthentication policy, permitted account identifier and what setup metadata the provider allows to travel. Test enumeration, replay, swapped devices, expired grants, denial and loss of the trusted device.
+
+Use the threat guidance in [RFC 8628 §5](https://www.rfc-editor.org/rfc/rfc8628.html#section-5) for short codes and device verification. This is a proposed Analytify flow. It assumes no Spotify device-grant support. For the provider round trip follow [OAuth security guidance](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1.1) and [Spotify PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow). Bind state and a fresh PKCE challenge to the initiating session. Reject mismatched or replayed callbacks and use only a registered return destination.

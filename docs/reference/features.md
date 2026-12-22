@@ -1,6 +1,6 @@
 # Feature requirements
 
-These are the plans for Analytify. Start with the [first visit](../tutorials/getting-started.md) for an example.
+These are the plans for Analytify. Use the [shared layout and image actions](../explanation/design.md#use-the-same-actions-everywhere) across features. The [source checks](../explanation/decisions/README.md#which-data-can-we-use) apply to all examples. Start with the [first visit](../tutorials/getting-started.md) for an example.
 
 ## Login
 
@@ -9,13 +9,13 @@ Follow the [startup and login sequence](startup.md) for the initial destination 
 - show [Login](screens.md#first-visit) first on a new device. Include a short explanation of what you can do with your Spotify data
 - make **Connect Spotify** the main action. Open the same optional **Appearance** panel here and in Settings
 - preview a [palette and background](../explanation/design.md) on a sample ranking. Start with Spotify + Dark
-- show the terms, privacy information and permissions before connecting Spotify
+- include the [agreement action](privacy.md#do-we-need-an-agreement-control), privacy link and current permissions directly in setup
 - ask for playlist write access when someone chooses to save a playlist
 - on the first connection, explain how to register a Spotify application, show the callback address for this platform and ask for the client ID once. Never ask for a client secret
 - use Spotify login with PKCE. After a successful return, save the client ID locally and keep the session credentials separate
 - on later visits, restore the session or offer **Connect Spotify** with the saved ID. Signing out keeps the ID. **Remove connection settings** clears it on this device
 - check [public access and storage permissions](../explanation/decisions/README.md#which-data-can-we-use) before offering this setup publicly
-- allow finishing login on another device. Verify the same Spotify account before replacing the client ID
+- offer [device linking](startup.md#link-another-device) and adding another account from Login and Account & connections. Verify the account before replacing a connection. Isolate drafts, credentials and saved results per account
 - while restoring a session, wait for the account check before showing any personal data
 - if login is cancelled, keep the theme and let the user try again. If access expires, show **Reconnect Spotify**
 - open Stats by default. Return to a pending invitation or interrupted action when applicable. Always show the choice before accepting anything
@@ -34,6 +34,18 @@ Show the current ranking as soon as Spotify returns it. A saved ranking records 
 - search without matching case. Keep the original ranks when filtering
 - turn on **Search past rankings** to also find entries that dropped out. Show the last matching date, period and rank and let the user open that list
 
+### Dates and defaults
+
+Use a short period control that slides open at its trigger. Reuse one calendar wherever history is available. Label the question it answers.
+
+| Context | What a date means |
+| --- | --- |
+| Stats | One saved snapshot or two endpoints for comparison, both for the same period. Mark available dates for that category. Never infer a ranking between captures. |
+| History | A local day or inclusive range of plays. Mark recorded days, partial coverage and gaps. Compare two labelled windows with their own coverage. |
+| Playlist analysis | When a song was added. Keep this range separate from release dates. Compare saved versions only where real versions are available. |
+
+Comparison starts off. **Settings → Appearance → Stats** can open the same view with comparison enabled and suggest the previous capture, one week earlier or one calendar month earlier. Allow changing either endpoint or turning comparison off in place. If the target date is missing, the proposed fallback is to keep the current result, identify the unavailable date and offer the nearest earlier capture for explicit selection. Do not silently move a date. Clamp a month-end target to the last day of the shorter month. Recheck availability after changing the period.
+
 ### Compare rankings
 
 - show the earlier rank, current rank and difference. Going from #18 to #6 means ↑ 12. Show ↓ for a drop and a dash for an unchanged rank
@@ -47,25 +59,32 @@ Show the current ranking as soon as Spotify returns it. A saved ranking records 
 - show up to 100 top songs with cover, song name, artist and rank. Show all available top artists with picture, name and rank
 - search by song or artist name. Open the picture in Spotify or open the row for the graph
 
+Start with the ranking centred or wide. Keep first place prominent in its usual position. Leave the entire width available until someone chooses a title. On desktop try one third for the ranking and two thirds for details, allowing the ranking up to half for longer text. If both would be cramped, use the mobile sheet with a grip and a labelled close action. Show the song, artist, selected dates, movement, chart and a readable list of earlier ranks in this detail view. Open an earlier list from a dated rank and allow returning.
+
+Choose another title to replace the details. Choose the active title again, close, press Escape or go Back to clear selection and restore the old width, scroll position and focus. On phones dismiss the sheet before interacting with the underlying list. Switching category clears unrelated selection. Artists use the same card and compact row patterns.
+
 ### Genres
 
-- use the genres of the top artists for the selected ranking
-- show genre, rank and actual percentage. Scale the bars to the largest genre. If the first has 28% and the second 14%, the second bar is half as long
-- expand a genre to see its rank and percentage over time and the artists that contributed to it
+Show each genre's rank, bar and percentage. Expand to see the contributing artists and past values. Use the largest share across both dates as the common bar maximum. Mark the earlier value with a tick and a shaded segment. Show both dated values on hover, keyboard focus or tap and in a text alternative. Distinguish an unavailable snapshot from an absent genre in a complete one.
+
+**Proposed calculation for review.** Count each distinct top artist once. Split one unit equally across their distinct genres. Assign a confirmed empty tag set to Unknown. Missing responses mean incomplete data. Divide each genre's units by the artist count. Label this “Share of top artists”. It describes the distribution of tags across artists.
+
+With one artist tagged Pop and Rock, another tagged Pop and a third without tags, Pop gets 1.5 units, Rock 0.5 and Unknown 1. The displayed shares are 50%, 17% and 33%. Round down first and distribute remaining percentage points by largest fractional remainder, breaking ties by stable genre key. Compute before filtering and group hidden shares under Other. Each complete non-empty date totals 100%. Keep full precision for sorting and comparisons. Show an empty or incomplete state when a total cannot be calculated.
 
 ## History
 
 - show the most recent plays first, grouped by day. Show local time, cover, title and artist
 - go to a date or search by song or artist. Load older plays as you scroll
 - keep repeated plays. Playing the same song twice should show two entries even if you refresh the page afterwards
-- open a song to see when else you listened to it and jump to its saved rankings if available
+- open a song for its recorded play count and timestamps in the selected window. Compare another window and jump to saved rankings when available. Label partial counts as recorded plays and show gaps beside the count
 - show the last update and known gaps. Explain the difference between no matches and a day without recorded history
 
 ## Playlists
 
 - pin Favourite tracks above the list. Filter by Mine, Saved from others or Shared with me
-- search by playlist name and show the filtered count out of the total
-- open the playlist on Songs. Switch to Artists, Albums or Analysis without loading it all over again
+- search by playlist name and show the filtered count out of the total. Combine multiple filters as removable chips. Match any selected value within one filter and all active filters across categories
+- sort by custom order, name or song count in either direction. Keep Favourite tracks pinned. Resolve ties by name and stable ID. Keep unknown counts last. Preserve manual order when switching sorts and offer Undo after reordering
+- open the playlist on Songs. Switch to Artists, Albums or Analysis without loading it all over again. Keep the playlist header in view. Expand songs, artists and albums in place with a visible return path to the parent tab
 
 ### Songs
 
@@ -118,9 +137,11 @@ Show the current ranking as soon as Spotify returns it. A saved ranking records 
 ### On your own
 
 1. Choose two playlists, favourite tracks or a public Spotify playlist link. Show who owns each list. Explain if a link is invalid, private or unavailable.
-2. Start with **In both**. Switch to **Only in A**, **Only in B** or **All songs**. Count the same Spotify track once and list unavailable songs separately.
-3. Preview the songs and the count. If there are no matches, offer **All songs** or change a playlist.
-4. Optionally name and save the result as a new private Spotify playlist. Leave the originals alone.
+2. Place the two covers and names above the songs on both devices. Use a diagram of two overlapping shapes. Start with the intersection selected. Let each outside region isolate songs unique to that named playlist and let the whole outline select the union. Give each region a label and count, such as “Only in Morning · 8”. Keep equivalent keyboard and touch controls.
+3. Show results directly underneath. Mark each song with its source name or both names. Use shape and text as well as tint. Count a Spotify track once and list unavailable songs separately.
+4. Preview the songs and the count. If there are no matches, offer **All songs** or change a playlist.
+5. Open **Build manually** only on request. Start with the visible selection, let people add or remove individual tracks across source filters and keep a running count. Preview and apply the draft or cancel to restore the previous result. Recheck the selection if a source changes.
+6. Optionally name and save the result as a new private Spotify playlist. Leave the originals alone.
 
 For example, comparing A, B, B, C with B, C, D gives two songs in common, one unique to each side and four in total.
 
@@ -129,14 +150,14 @@ For example, comparing A, B, B, C with B, C, D gives two songs in common, one un
 - invite someone to a comparison. Show who joined, who disconnected and who left
 - choose **In common** or **All songs** first. Explain that All songs reveals even songs only one person selected
 - each person privately chooses playlists and confirms what the group may see. Wait for everyone before revealing any songs. Combine each person’s selection first, then apply the chosen mode
-- show the result and how much of your own selection made it in. Keep excluded songs private
+- show the result and how much of your own selection made it in. Keep excluded songs private. If manual editing is offered for a personal copy, limit it to the confirmed result. Never expose private source membership through the diagram or badges
 - if the selection, mode or participants change, hide the previous result and ask everyone again. A disconnect pauses a pending comparison
 - let each person opt into their own private copy. If only one copy failed, retry just that copy
 - ending the comparison ends access through the room. Keep saved copies
 
 ## Friends
 
-- open **Friends → Add friend** and send a single-use link or show the QR code. Allow cancelling a pending invite
+- open **Friends → Add friend** to show a single-use QR code and one **Share link** action. Use system sharing including clipboard where supported. Fall back to Copy link when sharing is unavailable. Allow cancelling a pending invite
 - show who sent the request before accepting or declining. Keep incoming and sent requests separate from friends
 - open a friend to compare playlists, share something or invite them to a league
 - becoming friends shares nothing automatically. When removing a friend, show any separate shares and let the user revoke them
@@ -169,7 +190,7 @@ Create or join a league, recommend one discovery a week and see how it ranks wit
 
 ## User settings
 
-Use the [category list](screens.md#settings) for all settings. Keep detailed notification choices in Settings and provide a [feature shortcut](notifications.md#notification-controls) in the page header.
+Use the [category list](screens.md#settings) for all settings. The [View shortcut](../explanation/design.md#compact-mode) edits the same per-feature choice as Settings. Keep detailed notification choices in Settings and provide a [feature shortcut](notifications.md#notification-controls) in the page header.
 
 ### Sync and automatic collection
 

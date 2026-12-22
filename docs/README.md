@@ -8,13 +8,13 @@ Analytify is still being planned. Start with [what you can do with your music](e
 - [Features](reference/features.md) covers the pages, what happens when you click something and what you can do next.
 - [Why these flows?](explanation/decisions/README.md) explains the choices around login, comparisons, sharing and weekly picks.
 - [Song League](reference/song-league.md) explains what counts as a discovery and where the points come from.
-- [Design](explanation/design.md) covers the layout, colour scheme and the next checks in [Figma](https://www.figma.com/design/6wZ4lNqx127uZ0ut9rmMZN?node-id=74-3997). Start at [mobile Login](https://www.figma.com/proto/6wZ4lNqx127uZ0ut9rmMZN/Analytify?page-id=74%3A3997&node-id=78-548&starting-point-node-id=78%3A548&scaling=scale-down) or [desktop Login](https://www.figma.com/proto/6wZ4lNqx127uZ0ut9rmMZN/Analytify?page-id=74%3A3997&node-id=78-900&starting-point-node-id=78%3A900&scaling=scale-down).
+- [Design](explanation/design.md) explains the shared layout, glass and theme roles. Use the [interaction checks](how-to/interaction-checks.md) to review both sizes. The [Figma review](how-to/figma-review.md) records the earlier prototype.
 - [Privacy](reference/privacy.md) and [notifications](reference/notifications.md) cover what you choose to share and which device receives updates.
 - [Walk through the features](how-to/test.md#feature-walkthroughs) when reviewing a design or testing the app.
 
 ## Project
 
-Start with the [version milestones](../ROADMAP.md). See [build checks](how-to/build.md), [testing](how-to/test.md) and [releases](how-to/release.md) for how a patch reaches users.
+Start with the [project plan](explanation/project-plan.md) and [client and service contracts](reference/api.md). Follow the [version milestones](../ROADMAP.md). See [build checks](how-to/build.md), [testing](how-to/test.md) and [releases](how-to/release.md) for how a patch reaches users.
 
 [Platforms](reference/platform-support.md) · [Architecture](explanation/architecture.md) · [Tech stack](reference/tech-stack.md) · [Backend](explanation/backend.md) · [Server operations](how-to/server-operations.md) · [Backup and recovery](how-to/backup-and-recovery.md)
 

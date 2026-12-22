@@ -54,6 +54,6 @@ If device push is off, show “Push is off on this device” with a link to enab
 
 ## Pending actions
 
-Show a number on each feature with items awaiting the user's response. For example, a friend request counts under Friends, a request to see Stats under Sharing and a league invitation under Song League. On mobile, More sums only the hidden destinations and shows their individual counts inside the menu.
+Show a number on each feature with items awaiting the user's response. For example, a friend request counts under Friends, a request to see Stats under Sharing and a league invitation under Song League. On mobile, recalculate after each shortcut change. More sums only the hidden destinations and shows their individual counts inside the menu.
 
 Count each pending item once. Opening the page or muting alerts keeps the count. Update it after a response, withdrawal or expiry, including changes on another device. Hide zero counts and include the count in the accessible name. Open requests and decisions in the relevant feature. Explain expired links there.

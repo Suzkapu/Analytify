@@ -64,12 +64,12 @@ Run these [screen scenarios](../reference/screens.md) as the relevant features b
 | Once the landing transition exists, resize while restoring an invitation and repeat after sign-out. | The A lands once in the current header or login wordmark. There is one readable name. Opening the invitation still requires a decision. |
 | LOGIN-01, try a theme and cancel. Apply another one and sign in. | Cancel restores the original. SET-02 shows the applied theme. There is no required appearance step. |
 | LOGIN-02, enter an ID and open Legal & Privacy. Return without signing in. | Public information is readable and the draft ID survives. No optional service starts. |
-| SET-02, toggle compact mode with a playlist filter active. | Settings keep their groups. Both layouts switch from tiles to rows. The filter and selection survive. Open Stats, Friends and Settings, restart on this device and check the same choice. Switch back to Normal once and verify all three. |
+| SET-02, reset feature overrides and toggle compact mode with a playlist filter active. | Settings keep their groups. Both layouts switch from tiles to rows. The filter and selection survive. Open Stats, Friends and Settings, restart on this device and check the same choice. Switch back to Normal once and verify all three. |
 | SET-08, compare an admin account with a regular account in both densities. | The regular account sees a full-width Legal & Privacy entry. The admin sees two entries in the last group. The four data topics align with the three project topics on wide screens. |
 | SET-02, compare two tiles beside four, then three beside four. Increase text size and narrow the window. | Groups sharing a row end at the same height. The next heading clears both groups. Labels wrap and stacked groups fit their own content. |
 | SET-03, reduce motion and transparency while viewing the glass design. | Decorative dots stop moving. Controls remain legible on opaque surfaces. |
-| LEAGUE-01, open a league with more than three members on mobile and desktop. | Show the current choice, recommendations with their author and expiry, and standings before other leagues. Open all standings and find a rank below third place. |
-| Receive one friend request and one league invitation with push off. Open both, then accept the invitation on another device. | Friends and More each show 1 on mobile. Opening keeps both counts. After sync, only Friends shows 1. |
+| LEAGUE-01, open a league with more than three members on mobile and desktop. | Show the current choice, recommendations with their author and expiry, then standings and the league selector. Open all standings and find a rank below third place. |
+| Receive one friend request and one league invitation with push off. Open both, then accept the invitation on another device. | With default shortcuts Friends and More each show 1 on mobile. Opening keeps both counts. After sync, only Friends shows 1. |
 | STATS-01, filter the list and open Settings. Resize from the desktop top bar to the mobile bottom bar. | Keep the current category and selection. Back restores the filtered list with focus. |
 | FRIENDS-01, allow requests only. Mute from the bell and enable again. | SET-05 reflects both changes. Only requests resume. Other features and devices are unchanged. |
 | SET-05, deny system permission and reopen the feature bell. | Show the blocked status and recovery action without prompting again. Pending counts and requests remain available in the feature. |
@@ -80,6 +80,8 @@ Run these [screen scenarios](../reference/screens.md) as the relevant features b
 Repeat earlier checks affected by the change. Use the [roadmap](../../ROADMAP.md) to select the relevant walkthroughs below. For 0.8.0 record performance on every target, for 0.9.0 rehearse the [release and rollback](release.md), and for 1.0.0 repeat the full matrix with the release artifacts.
 
 ## Feature walkthroughs
+
+Include the [interaction checks](interaction-checks.md) for shared controls, dates, themes and recovery.
 
 These are planned checks. Use sample accounts and music.
 

@@ -11,8 +11,8 @@ See [startup and session restoration](startup.md) for the transition into the fi
 | ID | What the user sees | What happens next |
 | --- | --- | --- |
 | LOGIN-01 | Analytify, one sentence about the app, **Connect Spotify**, **Appearance** and **Legal & Privacy** | Connect opens setup if needed. The other actions return to the same login screen. |
-| LOGIN-02 | Spotify application setup with callback address, copy action, client ID and help | Explain invalid input beside the field. Keep the entered ID if the user opens help or changes the theme. |
-| LOGIN-03 | Permissions, terms and the action to continue to Spotify | Wait for the return. On cancellation offer retry. On success save the configuration and open the intended destination. |
+| LOGIN-02 | Full setup page with registered return address, Copy, dashboard link and client ID | Explain invalid input inline. Preserve the draft during help, browser visits and appearance changes. |
+| LOGIN-03 | Access summary and agreement **inside LOGIN-02** | Continue to Spotify from the same page. On cancellation offer retry. On success save the configuration and open the intended destination. |
 | LOGIN-04 | Restoring the session or **Reconnect Spotify** | Keep personal content hidden until the account is verified. Allow changing the connection. |
 
 Use the same Appearance panel as in Settings. Preview palette and background immediately on a sample ranking. **Apply** keeps both on this device. **Cancel** or Back restores the previous pair. Start with Spotify + Dark. The user can skip this entirely. There is no separate welcome or theme step.
@@ -23,11 +23,15 @@ Apply the [shared tile or list preference](../explanation/design.md#compact-mode
 
 | Area | Mobile and narrow windows | Desktop and wide windows |
 | --- | --- | --- |
-| Main navigation | Use a floating bottom bar with labelled icons for Stats, History, Playlists, Friends and More. More opens Sharing, Compare and Song League. | Use a fixed top bar with the wordmark on the left, destinations centred and Settings on the right. Show all seven destinations in mobile order when they fit. |
-| Header | The menu at the top left opens the shared sidebar with all destinations. Centre the wordmark and keep Settings on the right. | Move trailing destinations into More before the labels collide. Switch to mobile navigation when the bar no longer fits. |
+| Main navigation | Default floating bottom bar with labelled Stats, History, Playlists, Friends and More. More lists the remaining destinations. | Fixed top bar with the wordmark, centred tabs and Settings at the right. Show all available tabs when they fit. |
+| Header | Top-left menu opens the full navigation sheet. Use one × at top right. Centre the wordmark and keep Settings reachable. | Use only the top bar. When space runs out, anchor overflow to its trigger, then switch to narrow navigation. |
 | Settings | Open a category as a page. | Show the category list beside its details when both fit. |
 | Feature notifications | Quiet bell at the right of the page title. Open a bottom sheet. | Same bell in the page header. Open a popover anchored to it. |
-| Back | Dismiss the active sheet, dialog or menu first. Then return to the previous level. | Escape closes the active overlay. In-app and browser Back follow the same history. |
+| Back | Replace the top-left menu with Back on deeper pages, below the safe area. Dismiss a sheet first. | Place Back at the far left on the top bar baseline, including setup. Escape dismisses the active layer. Browser and in-app Back follow the same history. |
+
+In **Settings → Appearance → Navigation**, rearrange desktop tabs and choose and order the mobile shortcuts. Show remaining mobile destinations in More. Keep the full menu available from the top left. Recompute pending counts after moves and offer Restore defaults. Customisation lives inside Settings.
+
+Use one heading row with View and the feature bell in a stable order. On desktop, slide short menus out from the control, over the list or pushing it down. Keep longer edits in the page. Reserve centred dialogs for decisions that must interrupt work. On phones use a short sheet for contextual choices and a page for setup. Never put Back in the middle of a form. Keep the originating title visible when drilling down.
 
 Highlight the current destination, including More when it contains the open feature. Give icon controls accessible names. Hide unreleased destinations and empty menus. Keep the last row clear of the keyboard, safe areas and bottom bar. Show [pending counts](notifications.md#pending-actions) on the relevant destinations.
 
@@ -39,8 +43,8 @@ Open **Settings** from the labelled gear or profile. Show the category name, a s
 
 | ID | Category | What belongs here |
 | --- | --- | --- |
-| SET-01 | Account & connections | Current Spotify account, reconnect, change client ID, optional Analytify account, connected devices and sign-out |
-| SET-02 | Appearance | Palette, background, compact mode, preview and restore defaults. Reuse this panel on Login. |
+| SET-01 | Account & connections | Reconnect, change client ID, add or switch Spotify accounts, optional Analytify account, [link or remove devices](startup.md#link-another-device) and sign-out |
+| SET-02 | Appearance | Palette and background preview, global density, layout by feature, navigation order and restore defaults. Share the theme preview with Login. |
 | SET-03 | Accessibility | Text size preview, reduced motion and system preferences. Keep essential keyboard and screen reader support available by default. |
 | SET-04 | Sync & automatic collection | Separate switches, scope, first upload preview, intervals, last success, next run and retry |
 | SET-05 | Notifications | Delivery on this device, permission status and [events by feature](notifications.md#notification-controls) |
@@ -68,15 +72,17 @@ Check access on the server for every read and change. If access expires, clear p
 
 | ID | Destination | Details and return path |
 | --- | --- | --- |
-| STATS-01 | Songs, Artists and Genres | Start on Songs. Give the first result a larger cover and title in its normal list position below search. Keep the period and date across tabs. Open the trend and values in a sheet on mobile or beside the list on desktop. |
-| STATS-02 | Calendar and comparison | Select actual saved dates. Explain when a second date is missing. Return to the same filtered list. |
-| HISTORY-01 | Listening history | Keep the plays in the main column and a small date picker to the side on desktop. Use a short date strip on mobile. Search or jump to a day, open play details and return to the same time. Mark gaps. |
+| STATS-01 | Songs, Artists and Genres | Start with Songs and no selection. Give first place a larger cover in its usual position. Selecting a title opens details. Select it again to return to the full ranking. |
+| STATS-02 | Calendar and comparison | Start with comparison off unless configured. Use [one calendar](features.md#dates-and-defaults) for one or two saved dates. Keep the same filtered list. |
+| HISTORY-01 | Listening history | Keep the short date strip on mobile. On desktop group refresh, sync status, View and the bell beside the heading. Move dates into the toolbar above the plays. Offer full width, centred or two columns. Open a song for its play count and return to the same time. Mark gaps. |
 | LIBRARY-01 | Playlists | Show tiles in Normal and rows in Compact on both devices. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
 | LIBRARY-02 | Playlist details | Songs, Artists, Albums and Analysis share one header. Start a copy, comparison or share from the selected playlist. |
-| FRIENDS-01 | Friends and requests | Show requests before contacts on mobile. Put contacts and their actions on the left and requests on the right on desktop. Place Add friend beside the contact count in the list header with a full touch target. Invite, respond, open a friend and manage contact. Explain what happens to separate shares. |
-| SHARE-01 | Private sharing | Put requests awaiting a response above active access. Group access by person and show who shares what with whom. Manage sent, received and pending access. Review an invitation before accepting. Confirm revocation. |
-| COMPARE-01 | Compare playlists | Show both sources side by side above the results on mobile. Keep both visible while filtering. Choose sources, review visibility, confirm the result and save a copy. Ask again after relevant changes. |
-| LEAGUE-01 | Leagues and invitations | Start with the current week, next reset and song choice. Show other members’ active recommendations and the top three on a podium before other leagues. On desktop put the podium on the left and recommendations on the right. On mobile show recommendations first. Include the song, artist, recommender and expiry. Keep the full standings accessible from the preview. Create or join, review membership and open the current week. |
+| FRIENDS-01 | Friends and requests | Requests first on mobile, beside contacts on desktop. Keep Add friend small beside the contact count with a full touch target. Respond, open a friend and manage contact. Explain the effect on separate shares. |
+| SHARE-01 | Private sharing | Put Share and Request beside the heading, View and bell. Wrap on narrow screens. Show pending decisions first, then active access grouped by person. Review before accepting and confirm revocation. |
+| COMPARE-01 | Compare playlists | Keep the two source cards together above the songs. Use the [visual source selector](features.md#on-your-own) and optional manual selection. Reconfirm group changes. |
+| LEAGUE-01 | Leagues and invitations | Open the [preferred league](song-league.md#opening-song-league) with week, reset and pick. Recommendations first, standings next. Open the full table from the podium. Switch leagues below. |
 | LEAGUE-02 | League details | Pick a song, inspect standings, manage membership or leave. See [league rules](song-league.md). |
+
+Friends and Sharing use cards in Normal and rows in Compact. After the last pending decision, remove its section and let the collection reclaim the width using the chosen layout. Keep focus on the next useful action.
 
 Use [feature requirements](features.md) for detailed behaviour. For every applicable destination cover loading, empty data, no search results, offline data with its date, unavailable permissions, expired access and recovery. Keep the last usable content where permitted. Never display a missing result as zero.
