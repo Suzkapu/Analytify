@@ -16,6 +16,10 @@ Read the requested diff, changed contract and affected callers. Trace one normal
 
 Report findings by impact with file and line, triggering input, expected and actual behaviour, and a focused regression case. Separate optional improvements and acknowledge correct handling. If evidence is incomplete, specify the missing check. Keep reviews local unless explicitly asked to publish.
 
+## Check the PR as a lasting record
+
+Use the [contribution guide](../../../CONTRIBUTING.md). Check issue dependencies, branch target, conventional title, acceptance evidence, user impact and recovery. Confirm a squash retains the rationale and limitations. Require the relevant versioned UX review, mutation evidence and compatibility results. Never approve a PR to main.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — TCD3 Static Code Analysis pp. 2–8, 13–14. Unit Testing pp. 3, 11–16.

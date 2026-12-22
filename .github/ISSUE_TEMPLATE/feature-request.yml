@@ -1,0 +1,73 @@
+name: Feature request
+description: Describe a user goal and its acceptance cases.
+body:
+- type: markdown
+  attributes:
+    value: Use synthetic examples. Omit personal data, credentials and database dumps. Report security issues privately.
+- type: dropdown
+  id: area
+  attributes:
+    label: Area
+    description: Where does the issue belong?
+    options:
+    - Login and account linking
+    - Spotify connection
+    - Local database and offline use
+    - Sync and connectivity
+    - Automatic collection
+    - Server and API
+    - Stats and history
+    - Playlists and comparison
+    - Friends and sharing
+    - Song League
+    - Notifications
+    - Design and accessibility
+    - Admin and privacy
+    - Build, backup and release
+    - Other or unknown
+  validations:
+    required: true
+- type: dropdown
+  id: platform
+  attributes:
+    label: Platform
+    description: List additional affected platforms below.
+    options:
+    - Android
+    - iOS
+    - Linux
+    - macOS
+    - Windows
+    - Web or PWA
+    - Server
+    - Multiple or unknown
+  validations:
+    required: true
+- type: textarea
+  id: need
+  attributes:
+    label: User need
+    description: Who needs this, what are they doing and what gets in the way?
+  validations:
+    required: true
+- type: textarea
+  id: scope
+  attributes:
+    label: Scope
+    description: Describe the desired flow, offline behaviour, data leaving the device and exclusions.
+  validations:
+    required: true
+- type: textarea
+  id: cases
+  attributes:
+    label: Acceptance cases
+    description: Give a starting state, action and observable outcome. Include a failure or recovery case if relevant.
+  validations:
+    required: true
+- type: textarea
+  id: links
+  attributes:
+    label: Related work
+    description: Link parent, prerequisites, blocked issues, screen IDs or versioned review evidence.
+  validations:
+    required: false

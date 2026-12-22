@@ -22,3 +22,7 @@ Inspect a clean profile before interaction. Check actual device reads and writes
 Repeat after refusal, reload, each separate opt-in, combined opt-ins, withdrawal, logout and account change. An SDK that sends an identifier at startup already fails the project default even if its licence is permissive. Check both the absence of requests before permission and the absence of retries after withdrawal.
 
 For each operation document purpose, necessity, recipient, lifetime, evidence and user control. Apply [Austrian DSB guidance](https://dsb.gv.at/faqs/datenschutz-cookies) and the [legal review](../analytify-legal/SKILL.md). If optional access requires consent, remove it or defer it until a valid informed choice. Preserve a clear privacy notice. Report unknown behaviour as unverified. A licence check alone cannot justify omitting a consent prompt.
+
+## Review automation separately
+
+Follow the [dependency review](../../../docs/how-to/dependency-review.md). Check each bot and workflow action for licence, hosted service terms, cost boundaries, permissions, source pin and data access. Check every member of grouped updates. Keep custom automation and tests in Rust. Flag new tools for explicit review before adoption.

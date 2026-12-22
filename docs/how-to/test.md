@@ -15,7 +15,7 @@ These are planned checks. See the [build plan](build.md) for when each job runs.
 ## Test layers
 
 - **Unit tests:** run in parallel on every push, including documentation and tags.
-- **Integration tests:** run on every code push and in full for every major and minor release.
+- **Integration tests:** run on every code push and in full for every release candidate and release, including patches.
 - **System tests:** run on code PRs targeting main, release candidates and all releases including every major and minor version.
 
 ## Replay every workflow
@@ -96,3 +96,16 @@ These are planned checks. Use sample accounts and music.
 | League member | Submit on Thursday and again on Friday across a clock change. Replay the same daily result. | Use league-local dates. Score each pick from the following day. Count each result once. |
 | Someone switching accounts | Start a refresh, sign out, then open a different account. | No old results or notifications appear in the new account. |
 | Administrator | Retry a failed job after the owner stopped sharing. Try the same action as a regular user. | The job stays stopped. The regular user has no administrative access. |
+
+## Mutation testing
+
+After the normal baseline passes, change one rule at a time in a disposable copy. Run the relevant tests and confirm that the intended assertion detects the error. Never commit the faulty copy. Exercise changed rules on PRs and run the wider campaign on a schedule and before promotion. Shard by module with independent fixtures, bounded time and deterministic seeds. Expose the same selection manually.
+
+| Temporary fault | Test that should fail |
+| --- | --- |
+| Reverse the rank delta | Going from 18 to 6 is an improvement of 12. |
+| Advance the sync cursor before saving | Interrupt the write and verify that the next retry still imports every play once. |
+| Accept a share at its exact expiry | At the deadline the former recipient cannot read the item. |
+| Merge plays by song ID | Two listens survive a replay of the same batch. |
+
+Report caught, survived, invalid build, timeout and untested separately. Review equivalent changes with reasons. Never count a compiler failure as a caught behavioural error. For a meaningful survivor write the missing regression test, reproduce the miss, then rerun the clean baseline and that mutation. Block promotion on unexplained gaps in affected rules. Keep the report with revision, test IDs, locations and exclusions. Tool choice is separate from the testing requirement.

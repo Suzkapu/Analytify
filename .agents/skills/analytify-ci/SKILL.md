@@ -23,6 +23,10 @@ Exercise a Markdown edit, a Markdown plus Rust edit, a shared theme change, a fa
 - Draw the dependency graph. Run independent jobs concurrently, start each system shard as soon as its own target is ready and prevent contention with isolated fixtures. Compare wall time, queue, setup, cold and warm cache runs and slowest shard. Never trade required coverage for speed.
 - Verify every automated repository operation against the [GitHub controls](../../../docs/how-to/github-actions.md). Require a manual entry on the default branch calling the same jobs. Check inputs, least privilege, output and safe retries for scheduled backups, tests and deployment. Use a resource-specific queue for incompatible writes.
 
+## Protect the integration path
+
+Check the [branch policy](../../../CONTRIBUTING.md#merge-and-push-policy) and [additional checks](../../../docs/how-to/build.md#additional-required-checks). Validate the source repository and branch for main. Keep every pushed revision covered. Verify grouped updates, dependency review, API and migration tests, mutation shards after their own baseline, and complete package manifests. Reconcile the final main SHA before publishing. Exercise the manual equivalent and a denied run for each privileged job.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — TCD3 CI-CD pp. 2–9, 17–19, 20–36 on pipelines, artifacts, jobs and strategies.

@@ -43,3 +43,9 @@ Run the four [service combinations](../explanation/project-plan.md#which-data-mo
 - Try a wrong pairing code, mismatched account, rejected approval, expired link and concurrent redemption. Check that one approved request can create at most one session and that no token appears in diagnostics.
 - Drop the response after a successful upload. Retry and check one saved result. Stop a running collection before publication. Reopen a stale device after deletion. Verify no duplicate, withdrawn result or restored deleted record.
 - Block a recipient while a read is in flight. Switch accounts with a ranking request pending. No late response can repopulate restricted views. Verify that the next safe action still works.
+
+## Find layout failures between reference sizes
+
+For each [supported target](../reference/platform-support.md), exercise the same workflow in the smallest practical window, portrait, landscape and a wide view where available. Include tablet split view, foldable posture, a short laptop window, 4:3 and ultrawide desktops. Sweep widths continuously. Record where controls wrap, navigation changes or details collapse. Test just below, at and above each boundary with both densities, long translations and keyboard visible.
+
+Check 200% text and web reflow at 320 CSS pixels, including 1280 at 400% browser zoom. Check for overlap, lost actions and unnecessary two-axis scrolling. Try opening a track during resize. Verify one request, one active detail and the same return anchor. Measure [drawing costs](../explanation/design.md#drawing-the-interface) and record actual device and renderer separately from emulation. Attach failures and retests to the [versioned review](../../CONTRIBUTING.md#versioned-ux-review).

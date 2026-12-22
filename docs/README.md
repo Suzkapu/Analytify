@@ -14,6 +14,8 @@ Analytify is still being planned. Start with [what you can do with your music](e
 
 ## Project
 
+[Issues, branches and reviews](../CONTRIBUTING.md) · [Dependency updates and free tools](how-to/dependency-review.md) · [Mutation tests](how-to/test.md#mutation-testing) · [Staging and live rollout](how-to/server-operations.md)
+
 Start with the [project plan](explanation/project-plan.md) and [client and service contracts](reference/api.md). Follow the [version milestones](../ROADMAP.md). See [build checks](how-to/build.md), [testing](how-to/test.md) and [releases](how-to/release.md) for how a patch reaches users.
 
 [Platforms](reference/platform-support.md) · [Architecture](explanation/architecture.md) · [Tech stack](reference/tech-stack.md) · [Backend](explanation/backend.md) · [Server operations](how-to/server-operations.md) · [Backup and recovery](how-to/backup-and-recovery.md)

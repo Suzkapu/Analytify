@@ -41,3 +41,11 @@ Keep the core independent of Dioxus, platform APIs and provider-specific respons
 | Friends, private access, group comparisons, leagues and administration | Online service with server-side access checks |
 
 Personal sync and background collection are independent choices. A friendship never grants access to personal history. The website and server may share a machine and must be deployable separately. See the [platform boundaries](../reference/platform-support.md) and [technology choices](../reference/tech-stack.md).
+
+## Add a feature without duplicating platforms
+
+1. Start with one observable outcome and a failing Rust test. Define the feature ID, routes, actions, source capabilities, account scope, access checks, offline result and unsupported state. Keep service and UI independent of the platform selection.
+2. Register the destination once in the client shell. Derive desktop tabs, mobile shortcuts, overflow, counts, permissions and deep-link handling from that definition. Key saved layout choices by stable ID. A new destination starts with inherited defaults. Ignore unknown IDs and keep older settings readable.
+3. Reuse shared controls and one state owner. A sheet and a side detail observe the same selection. A resize changes its presentation without restarting the request, resubscribing, writing preferences or resetting progress. Keep lists keyed by stable item or occurrence identity.
+4. Put capability detection and native fallbacks behind the platform adapter. For example, Friends supplies the invite action and its lifetime. The adapter opens system sharing or offers clipboard access. Test both outcomes and cancellation with identical domain rules. Keep operating-system checks out of the card itself.
+5. Declare migrations, API compatibility, privacy, release notes, [adaptive layout evidence](design.md#layout-at-any-size) and applicable packages in the PR. Exercise the new feature alongside a second consumer of each changed shared control. Keep affected dependants in the build graph. Fix a shared defect at its source.

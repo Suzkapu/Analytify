@@ -24,6 +24,10 @@ Require the complete unit, integration and system results for every major and mi
 
 Review the [legal evidence](../analytify-legal/SKILL.md) and [licence and storage checks](../analytify-foss/SKILL.md). Distinguish machine-collected evidence from human decisions.
 
+## Promote a tested batch
+
+Trace included issues through squash summaries into release notes. Verify full suites for patches too. Follow the [live switch](../../../docs/how-to/server-operations.md#switch-live-traffic-without-a-planned-outage). Check current and candidate digests on independent test copies, fresh backup and isolated restore for each rollout, scheduler ownership, connection draining, rollback after new writes and delayed schema removal. Never promote staging data.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — TCD3 CI-CD pp. 6–9 and Deployment & Monitoring pp. 2–14.

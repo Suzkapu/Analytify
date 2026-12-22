@@ -18,6 +18,10 @@ Example: start a four-week refresh, select six months, then finish the old reque
 
 Return the data path, public contract changes, resource owner, target-specific risks and a narrow regression check. Label proposed workspace paths if the crates do not exist yet.
 
+## Extend across platforms
+
+Apply the [feature extension checklist](../../../docs/explanation/architecture.md#add-a-feature-without-duplicating-platforms). Trace one shared state owner through narrow and wide layouts. Verify that a resize starts no second request. Keep native capability fallbacks behind adapters. Test old persisted settings, API consumers and offline replay before changing a contract.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — SWC3 Ressourcenverwaltung pp. 6–13, 22–25 on resource lifetime and ownership. TCD3 Unit Testing pp. 9–16 on dependency boundaries. Apply the principles in Rust rather than translating C++ idioms literally.

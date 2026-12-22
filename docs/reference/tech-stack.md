@@ -4,7 +4,7 @@ Every addition or change to the tech stack needs explicit developer approval.
 
 ## Application
 
-- **Rust:** all production application code is written in Rust. Testing tools and test code may use other languages.
+- **Rust:** write application and server code, project tests and custom automation in Rust. Keep RSX, CSS, SVG, database migrations and workflow configuration declarative. Review external tooling separately for FOSS licensing and permissions.
 - **Dioxus:** shared interface for web, desktop, and mobile. Platform integration and mobile behavior still need testing.
 - **RSX and CSS:** write interface structure in Rust using RSX and use CSS for styling. The web build may generate or use HTML and other required web assets.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.

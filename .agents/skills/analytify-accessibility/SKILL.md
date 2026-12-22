@@ -19,6 +19,10 @@ Example: open Compare by keyboard, pick a date, close the picker and check that 
 
 Report criterion, steps, expected and observed result, device and retest. Mark untested assistive technologies explicitly. Automated scans alone cannot establish conformance.
 
+## Reflow across layouts
+
+Run the [boundary checks](../../../docs/how-to/interaction-checks.md#find-layout-failures-between-reference-sizes). Resize while details have focus and while the keyboard is open. Verify one accessible representation, intact reading order and no lost actions at 200% text and 400% web zoom. Test reduced motion and opaque materials with the same task.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — UEN3 Evaluation & Accessibility pp. 61–74. WDP3 HTML pp. 61–70 on semantics, accessibility and tab order.

@@ -1,6 +1,6 @@
 ---
 name: analytify-testing
-description: "Plan, write or review Analytify unit, integration, UI, regression and system tests using TCD3 test design and Rust conventions."
+description: "Plan, write or review Analytify unit, integration, UI, regression, mutation and system tests using TCD3 test design and Rust conventions."
 ---
 
 # Test design and TDD
@@ -31,6 +31,10 @@ Every push needs all unit tests. Every major and minor release must reconcile al
 | System | Restore on a second device with sync off | No personal data transfers |
 
 Example name: `compare_with_missing_snapshot_does_not_mark_every_song_new`. For a test plan return precondition, action, expected evidence and test level. For a failure include the smallest reproduction and the exact check that would catch recurrence.
+
+## Mutation testing
+
+Follow the [mutation plan](../../../docs/how-to/test.md#mutation-testing). Run a clean baseline, inject one fault in an isolated copy and identify the assertion that catches it. Try reversed rank changes, early sync acknowledgement, incorrect expiry or collapsed repeated plays. Investigate survivors and add a focused failing test before the next change. Separate equivalent, invalid, timed-out and untested cases. Never publish a mutated build. Include compatibility and rollback cases for changed contracts.
 
 ## Sources
 

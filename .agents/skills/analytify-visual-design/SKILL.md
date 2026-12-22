@@ -29,6 +29,10 @@ Return measured pairs, affected modes, width, proposed role or layout change and
 
 Use glass sparingly on navigation and controls. Check the final text over the busiest backdrop, including dots behind glass. Aim for 7:1 for normal text and 4.5:1 for large text. Report failures separately from the AA minimum below. Keep the cover and label in one bordered card. Use one panel with dividers for related rows. Check Normal tiles and Compact rows with the same data and one device-wide preference. Verify two, three and four items, wrapping and aligned group headings.
 
+## Scale and rendering cost
+
+Review [adaptive layout and drawing](../../../docs/explanation/design.md#layout-at-any-size). Use container space and content to choose layout. Test between reference sizes, on split and ultrawide windows, and with zoom. Prefer simple vectors and computed geometry for scalable decoration. Size real artwork for the display. Compare frame times and memory with glass on, reduced and off. Record evidence in the versioned UX review.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — UEN Design Principles & Patterns pp. 6–29 on perception and grouping. Prototyping pp. 53–68 on colour, type and grids. Design und Prototyping mit Figma pp. 35–39. WDP3 CSS pp. 74–89, 105–110.

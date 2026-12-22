@@ -19,6 +19,27 @@ Use the menu sketches as visual references and the [screen map](../reference/scr
 
 Build each screen from the same navigation, heading and actions, local controls, content and optional detail. A feature supplies labels, icons, data and available actions. Keep spacing, radii, type, material and interaction states in shared components. Changing the bell or a card edge once should change every instance. Keep the same reading order when columns collapse.
 
+## Layout at any size
+
+Treat 402 × 874 and 1320 × 944 as review examples. Design for the usable space of each container after safe areas, system bars, keyboard, hinges, margins and neighbouring content. A narrow desktop window can need a phone layout. A tablet in landscape can fit details beside a list. Keep mouse, touch and keyboard usable together.
+
+- Let Grid and Flexbox wrap real content. Use intrinsic widths, relative type, bounded fluid spacing and container queries where supported. Provide a working single-column fallback. Keep text readable on ultrawide monitors with a maximum line length. Give the extra width to useful columns or margins.
+- Calculate how many cards fit from available width, minimum readable card width and gap. A starting rule is `max(1, floor((width + gap) / (minimum + gap)))`. Let a single card shrink to the container and grow in height. Preserve meaningful order and the [settings group rules](#compact-mode). Test the actual longest label before choosing a threshold.
+- Show side details only when list minimum + gutter + detail minimum fit together. Otherwise use a sheet. Wrap secondary actions before hiding them in an anchored menu. On short screens let content scroll and keep the focused control visible. No fixed-height text boxes, scaled screenshots or clipped controls.
+- Rotate, resize, open a keyboard, change text size and move between displays with different pixel densities during the same task. Retain the selected item, filters, focus, scroll anchor and draft. Keep controls clear of any reported fold or obstruction.
+
+### Drawing the interface
+
+| Element | Preferred representation | Cost control |
+| --- | --- | --- |
+| A, icons, lines and charts | Reusable SVG paths with a viewBox, theme roles and accessible labels. Generate chart geometry from the visible data and available space. | Keep path complexity bounded. Provide exact values as text. Avoid separate artwork for every resolution or palette. |
+| Glass, edges, reflections, dots and startup effects | CSS gradients, radii, masks and bounded vector geometry. Use stable relative coordinates. Share the same material tokens across screens. | Limit blurred area and moving layers. Recompute geometry on size or data changes. Prefer opacity and transforms for motion. Pause hidden effects. |
+| Album art and photos | Preserve source proportions and use permitted raster variants close to rendered size times pixel density. Reserve space before decoding. | Bound decoded memory, load visible items first and discard unused variants. Keep placeholders stable. Avoid fetching an original for every thumbnail. |
+
+Profile on a modest phone and high-density desktop. Compare scrolling, selection and live resize with glass on, reduced and off using the same fixture. Record frame times, dropped frames, peak memory, image bytes, paint area and idle activity. At 60 Hz a frame has about 16.7 ms, at 120 Hz about 8.3 ms for all work combined. Measure before setting device budgets. If effects compete with input, reduce animated dots, simplify blur and use an opaque tinted surface. Keep controls, contrast and focus intact. Respect reduced motion and transparency from the first frame.
+
+Review [Apple layout](https://developer.apple.com/design/human-interface-guidelines/layout), [Android adaptive layouts](https://developer.android.com/develop/ui/compose/layouts/adaptive/support-different-screen-sizes), [container queries](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries), [responsive images](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images), [animation costs](https://web.dev/articles/animations-guide) and [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
+
 ## Stats before and after selection
 
 Start without a selection or an empty details column. Give first place more space in the same ranking. Someone looking for #87 should be able to search immediately.

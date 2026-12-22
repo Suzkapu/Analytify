@@ -15,13 +15,18 @@ Each operator entry must use `workflow_dispatch` and be present on the default b
 
 | Run workflow | Manual choices | Expected result |
 | --- | --- | --- |
-| Checks | Docs, format, lint, legal and licence evidence, or all | Findings and unresolved human review items |
+| Checks | PR policy, docs, format, lint, legal and licence evidence, or all | Findings and unresolved human review items |
+| Dependency review | PR diff or current full inventory | Advisory, licence, source and coverage report |
+| Mutation tests | Changed modules or full campaign, revision | Caught and surviving faults with test evidence |
+| Compatibility | Baseline and candidate | API, database, offline replay and rollback results |
+| Refresh test data | Approved export profile | Sanitised staging snapshot, timestamp and expiry |
+| Test release | Current production or candidate digest, test snapshot | Isolated staging results with live side effects blocked |
 | Tests | Unit, integration, system, UI, smoke or all. Choose target and optional scenario ID | Expected and executed cases, failures, exclusions and timings |
 | Build and package | Client, server, PWA or all. Choose platform, architecture and profile | Versioned artifacts and checksums |
-| Database backup | Staging or production, configured database | Encrypted backup reference, timestamp and verification status |
+| Database backup | Staging or production, configured database | Encrypted backup reference, timestamp and automatic isolated restore outcome |
 | Verify restore | Backup reference and isolated test destination | Restore and data reconciliation report |
 | Release | Candidate version, trusted commit and prepare or publish | Full checks, signed packages where required, publication only after a release decision |
-| Deploy | Staging or production, PWA, backend or both, verified artifact version | Deployed version per service and smoke checks |
+| Deploy | Staging or production, PWA, backend or both, verified artifact version | Pre-deploy backup and restore gate, switched version, drain status and smoke checks |
 | Health check | Environment and service | Health, failed jobs, collection lag and last good backup |
 | Roll back | Environment, service and known good artifact | Previous service version and recovery checks |
 

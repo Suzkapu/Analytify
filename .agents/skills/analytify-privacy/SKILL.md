@@ -20,6 +20,10 @@ Example: revoking a playlist share must stop future reads and scheduled updates.
 
 Check [device access before interaction](../../../docs/reference/privacy.md#first-visit-without-a-blanket-cookie-banner), after refusal and after withdrawal. Local storage also needs review. Keep optional traffic off until a deliberate choice. Refer contractual and statutory questions to the [legal review](../analytify-legal/SKILL.md) and dependency defaults to the [FOSS review](../analytify-foss/SKILL.md).
 
+## Production and test separation
+
+Trace the [one-way export](../../../docs/how-to/server-operations.md#test-the-current-release-and-the-candidate). Verify purpose, permitted fields, re-identification risk, expiry, deletion, credentials and network isolation. Use synthetic data when in doubt. Check that staging cannot deliver messages, mutate a provider account or write back. Keep real restore rehearsals inside the restricted recovery boundary.
+
 ## Sources
 
 Course basis (PDF page numbers where given) — UEN Design Principles & Patterns pp. 69–79, 89–94 on constraints, mental models and deceptive choices. Technical security controls come from the external references.

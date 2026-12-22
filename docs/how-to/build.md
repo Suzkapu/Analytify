@@ -61,3 +61,17 @@ Record queue time, setup and cache restore, compile, test, packaging and total w
 | Release including packaging | under 30 minutes |
 
 These are goals, not measurements. For example, independent 4, 6 and 9 minute jobs followed by a 3 minute check take about 12 minutes with enough runners. If capacity is limited, report queue delays. Rebalance slow shards or remove repeated builds before considering any coverage change.
+
+## Additional required checks
+
+- Every PR checks issue links, title and target policy, [dependency changes](dependency-review.md), and API and migration compatibility against the last supported release and current base. Include changes introduced by a merge. Check the actual combined revision. Start independent jobs alongside units. Run changed-rule [mutations](test.md#mutation-testing) after their baseline. Full mutation campaigns run on schedule and for release candidates.
+- On development, build test packages for every target on code changes. Run all system scenarios on the integrated release batch before main, then validate the exact main candidate. Include patches. Only reuse artifacts with identical source revision, target, toolchain, configuration and checksum. A changed SHA needs its own results.
+- Reconcile the package manifest against [platform requirements](../reference/platform-support.md). Require Android ARM64, iOS ARM64, Linux x86-64 and ARM64 in both AppImage and Flatpak, Windows x86-64 and ARM64, macOS ARM64, web/PWA WebAssembly and the separate server package for each supported server architecture. Identify version, target, revision, digest, signing status, source, licences and install/upgrade evidence per item. Missing packages or unverified required devices block publication.
+- Reject changes that break old requests, responses, sync events, permission defaults, persisted data or migrations without a reviewed transition. Test clean creation, upgrades from supported snapshots and rerunning interrupted migrations. Run previous and current clients against the candidate service and the candidate client against the previous service. Verify both binaries on expanded data and exercise rollback after new writes. Include offline clients returning with queued work. Prefer additive optional fields, tolerant readers and safe defaults. A necessary break needs a migration, deprecation window, minimum version, clear update prompt, preserved local data and an explicit cutover decision. Repeat the checks for every candidate.
+
+## Enable checks in stages
+
+1. While the Rust entry point is empty, check forms, documentation and policy fixtures. Record zero behavioural tests as missing evidence. Trial rules on a disposable target before making them required.
+2. With the first feature, register real unit cases and a known failing sample. Verify branch, tag, fork, bot, manual and docs-only events. Compare required job names with reported results. Test the detector failing and a shard disappearing.
+3. Add each boundary with its first real integration fixture, previous contract when available and upgrade case. Before the first public build, prove the platform packages and complete end-to-end paths. Use a clean install baseline for the first version.
+4. Before enabling a service, rehearse a denied export, corrupt backup, aborted switch and rollback with synthetic accounts. Re-run these checks after changes to permissions, workflow files, dependencies or infrastructure. Review the required matrix, skills and operator controls at each milestone.
