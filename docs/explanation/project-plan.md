@@ -2,6 +2,17 @@
 
 Analytify is in planning. A listener should be able to connect Spotify, read a ranking and come back tomorrow without creating a second account. A second device, unattended collection or a shared room adds a reason to use the optional service. Explain that reason at the action that needs it.
 
+## Where to review each decision
+
+| Review question | Source of behaviour | Evidence to collect |
+| --- | --- | --- |
+| What happens on launch, reconnect and account change? | [Startup](../reference/startup.md) and [agreement](../reference/privacy.md#do-we-need-an-agreement-control) | [Handoff and cancellation](../how-to/interaction-checks.md#transitions-that-are-easy-to-miss) |
+| What changes between a phone and a wide window? | [Screen map](../reference/screens.md), [shared design](design.md) and [feature extension](architecture.md#add-a-feature-without-duplicating-platforms) | [Layout boundaries](../how-to/interaction-checks.md#find-layout-failures-between-reference-sizes) and [glass](../how-to/interaction-checks.md#glass-and-palette-review) |
+| How do rankings, playlists, requests and leagues work? | [Feature flows](../reference/features.md), [pending actions](../reference/notifications.md#pending-actions) and [league rules](../reference/song-league.md) | [Walkthroughs](../how-to/interaction-checks.md#feature-walkthroughs) and [workflow combinations](../how-to/test.md#replay-every-workflow) |
+| Which data can cross a device boundary? | [Service contracts](../reference/api.md) and [privacy](../reference/privacy.md) | [Sync, interruption and access checks](../how-to/interaction-checks.md#across-devices-and-failures) |
+| How does an issue reach a package? | [Contribution rules](../../CONTRIBUTING.md), [updates](../how-to/dependency-review.md) and [parallel checks](../how-to/build.md) | [Mutation tests](../how-to/test.md#mutation-testing), [compatibility and packages](../how-to/build.md#additional-required-checks) |
+| How can an operator test and release safely? | [GitHub controls](../how-to/github-actions.md) and [one-way test data](../how-to/server-operations.md) | [Verified restores](../how-to/backup-and-recovery.md) and [release rehearsal](../how-to/release.md) |
+
 ## Follow one song through the app
 
 1. Open Login. Try a theme or connect using the [one-time setup](../reference/startup.md#how-do-i-sign-in). After a verified return open Songs, four weeks, latest available result. Nothing is selected.

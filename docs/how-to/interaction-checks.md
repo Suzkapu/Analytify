@@ -35,9 +35,24 @@ Cross Spotify, Evergreen, Ember, Ocean and Iris with Light, Ash, Dark and Onyx. 
 | Change a participant after everyone confirmed a room. | Old results disappear. Only readiness is visible until everyone confirms again. |
 | Join two leagues, star the newer one, switch temporarily and reopen. Leave the favourite. | Recommendations precede the podium. The star determines reopening. Leaving falls back to the earliest remaining membership. An invitation never resets the favourite. |
 
+## Transitions that are easy to miss
+
+Use the [screen IDs](../reference/screens.md) for both layouts. These cases describe expected behaviour and still need execution.
+
+| Case | Action and result |
+| --- | --- |
+| LOGIN-01 · cold start | Check the strike at portrait and landscape extremes. No bars before impact. By the first rising bar the upper bolt is gone. The lower glow and charged outline follow the palette. Resume skips the effect. |
+| LOGIN-05 · handoff | Start from Login and again from setup. Expire the PIN during a browser switch. Ordinary sign-in remains available and no private data has moved. |
+| LOGIN-06 · second account | Cancel adding an account from Settings. Then succeed and switch while a previous refresh is pending. Cancellation preserves the original destination. Switching exposes only the verified account's data. |
+| STATS-02 · default comparison | Try off, previous capture, week and month. Reopen after each choice. Change period and category with one endpoint missing. The same calendar marks available days and asks before substituting a capture. |
+| HISTORY-01 · manual sync | Enable ranking sync alone. Refresh History and confirm no play upload. Include History explicitly, request Sync now and interrupt it. Retry from the same day. Check one copy per play and no change to automatic collection. |
+| FRIENDS-01 and SHARE-01 · last request | Accept locally, decline on another device or let the final request expire. Check the pending section and badge disappear together. The collection expands in the saved layout and the next action stays focused. Repeat with alerts muted. |
+| COMPARE-02 and COMPARE-03 · private selection | Disconnect one participant before confirmation. Verify that even the response payload hides private sources. Rejoin, confirm and customise a private copy. Change a source on another device. The result and draft become unavailable until fresh confirmation. Never send the draft to the group. |
+| LEAGUE-01 · scoring | Open the starred league, follow an invitation and return. Confirm the favourite persists and only eligible [ranking evidence](../reference/song-league.md) changes the score. No voting step appears. |
+
 ## Across devices and failures
 
-Run the four [service combinations](../explanation/project-plan.md#which-data-moves) with two accounts on separate devices. Inspect requests and stored records alongside the UI.
+Run the four [service combinations](../explanation/project-plan.md#which-data-moves) with one account on two devices and an unrelated account as an isolation check. Inspect requests and stored records alongside the UI.
 
 - Start locally with optional services off. Verify no optional registration, upload or job. Authorise rankings alone. Listening history stays local. Turn off sync while a transfer is waiting and check cancellation.
 - Try a wrong pairing code, mismatched account, rejected approval, expired link and concurrent redemption. Check that one approved request can create at most one session and that no token appears in diagnostics.

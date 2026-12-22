@@ -19,7 +19,7 @@ Planned contract for the [local-first architecture](../explanation/project-plan.
 | Set collection policy | Verified owner, source grant, categories, schedule and expected revision | Effective interval, next run and job state. Stopping invalidates pending writes. |
 | Invite or decide | Purpose, intended recipient or unclaimed invitation, expiry and expected state | One terminal decision per invitation. Link claims that need owner review grant no early access. |
 | Read or revoke a share | Specific grant, resource, action and current relationship | Return only permitted data. End access immediately on withdrawal. Remove obsolete local views on notification or revalidation. |
-| Update a comparison | Room, revision, participant and private selection or confirmation | Expose readiness first. A changed input invalidates all confirmations and the prior result. |
+| Update a comparison | Room, revision, participant and private selection or confirmation | Return participant states only until all confirm. Exclude private selections and source metadata from other members’ responses. Bind the result to the confirmed revision. A changed input invalidates all confirmations and the prior result. |
 | Submit a league pick | Member, league, round and eligible track | Return one decision per member and round across devices. The service owns the clock and scoring evidence. |
 | Retry a job | Authenticated administrator, job ID, expected state and reason | Return existing attempt or create one eligible retry. Log actor, time, operation and outcome without private content. |
 

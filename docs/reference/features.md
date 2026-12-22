@@ -73,6 +73,8 @@ With one artist tagged Pop and Rock, another tagged Pop and a third without tags
 
 ## History
 
+Keep the date controls above the plays. **Refresh** asks the provider for recent plays on this device. **Sync now** exchanges permitted history with the optional service only when History is in the enabled sync scope. Show the last success and any pending transfer. If disabled, offer a link to the scope in Settings. Opening it transfers nothing. Keep refresh usable without sync. Neither action enables scheduled collection. A retry preserves the date, selected song and scroll position.
+
 - show the most recent plays first, grouped by day. Show local time, cover, title and artist
 - go to a date or search by song or artist. Load older plays as you scroll
 - keep repeated plays. Playing the same song twice should show two entries even if you refresh the page afterwards
@@ -120,7 +122,7 @@ With one artist tagged Pop and Rock, another tagged Pop and a third without tags
   - display the song name, picture and release date
 - show the shortest and longest song in the playlist
   - display the song name, picture and length
-- every picture should link to the matching Spotify page
+- use the shared [picture action](../explanation/design.md#use-the-same-actions-everywhere) when a matching Spotify page is available
 - show a loading state while the playlist data is being analysed
 - if there is no data for a statistic show that it is unavailable
 
@@ -147,17 +149,19 @@ For example, comparing A, B, B, C with B, C, D gives two songs in common, one un
 
 ### With other people
 
+Use a shared waiting room. Each person sees the chosen mode and each member's state (choosing, ready, disconnected or left). Only the person making a selection sees their playlist names, covers, counts and draft. A member can withdraw readiness to edit. Show who still needs to confirm without showing their choices. Bind readiness to the current room revision. Reconnecting restores the current state from the service. Discard old confirmations after a change and reject late results from an earlier revision.
+
 - invite someone to a comparison. Show who joined, who disconnected and who left
 - choose **In common** or **All songs** first. Explain that All songs reveals even songs only one person selected
 - each person privately chooses playlists and confirms what the group may see. Wait for everyone before revealing any songs. Combine each person’s selection first, then apply the chosen mode
-- show the result and how much of your own selection made it in. Keep excluded songs private. If manual editing is offered for a personal copy, limit it to the confirmed result. Never expose private source membership through the diagram or badges
+- show the result and how much of your own selection made it in. Keep excluded songs private. Allow **Build manually** for a personal copy using only the confirmed result. Editing this private draft leaves the room unchanged. Invalidate the draft if access to its result ends. Never expose private source membership through the diagram or badges
 - if the selection, mode or participants change, hide the previous result and ask everyone again. A disconnect pauses a pending comparison
 - let each person opt into their own private copy. If only one copy failed, retry just that copy
 - ending the comparison ends access through the room. Keep saved copies
 
 ## Friends
 
-- open **Friends → Add friend** to show a single-use QR code and one **Share link** action. Use system sharing including clipboard where supported. Fall back to Copy link when sharing is unavailable. Allow cancelling a pending invite
+- open **Friends → Add friend** in a mobile sheet or a small panel anchored to the desktop action to show a single-use QR code and one **Share link** action. Use system sharing including clipboard where supported. Fall back to Copy link when sharing is unavailable. Allow cancelling a pending invite
 - show who sent the request before accepting or declining. Keep incoming and sent requests separate from friends
 - open a friend to compare playlists, share something or invite them to a league
 - becoming friends shares nothing automatically. When removing a friend, show any separate shares and let the user revoke them

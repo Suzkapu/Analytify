@@ -10,12 +10,17 @@ See [startup and session restoration](startup.md) for the transition into the fi
 
 | ID | What the user sees | What happens next |
 | --- | --- | --- |
-| LOGIN-01 | Analytify, one sentence about the app, **Connect Spotify**, **Appearance** and **Legal & Privacy** | Connect opens setup if needed. The other actions return to the same login screen. |
+| LOGIN-01 | Analytify, one sentence about the app, **Connect Spotify**, **Appearance** and **Legal & Privacy** | Connect opens setup if needed. Offer Continue on another device as a secondary route. The other actions return to the same login screen. |
 | LOGIN-02 | Full setup page with registered return address, Copy, dashboard link and client ID | Explain invalid input inline. Preserve the draft during help, browser visits and appearance changes. |
 | LOGIN-03 | Access summary and agreement **inside LOGIN-02** | Continue to Spotify from the same page. On cancellation offer retry. On success save the configuration and open the intended destination. |
 | LOGIN-04 | Restoring the session or **Reconnect Spotify** | Keep personal content hidden until the account is verified. Allow changing the connection. |
 
 Use the same Appearance panel as in Settings. Preview palette and background immediately on a sample ranking. **Apply** keeps both on this device. **Cancel** or Back restores the previous pair. Start with Spotify + Dark. The user can skip this entirely. There is no separate welcome or theme step.
+
+| ID | Alternative entry | Return path |
+| --- | --- | --- |
+| LOGIN-05 | Continue on another device from Login or setup | Use [QR or PIN and trusted-device approval](startup.md#link-another-device). On expiry, retry or return to ordinary setup with the draft intact. |
+| LOGIN-06 | Add account from Login or Settings → Account & connections | Reuse setup and Spotify authorisation. On cancellation keep the original account and destination. After success explicitly select the verified account before loading its data. |
 
 ## Mobile and desktop
 
@@ -44,8 +49,8 @@ Open **Settings** from the labelled gear or profile. Show the category name, a s
 | ID | Category | What belongs here |
 | --- | --- | --- |
 | SET-01 | Account & connections | Reconnect, change client ID, add or switch Spotify accounts, optional Analytify account, [link or remove devices](startup.md#link-another-device) and sign-out |
-| SET-02 | Appearance | Palette and background preview, global density, layout by feature, navigation order and restore defaults. Share the theme preview with Login. |
-| SET-03 | Accessibility | Text size preview, reduced motion and system preferences. Keep essential keyboard and screen reader support available by default. |
+| SET-02 | Appearance | Palette and background preview, global density, layout by feature, [Stats comparison defaults](features.md#dates-and-defaults), navigation order and restore defaults. Share the theme preview with Login. |
+| SET-03 | Accessibility | Text size preview, reduced motion, reduced transparency and system preferences. Keep essential keyboard and screen reader support available by default. |
 | SET-04 | Sync & automatic collection | Separate switches, scope, first upload preview, intervals, last success, next run and retry |
 | SET-05 | Notifications | Delivery on this device, permission status and [events by feature](notifications.md#notification-controls) |
 | SET-06 | Privacy & data | Who has access, blocked accounts, export, clear temporary files, delete stored data and account deletion |
@@ -74,12 +79,14 @@ Check access on the server for every read and change. If access expires, clear p
 | --- | --- | --- |
 | STATS-01 | Songs, Artists and Genres | Start with Songs and no selection. Give first place a larger cover in its usual position. Selecting a title opens details. Select it again to return to the full ranking. |
 | STATS-02 | Calendar and comparison | Start with comparison off unless configured. Use [one calendar](features.md#dates-and-defaults) for one or two saved dates. Keep the same filtered list. |
-| HISTORY-01 | Listening history | Keep the short date strip on mobile. On desktop group refresh, sync status, View and the bell beside the heading. Move dates into the toolbar above the plays. Offer full width, centred or two columns. Open a song for its play count and return to the same time. Mark gaps. |
-| LIBRARY-01 | Playlists | Show tiles in Normal and rows in Compact on both devices. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. |
+| HISTORY-01 | Listening history | Keep the short date strip on mobile. On desktop group Refresh, [Sync now](features.md#history) with its status, View and the bell beside the heading. Move dates into the toolbar above the plays. Offer full width, centred or two columns. Open a song for its play count and return to the same time. Mark gaps. |
+| LIBRARY-01 | Playlists | Show tiles in Normal and rows in Compact on both devices. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. Offer View beside the bell on both phone and desktop. |
 | LIBRARY-02 | Playlist details | Songs, Artists, Albums and Analysis share one header. Start a copy, comparison or share from the selected playlist. |
 | FRIENDS-01 | Friends and requests | Requests first on mobile, beside contacts on desktop. Keep Add friend small beside the contact count with a full touch target. Respond, open a friend and manage contact. Explain the effect on separate shares. |
 | SHARE-01 | Private sharing | Put Share and Request beside the heading, View and bell. Wrap on narrow screens. Show pending decisions first, then active access grouped by person. Review before accepting and confirm revocation. |
-| COMPARE-01 | Compare playlists | Keep the two source cards together above the songs. Use the [visual source selector](features.md#on-your-own) and optional manual selection. Reconfirm group changes. |
+| COMPARE-01 | Compare playlists | For solo comparison keep the two source cards together above the songs. Use the [visual source selector](features.md#on-your-own) and optional manual selection. Reconfirm group changes. |
+| COMPARE-02 | Build manually | Open from results, adjust a private draft, preview and apply or cancel back to the same results. |
+| COMPARE-03 | Group waiting room | Show connection and readiness per participant. Keep sources private. Reveal only the confirmed result once everyone is ready. |
 | LEAGUE-01 | Leagues and invitations | Open the [preferred league](song-league.md#opening-song-league) with week, reset and pick. Recommendations first, standings next. Open the full table from the podium. Switch leagues below. |
 | LEAGUE-02 | League details | Pick a song, inspect standings, manage membership or leave. See [league rules](song-league.md). |
 

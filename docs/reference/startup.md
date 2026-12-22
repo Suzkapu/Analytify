@@ -15,8 +15,8 @@ Use the [standalone A](../assets/brand/symbol.svg). The open line through the A 
 | Moment in the study | What to show |
 | --- | --- |
 | Opening | Centre a large A on the neutral theme background. Leave enough space above and below for the strike. A few faint accent dots drift behind it. |
-| Around 0.5 s | A single branched bolt appears almost instantly from above. It crosses the gap in the A and lands about one third of the way across the bottom. Adjust the angle to the aspect ratio. |
-| Impact | Light follows the bolt, its branches and the contact point. The upper branches fade first. Leave a short afterglow near the bottom. Keep distant parts of the screen dark. |
+| Around 0.5 s | A single branched bolt appears almost instantly from above. It crosses the gap in the A and lands about one third of the way across the bottom. Adjust the angle to the aspect ratio. Span the full height on both layouts and keep the entry and impact away from the side edges. |
+| Impact | Light follows the bolt, its branches and the contact point. Clear the upper half of the bolt before any bars appear. Keep the lower strike visible through their launch. Leave a short afterglow near the bottom. Keep distant parts of the screen dark. |
 | First 80 ms after impact | Launch equaliser bars from the bottom. Start at the strike and spread outwards. Vary their heights and let them settle slowly with damping. |
 | First half-second after impact | Start a bright trace at the gap and run it once around both parts of the A. Keep the inside edges visible and the gap open. |
 | Waiting | Keep a thin, steady neon outline as the bars settle. Hold the charged A until the destination is ready. Play the strike only once per cold start. |
@@ -77,7 +77,7 @@ See the [screen IDs](screens.md#first-visit), [provider checks before public dis
 This is an optional shortcut for an existing signed-in installation. It needs the service. Ordinary Spotify reconnect uses the saved client ID and the provider's sign-in flow without a pairing PIN. A local-only user can set up each device separately.
 
 1. On the trusted device open **Settings → Account & connections → Connected devices → Add device**. Require a current verified session. The server creates a short-lived, single-use pairing challenge. Show the QR code, a manual PIN, expiry and Cancel.
-2. On the new device choose **Continue on another device** from setup. Scan the code or enter the Spotify username and the server-issued PIN. Treat the username as a lookup hint. Support the scan path if a usable username is unavailable. A display name, a QR scan or knowledge of the PIN alone never authenticates anyone.
+2. On the new device choose **Continue on another device** from Login or setup. Scan the code or enter the Spotify username and the server-issued PIN. Treat the username as a lookup hint. Support the scan path if a usable username is unavailable. A display name, a QR scan or knowledge of the PIN alone never authenticates anyone.
 3. Bind the pending request to the new installation and its private session. Show a short matching phrase on both devices, the requesting device and exactly what will be linked. Require explicit approval on the original device. Reject unfamiliar requests. Opening a link alone must not approve it.
 4. After approval, redeem a one-time grant on that requesting device only. Verify the provider account through Spotify's own authorisation on the new device before associating private data or replacing an existing connection. Keep a working connection intact on mismatch. Never transport a Spotify password, client secret, session or refresh token in either code.
 5. Show the newly linked device and let the owner revoke it. Linking grants no personal sync, background collection, sharing or notifications. Offer those separately.
