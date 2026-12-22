@@ -2,28 +2,49 @@
 
 Analytify is in planning. The first public version should answer one question. Who or what have I been listening to lately?
 
-During 0.x, each patch adds a usable part of the current feature or fixes a problem. The next minor release closes that feature. Patch numbers are examples and can move when we need another fix. Keep the [public release checks](docs/how-to/release.md) for patches too.
+During 0.x, each patch adds a usable part of the current feature or fixes a problem. The next minor release closes that feature. Patch numbers are examples and can move when we need another fix. Every public patch needs the [checks for its stage](docs/how-to/build.md#required-results-by-release-stage).
+
+Windows, Linux, web and Android come first. iOS and macOS follow later without a fixed milestone. People with an Apple device can use the website until then.
 
 ## Before the first patch
 
 - [ ] Agree on the [workspace boundaries](docs/explanation/architecture.md) and [platform targets](docs/reference/platform-support.md).
-- [ ] Test the Spotify sign-in round trip on the priority devices and check public access for the intended login model.
+- [ ] Finish the walking skeleton below on Windows, Linux, web and Android.
+- [ ] Choose the [source for rankings and history](docs/explanation/decisions/README.md#which-data-can-we-use) and record its terms, available data and gaps.
+- [ ] Check which Spotify uses are permitted for the intended login model. Keep the other features on sample data.
 - [ ] Establish parallel [build checks](docs/how-to/build.md) and record cold and warm build times.
+
+### Walking skeleton
+
+Build one thin path through every layer before adding features. Use sample data for everything that is saved. It answers whether the chosen stack works on the first platforms. It is not a public release.
+
+| Try this on each of the four platforms | It works when |
+| --- | --- |
+| Sign in through the system browser with a Spotify development application. Cancel once, then sign in and restart the app. | The app receives the return, cancellation leaves no session behind and a restart restores the account. |
+| Save a sample ranking with 100 songs, close the app, go offline and reopen it. | The same songs appear in the same order with their capture date. |
+| Scroll a sample list of 5,000 rows with glass on and off. | Record frame times and memory on a modest phone and on the web. Decide from the measurements whether glass needs a lighter default. |
+| Build one package per platform in GitHub Actions and install it. | The installed app opens on a clean device. |
+
+If one platform fails, record the reason and decide on the stack or the platform before starting 0.0.1.
 
 ## 0.0.1 to 0.1.0 · Login, Stats and History
 
 | Target | What should I be able to do? |
 | --- | --- |
-| 0.0.1 | Set up my Spotify connection once, sign in and see my current Top Songs. |
+| 0.0.1 | Connect a permitted source or open the sample data and see current Top Songs. |
 | 0.0.2 | Switch to Artists, select a period, search and open details. |
 | 0.0.3 | See recently played songs and refresh the list. |
-| 0.0.4 | Reopen permitted rankings and plays from the local database. |
+| 0.0.4 | Reopen permitted rankings and plays from the local database. Export them to a file and import that file again. |
 | 0.0.5 | Pick saved dates, compare rankings and see a song’s history when enough data exists. |
 | 0.0.6 | Connect an optional Analytify account and choose which local data to sync. |
 | 0.0.7 | Continue on another device without duplicating history. |
 | 0.0.8 | Enable automatic collection while the app is closed and check the last successful update. |
 | 0.0.9 | Update from an earlier patch, recover from an interruption and verify my data. |
 | **0.1.0** | **Use Stats and History locally, with optional sync and automatic collection available.** |
+
+Genres are outside 0.1.0. Spotify's current [artist reference](https://developer.spotify.com/documentation/web-api/reference/get-an-artist) lists no genres. Plan them again once a real response from a permitted source contains usable tags.
+
+From 0.0.6 the online features need a server. The plan is to use the maintainer's existing server and to avoid recurring costs. Check its capacity, availability and an encrypted backup in a second location first.
 
 The database, device sync and automatic collection must pass the [0.1.0 checks](docs/how-to/test.md#before-010) before starting Playlists. Users can leave both services off. A missing permission or data source for a required feature keeps the milestone open.
 
@@ -37,8 +58,8 @@ The database, device sync and automatic collection must pass the [0.1.0 checks](
 | 0.4.1 | **0.5.0** | Compare playlists alone or with friends, confirm the selection and save the result. |
 | 0.5.1 | **0.6.0** | Song League. Recommend a discovery and trace the points back to other members’ rankings. |
 | 0.6.1 | **0.7.0** | Complete administration, moderation, scheduling controls and service monitoring. |
-| 0.7.1 | **0.8.0** | Tune performance and verify packages on every target architecture. |
+| 0.7.1 | **0.8.0** | Tune performance and verify packages on every supported architecture, including ARM64 on Windows and Linux. |
 | 0.8.1 | **0.9.0** | Release candidate. Rehearse installation, upgrades, recovery and rollback. |
-| 0.9.1 | **1.0.0** | Stable public release. Pass the full platform, accessibility, privacy and recovery checks. |
+| 0.9.1 | **1.0.0** | Stable public release. Pass the accessibility, privacy and recovery checks on every supported platform. |
 
 Include settings, permissions, storage, sync and operational controls with each feature that needs them. For example, support stopping automatic updates in 0.1.0 and handling reports when Friends opens.

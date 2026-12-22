@@ -22,6 +22,7 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Caddy:** serve the website over HTTPS and forward requests to the optional backend when it is enabled. Caddy is infrastructure, not Analytify application code.
 - **systemd:** run the backend as a separate service on a systemd-based server.
 - **GitHub Actions:** run tests and build public-project releases.
-- **Testing:** use `cargo test` and `dioxus-test` for some GUI tests. The browser automation and accessibility testing tools are not chosen yet.
+- **Repository checks:** use cargo-deny for licences and advisories from the first build and cargo-mutants once meaningful tests exist. Use lychee for links and typos for spelling.
+- **Testing:** use `cargo test`. `dioxus-test` was planned for some GUI tests. It is not published on crates.io, calls itself experimental and depends on a Dioxus 0.8 alpha (checked 22 December 2026). Review it again after a stable release or propose an alternative for approval. The browser automation and accessibility testing tools are not chosen yet.
 
 Notification providers and libraries still need to be evaluated. No specific chart, QR code, HTTP client, or storage library has been selected.

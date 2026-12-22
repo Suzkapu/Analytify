@@ -1,7 +1,7 @@
 # Backup and recovery
 
 - Define backup, recovery, and restore testing for the new service.
-- Preserve all saved stats and listening history during migration. Decide separately which other data to carry over.
+- Preserve all saved stats and listening history during migration. Carry over only these and the required account mapping, as far as the provider rules allow. People set up friends, shares and settings again.
 - Test restoring a backup before switching over. Compare rankings by account, period, date, item and rank. Compare plays by account, time and track, including repeated plays and gaps.
 - Stop the migration if records are missing, duplicated or assigned to the wrong account. Keep the original data recoverable.
 

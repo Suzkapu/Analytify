@@ -20,13 +20,13 @@ Return release evidence, untested targets, stop conditions, recovery steps and r
 
 ## Release evidence
 
-Require the complete unit, integration and system results for every major and minor release against the exact artifact revision. Verify [manual GitHub controls](../../../docs/how-to/github-actions.md) use the same release gates. Run independent packaging and compatible deployments in parallel. Queue conflicting changes to one resource. Check backup creation, isolated restore and rollback separately.
+Require the results for the [release stage](../../../docs/how-to/build.md#required-results-by-release-stage) against the exact artifact revision. From 0.1.0 that means complete unit, integration and system results, including patches. Verify [manual GitHub controls](../../../docs/how-to/github-actions.md) use the same release gates. Run independent packaging and compatible deployments in parallel. Queue conflicting changes to one resource. Check backup creation, isolated restore and rollback separately.
 
 Review the [legal evidence](../analytify-legal/SKILL.md) and [licence and storage checks](../analytify-foss/SKILL.md). Distinguish machine-collected evidence from human decisions.
 
 ## Promote a tested batch
 
-Trace included issues through squash summaries into release notes. Verify full suites for patches too. Follow the [live switch](../../../docs/how-to/server-operations.md#switch-live-traffic-without-a-planned-outage). Check current and candidate digests on independent test copies, fresh backup and isolated restore for each rollout, scheduler ownership, connection draining, rollback after new writes and delayed schema removal. Never promote staging data.
+Trace included issues through squash summaries into release notes. Verify the results required for the release stage, including patches. Follow the [live switch](../../../docs/how-to/server-operations.md#switch-live-traffic-without-a-planned-outage). Check current and candidate digests on independent test copies, fresh backup and isolated restore for each rollout, scheduler ownership, connection draining, rollback after new writes and delayed schema removal. Never promote staging data.
 
 ## Sources
 

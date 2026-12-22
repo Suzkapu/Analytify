@@ -16,7 +16,7 @@ For playlists, start the comparison from the first playlist. Comparing two of yo
 
 ## Who can see my music afterwards?
 
-A comparison is temporary. A playlist share stays visible until either person ends it. The owner picks the playlist. Stats can also be requested because the other person gets to choose what to share. Keep these actions separate from accepting a friend request. See [private sharing](https://github.com/Suzkapu/Analytify/issues/149).
+A comparison is temporary. A playlist share stays visible until either person ends it. The owner can set an end date if they want one. The owner picks the playlist. Stats can also be requested because the other person gets to choose what to share. Keep these actions separate from accepting a friend request. See [private sharing](https://github.com/Suzkapu/Analytify/issues/149).
 
 A Spotify copy can outlive a share. Explain this before sharing and again when revoking access. Make automatic updates a separate choice so the user knows which copy can change.
 
@@ -35,12 +35,24 @@ A ranking row should work the same way in Stats and in a comparison. Keep the ro
 ## Which data can we use?
 
 - The proposed first visit uses a personal Spotify client ID and [PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow). The ID identifies the application. The user still signs in with Spotify.
-- Confirm that the public distribution model is permitted before releasing it. Section VI of the [Spotify Developer Terms](https://developer.spotify.com/terms) limits credentials per application. Asking each user for an ID does not establish permission for public access.
+- Confirm that the public distribution model is permitted before releasing it. Section VI of the [Spotify Developer Terms](https://developer.spotify.com/terms) limits credentials per application. Section VII.2 of the [Developer Policy](https://developer.spotify.com/policy) allows one client ID per application. Asking each user for an ID appears to conflict with that and does not establish permission for public access. The login model stays open until this is resolved.
 - Check permitted storage duration, unattended access and cross-device transfers for each category before saving or syncing real data. Record the allowed use, expiry and deletion behaviour.
 - Review historical comparisons, derived statistics and Song League separately. The [Spotify Developer Policy](https://developer.spotify.com/policy) dated 7 January 2027 restricts analysis and games. Use synthetic examples for unresolved features.
-- Keep an independent source for rankings and league scoring as an open decision. No provider has been selected. Check its permissions and data boundaries before connecting it.
+- Build with sample data and use Spotify only where its rules allow it. Two sources for rankings and history are under review. People can request their own listening history from Spotify as a file and import it on the device. [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/api/statistics.html) offers continuous updates, but plays there are public. Check the terms and the origin of the data before choosing. Decide league scoring separately.
 
 The local database, server job storage, browser session storage, notification providers and distribution details still need decisions. Changes to the [tech stack](../../reference/tech-stack.md) require explicit developer approval.
+
+## Who is the first release for?
+
+Decisions from 22 December 2026.
+
+| Decision | What follows |
+| --- | --- |
+| Windows, Linux, web and Android first. Apple platforms later. | Follow the [platform stages](../../reference/platform-support.md). |
+| Offer it in the whole EU to people aged 16 and over. | Check consumer and privacy rules per country before publication. |
+| One maintainer runs releases, support and incidents. | Work waits when the maintainer is away. The maintainer merges PRs after passing checks. |
+| Avoid recurring costs. | Start with the web, GitHub downloads and local use. Run sync and collection on the maintainer's existing server from 0.0.6. |
+| Friends find each other through a QR code or link only. | There is no public search for people. |
 
 ## Which decisions guide the new design?
 
@@ -61,4 +73,4 @@ The previous app and early sketches explain the tasks people need to complete. T
 
 - Follow the [roadmap](../../../ROADMAP.md). Start with Spotify login and rankings. Finish local storage, history, optional sync and automatic collection before playlists. Then add friends and the features that need them. Each patch delivers a usable step toward the next minor release.
 - Keep the [shared Rust client and platform adapters](../architecture.md) together. Use local features independently of optional online services. Review [privacy](../../reference/privacy.md), provider permissions, licences and the independent source decision before public distribution.
-- Use UTF-8 throughout. Follow the [test-first cycle and workflow combinations](../../how-to/test.md). Run unit tests in parallel on each push and full integration and system suites for major and minor releases. Keep automated operations, including backups, tests and deployment, [manually accessible in GitHub Actions](../../how-to/github-actions.md).
+- Use UTF-8 throughout. Follow the [test-first cycle and workflow combinations](../../how-to/test.md). Run unit tests in parallel on each push and the [results required for each release stage](../../how-to/build.md#required-results-by-release-stage). Keep automated operations, including backups, tests and deployment, [manually accessible in GitHub Actions](../../how-to/github-actions.md).

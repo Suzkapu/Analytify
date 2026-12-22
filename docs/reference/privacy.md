@@ -4,6 +4,7 @@ These requirements are not finished yet.
 
 - AGPL v3 license.
 - Conform with international, EU, and Austrian law.
+- Offer the first public release in the whole EU to people aged 16 and over. Check national consumer and privacy rules before publication.
 
 ## Legal and Privacy screen
 

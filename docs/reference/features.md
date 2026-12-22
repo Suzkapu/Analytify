@@ -65,6 +65,8 @@ Choose another title to replace the details. Choose the active title again, clos
 
 ### Genres
 
+Planned after 0.1.0. Show the Genres tab once a permitted source returns usable tags. Until then offer Songs and Artists.
+
 Show each genre's rank, bar and percentage. Expand to see the contributing artists and past values. Use the largest share across both dates as the common bar maximum. Mark the earlier value with a tick and a shaded segment. Show both dated values on hover, keyboard focus or tap and in a text alternative. Distinguish an unavailable snapshot from an absent genre in a complete one.
 
 **Proposed calculation for review.** Count each distinct top artist once. Split one unit equally across their distinct genres. Assign a confirmed empty tag set to Unknown. Missing responses mean incomplete data. Divide each genre's units by the artist count. Label this “Share of top artists”. It describes the distribution of tags across artists.
@@ -162,6 +164,7 @@ Use a shared waiting room. Each person sees the chosen mode and each member's st
 ## Friends
 
 - open **Friends → Add friend** in a mobile sheet or a small panel anchored to the desktop action to show a single-use QR code and one **Share link** action. Use system sharing including clipboard where supported. Fall back to Copy link when sharing is unavailable. Allow cancelling a pending invite
+- people can only be added through that code or link. There is no search by name
 - show who sent the request before accepting or declining. Keep incoming and sent requests separate from friends
 - open a friend to compare playlists, share something or invite them to a league
 - becoming friends shares nothing automatically. When removing a friend, show any separate shares and let the user revoke them
@@ -171,6 +174,7 @@ Use a shared waiting room. Each person sees the chosen mode and each member's st
 
 - start from the item or **Private sharing**. Keep **Shared by me**, **Shared with me** and **Pending** together
 - show who gets access, what they can see, whether it updates and how to stop sharing
+- keep a share active until either person ends it. Let the owner set an optional end date
 - choose a friend or create a revocable invitation for one person. Have the owner confirm who claimed the link before granting access
 - show expired, cancelled and already used invitations without revealing private content
 

@@ -17,8 +17,9 @@ The first online milestone is [0.1.0](../../ROADMAP.md). Someone using only the 
 3. Persist due times and checkpoints. Before starting a job, check current consent, account, permissions and whether another worker is already running it.
 4. Fetch complete rankings and collect available plays since the last checkpoint. Keep the last good result on failure. Mark gaps when a source cannot return all missed plays.
 5. Make eligible results available to the requesting account on its next connection. With personal sync off, retrieve only the requested background results and leave unrelated local history on the device.
-6. Retry temporary failures with bounded delays, honour rate limits and resume interrupted work without duplicates. Stop on revoked credentials and show **Reconnect Spotify**.
-7. When disabled, cancel pending runs and remove credentials no longer needed by another authorised task.
+6. Retry temporary failures with bounded delays, honour rate limits and resume interrupted work without duplicates. Stop on revoked credentials and show **Reconnect Spotify**. Spotify access also ends [six months after the user authorised it](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens). Refreshing does not extend it. Warn before that date and mark the gap if nobody reconnects.
+7. Stop when Spotify reports an [exhausted quota](../reference/api.md#what-the-screen-does-on-failure). Retrying cannot help until the quota is available again.
+8. When disabled, cancel pending runs and remove credentials no longer needed by another authorised task.
 
 Plan to use Tokio for timers and background work. Consider the calendar scheduler listed in the [tech stack](../reference/tech-stack.md) only if needed. The storage engine for job state, exact interval limits and retention periods remain open.
 
@@ -26,4 +27,4 @@ Plan to use Tokio for timers and background work. Consider the calendar schedule
 
 Check the account and its current access on every private operation, including administration. Keep privileged credentials and job state out of the public client API. Record operational failures without logging tokens or listening data.
 
-Follow the [recovery plan](../how-to/backup-and-recovery.md) for existing stats and history. Review accounts, settings and playlists separately. Do not modify the existing database without separate approval.
+Follow the [recovery plan](../how-to/backup-and-recovery.md) for existing stats, history and the required account mapping. Other data from the previous app stays there. Do not modify the existing database without separate approval.

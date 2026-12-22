@@ -82,7 +82,7 @@ The optional account can exist with both switches off. Linking a device does not
 | Record | Identity and authority | Lifetime and destination |
 | --- | --- | --- |
 | Display preferences | Device defaults, per-area overrides and navigation by form factor | Local until reset. Keep them out of listening-data sync. Separate account-specific destinations on account changes. |
-| Provider connection | Platform registration, verified provider subject and installation | Keep the public client ID apart from protected session credentials. Remove credentials at disconnect. Never copy a token through device pairing. |
+| Provider connection | Platform registration, verified provider subject and installation. For Spotify use [`account_id`](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile) as the subject. | Keep the public client ID apart from protected session credentials. Remove credentials at disconnect. Never copy a token through device pairing. |
 | Ranking | Owner, source, kind, period and capture identity. Keep ordered entries, captured instant, time zone and completeness. | Stage partial results out of sight. Keep each complete permitted snapshot subject to source expiry and deletion. |
 | Play | Owner, source and stable event ID when available. Preserve occurrence time and precision. | Distinct listens survive retries. Keep ambiguous events distinguishable until reconciled. Record missing windows separately. |
 | Playlist | Source, owner, playlist ID, revision and ordered occurrences | Keep duplicate positions in the original. Deduplicate only the comparison set. Expire invalid or revoked cached material. |
@@ -110,15 +110,15 @@ Follow the [roadmap](../../ROADMAP.md) for version numbers. Each patch should fi
 
 | Phase | Deliver in order | Evidence before moving on |
 | --- | --- | --- |
-| Before 0.0.1 | Check public Spotify access, agreement, redirects, platform callbacks, shell and shared test fixtures. | Successful and cancelled returns on the priority targets, no optional traffic on first visit, documented provider decision. |
+| Before 0.0.1 | Build the [walking skeleton](../../ROADMAP.md#walking-skeleton). Check permitted Spotify use, an independent source, agreement, shell and shared test fixtures. | Successful and cancelled returns on Windows, Linux, web and Android, no optional traffic on first visit, documented provider decision. |
 | 0.0.1–0.0.3 | Login, current Songs, Artists, accessible detail selection, period and search, then recent plays. | No preselected song. Retry and switching accounts preserve isolation. Direct refresh works with the optional service off. |
-| 0.0.4–0.0.5 | Account-scoped local migrations, complete snapshots, history gaps, one calendar and optional comparison. | Reopen after interruption. Compare two known snapshots. Verify percentage totals with permitted or synthetic input. |
+| 0.0.4–0.0.5 | Account-scoped local migrations, complete snapshots, export and import, history gaps, one calendar and optional comparison. | Reopen after interruption. Import an exported file without duplicates. Compare two known snapshots. |
 | 0.0.6–0.1.0 | Optional account, first upload, device linking, independent collection, revocation, upgrade and restore. | All four combinations above pass. Database, sync and collection are milestone requirements even though users may decline them. |
 | 0.1.1–0.2.0 | Playlist tabs, large-list loading, sorting, analysis, filtering and private copies. | Preserve selection across tabs and recover interrupted writes. |
 | 0.2.1–0.3.0 | Friends, share sheet, invites, blocking, reporting and notification preferences. | Pending requests remain actionable with push off. Friendship exposes no music. |
 | 0.3.1–0.5.0 | Private grants and revocation by 0.4.0. Then solo comparison, manual selection and group rooms by 0.5.0. | No stale access. Reconfirm after changes. Retry a single failed copy. |
 | 0.5.1–0.6.0 | League selector, picks, recommendations, scoring evidence and membership changes. | Verify authorised source, Friday rollover, replay safety and favourite fallback. |
-| 0.6.1–1.0.0 | Complete admin tools, optimise measured slow paths, rehearse upgrades and release. | Ship minimum controls alongside earlier services. Verify all platforms, recovery, accessibility and provider obligations before stable release. |
+| 0.6.1–1.0.0 | Complete admin tools, optimise measured slow paths, rehearse upgrades and release. | Ship minimum controls alongside earlier services. Verify all supported platforms, recovery, accessibility and provider obligations before stable release. |
 
 ### How to work on a change
 
@@ -128,7 +128,8 @@ Use [parallel builds](../how-to/build.md), [manual controls](../how-to/github-ac
 
 ## Decisions still needed
 
-- Resolve the public provider tier, personal client ID model, exact registered callbacks and permitted historical uses before promising public access. Select an independent source for restricted analysis and games separately.
-- Confirm the operator, agreement wording, privacy notices, account evidence, retention and deletion windows before release.
+- Resolve the public provider tier, personal client ID model, exact registered callbacks and permitted historical uses before promising public access. Choose the [source for rankings and history](decisions/README.md#which-data-can-we-use) and settle league scoring separately.
+- Confirm how people sign in to the optional account. Check the capacity, availability and off-site backup of the existing server before 0.0.6.
+- Confirm the published operator details, agreement wording, privacy notices, account evidence, retention and deletion windows before release.
 - Choose storage and integration libraries only after the platform checks and explicit stack decision. Validate the pairing threat model and service limits before enabling the shortcut.
 - Validate the proposed layout widths, comparison fallback and genre weighting in the [interaction review](../how-to/interaction-checks.md). Treat the menu pictures as design references. Ship real controls and accessible text.

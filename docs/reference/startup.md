@@ -57,7 +57,7 @@ If the window changes size before the move, use the new layout. If the target di
 4. **Continue from setup** after the inline permissions summary and [agreement action](privacy.md#do-we-need-an-agreement-control). Ask for write access only when saving a playlist. Use PKCE and Spotify-hosted sign-in and consent. A regular reconnect with a valid ID and current agreement goes directly to Spotify without entering a username or pairing PIN.
 5. **Verify the return** before displaying personal data. Save the working client ID locally after success and store session credentials separately. When continuing on another device, check that the Spotify account matches before replacing the connection.
 6. **Open Stats** on Songs, four weeks, latest available ranking without a selected song. A pending invitation or interrupted action takes precedence. Check availability and ask before accepting. Show an expired invitation in its own feature.
-7. **Online features** can ask for an Analytify account when needed. Keep sync and automatic collection separate and off until each is enabled. Explain what will leave the device before the first upload.
+7. **Online features** can ask for an Analytify account when needed. How people sign in to that account is still open. Keep sync and automatic collection separate and off until each is enabled. Explain what will leave the device before the first upload.
 
 ### Returning, cancelling and signing out
 
@@ -65,7 +65,7 @@ If the window changes size before the move, use the new layout. If the target di
 | --- | --- |
 | Valid session | Verify the account, then open the intended screen directly. |
 | Cancelled Spotify sign-in | Return to Login with the chosen appearance and draft intact. Let the user retry. |
-| Expired or revoked access | Offer Reconnect with the saved ID and an option to change the connection. |
+| Expired or revoked access | This happens at the latest [six months after authorisation](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens). Offer Reconnect with the saved ID and an option to change the connection. |
 | Network error during verification | Explain the failed check and offer retry. Keep the saved configuration and protect private content. |
 | Account changed | Keep the previous account’s data separate. Recheck access to the pending action. |
 | Sign out | End the session and unregister this device for personal notifications. Keep the theme and client ID. **Remove connection settings** clears the saved ID on this device. |
