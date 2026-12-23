@@ -1,0 +1,239 @@
+//! The structure of the workspace as rules that `cargo test` checks.
+//!
+//! docs/explanation/architecture.md explains why. A new crate only needs a line in `layer_of`
+//! if it does not live in a folder that already has a layer.
+
+use serde_json::Value;
+
+/// Where a crate stands. A crate may only use what its layer is allowed to know.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Layer {
+    /// Types and rules. Knows nothing else.
+    Core,
+    /// Keeps, collects and converts records. Runs on a server as well as in the app.
+    Data,
+    /// Everything the device offers.
+    Device,
+    /// Talks to one provider of music data.
+    Source,
+    /// Shared look and controls.
+    Interface,
+    /// One page or one group of pages.
+    Feature,
+    /// Puts the parts together.
+    App,
+    /// Runs without a screen.
+    Server,
+    /// Checks the repository and never ships.
+    Tool,
+}
+
+impl Layer {
+    pub fn may_use(self, other: Self) -> bool {
+        use Layer::*;
+        match self {
+            Core | Tool => false,
+            Data => matches!(other, Core | Data),
+            Device => other == Core,
+            Source | Interface => matches!(other, Core | Device),
+            Feature => matches!(other, Core | Device | Interface),
+            App => !matches!(other, App | Server | Tool),
+            Server => matches!(other, Core | Data | Source),
+        }
+    }
+
+    /// Only these may draw something.
+    pub fn has_screens(self) -> bool {
+        matches!(self, Self::Interface | Self::Feature | Self::App)
+    }
+}
+
+/// The layer of a folder, relative to the workspace.
+pub fn layer_of(folder: &str) -> Option<Layer> {
+    if folder.starts_with("crates/features/") {
+        return Some(Layer::Feature);
+    }
+    if folder.starts_with("tools/") {
+        return Some(Layer::Tool);
+    }
+    Some(match folder {
+        "crates/core" => Layer::Core,
+        "crates/storage" | "crates/collect" | "crates/legacy" => Layer::Data,
+        "crates/platform" => Layer::Device,
+        "crates/spotify" | "crates/sample" => Layer::Source,
+        "crates/ui" => Layer::Interface,
+        "apps/client" => Layer::App,
+        "apps/server" => Layer::Server,
+        _ => return None,
+    })
+}
+
+/// Known exceptions. Remove a line when its reason is gone, and do not add one without a reason.
+const EXCEPTIONS: [(&str, &str); 6] = [
+    // Login shows the same appearance panel and agreement as Settings.
+    ("auth", "settings"),
+    // The sample fills the pages that have no server yet.
+    ("sample", "compare"),
+    ("sample", "league"),
+    ("sample", "settings"),
+    ("sample", "social"),
+    ("sample", "ui"),
+];
+
+pub struct Crate {
+    pub name: String,
+    pub folder: String,
+    pub ours: Vec<String>,
+    pub external: Vec<String>,
+}
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_string()
+}
+
+/// Reads the answer of `cargo metadata --no-deps`.
+pub fn crates(metadata: &Value) -> Vec<Crate> {
+    let root = text(&metadata["workspace_root"]);
+    let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    list(&metadata["packages"])
+        .iter()
+        .map(|package| {
+            let manifest = text(&package["manifest_path"]);
+            let folder = manifest
+                .trim_start_matches(&root)
+                .trim_matches('/')
+                .trim_end_matches("/Cargo.toml");
+            let (ours, external): (Vec<_>, Vec<_>) = list(&package["dependencies"])
+                .into_iter()
+                .partition(|dependency| dependency["path"].is_string());
+            let names = |list: Vec<Value>| list.iter().map(|d| text(&d["name"])).collect();
+            Crate {
+                name: text(&package["name"]),
+                folder: folder.to_string(),
+                ours: names(ours),
+                external: names(external),
+            }
+        })
+        .collect()
+}
+
+fn short(name: &str) -> &str {
+    name.trim_start_matches("analytify-")
+}
+
+/// Every broken rule in words. `approved` is the text that lists the approved libraries.
+pub fn problems(crates: &[Crate], approved: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for one in crates {
+        let Some(layer) = layer_of(&one.folder) else {
+            found.push(format!("{} has no layer, see layer_of", one.folder));
+            continue;
+        };
+        for used in &one.ours {
+            let other = crates.iter().find(|c| c.name == *used);
+            let allowed = other
+                .and_then(|c| layer_of(&c.folder))
+                .is_some_and(|other| layer.may_use(other));
+            if !allowed && !EXCEPTIONS.contains(&(short(&one.name), short(used))) {
+                found.push(format!("{} must not use {used}", one.name));
+            }
+        }
+        for library in &one.external {
+            if layer == Layer::Core {
+                found.push(format!("{} must not use {library}", one.name));
+            }
+            if library.starts_with("dioxus") && !layer.has_screens() {
+                found.push(format!("{} must not draw with {library}", one.name));
+            }
+            if !approved.contains(&format!("`{library}`")) {
+                found.push(format!("{library} is missing in tech-stack.md"));
+            }
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn one(folder: &str, ours: &[&str], external: &[&str]) -> Crate {
+        let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+        Crate {
+            name: format!("analytify-{}", folder.rsplit('/').next().unwrap()),
+            folder: folder.into(),
+            ours: list(ours),
+            external: list(external),
+        }
+    }
+
+    fn check(crates: &[Crate]) -> Vec<String> {
+        problems(crates, "| `serde` |")
+    }
+
+    #[test]
+    fn pages_do_not_know_each_other_or_the_storage() {
+        let used = ["analytify-history", "analytify-storage", "analytify-core"];
+        let found = check(&[
+            one("crates/features/stats", &used, &[]),
+            one("crates/features/history", &[], &[]),
+            one("crates/storage", &[], &[]),
+            one("crates/core", &[], &[]),
+        ]);
+        assert_eq!(
+            found,
+            [
+                "analytify-stats must not use analytify-history",
+                "analytify-stats must not use analytify-storage"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_exception_counts_in_one_direction_only() {
+        let auth = one("crates/features/auth", &["analytify-settings"], &[]);
+        let settings = one("crates/features/settings", &["analytify-auth"], &[]);
+        assert_eq!(
+            check(&[auth, settings]),
+            ["analytify-settings must not use analytify-auth"]
+        );
+    }
+
+    #[test]
+    fn the_server_never_draws() {
+        let found = problems(
+            &[
+                one("apps/server", &["analytify-ui"], &["dioxus"]),
+                one("crates/ui", &[], &["dioxus"]),
+            ],
+            "`dioxus`",
+        );
+        assert_eq!(
+            found,
+            [
+                "analytify-server must not use analytify-ui",
+                "analytify-server must not draw with dioxus"
+            ]
+        );
+    }
+
+    #[test]
+    fn libraries_need_a_line_and_the_core_has_none() {
+        assert_eq!(
+            check(&[one("crates/storage", &[], &["serde", "sled"])]),
+            ["sled is missing in tech-stack.md"]
+        );
+        assert_eq!(
+            check(&[one("crates/core", &[], &["serde"])]),
+            ["analytify-core must not use serde"]
+        );
+    }
+
+    #[test]
+    fn a_folder_without_a_layer_is_reported() {
+        assert_eq!(
+            check(&[one("crates/misc", &[], &[])]),
+            ["crates/misc has no layer, see layer_of"]
+        );
+    }
+}
