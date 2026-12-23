@@ -35,7 +35,7 @@ names!(coverage_name, coverage_from, CoverageResult,
     CoverageResult::Recorded => "recorded", CoverageResult::Gap => "gap");
 
 /// The two lists that are saved as rankings.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum List {
     Songs,
     Artists,

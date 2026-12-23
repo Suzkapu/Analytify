@@ -95,8 +95,12 @@ impl Library {
         &self.account
     }
 
-    pub(crate) fn allows(&self, list: Option<List>) -> bool {
-        self.rule(list) != Retention::Denied
+    pub fn allows(&self, list: List) -> bool {
+        self.rule(Some(list)) != Retention::Denied
+    }
+
+    pub fn allows_plays(&self) -> bool {
+        self.rule(None) != Retention::Denied
     }
 
     /// The rule for a ranking, or for plays without a list.
@@ -216,7 +220,7 @@ impl Library {
         items: Vec<Item>,
         origin: Origin,
     ) -> Result<Kept, StoreError> {
-        if !self.allows(Some(list)) {
+        if !self.allows(list) {
             return Ok(Kept::NotAllowed);
         }
         if ranking.entries.is_empty() {
@@ -387,7 +391,7 @@ impl Library {
     /// Adds new plays and what the log knows about its own gaps, all at once.
     pub async fn keep_plays(&self, log: &PlayLog, origin: Origin) -> Result<PlaysKept, StoreError> {
         let mut result = PlaysKept::default();
-        if !self.allows(None) {
+        if !self.allows_plays() {
             result.skipped = log.plays.len();
             return Ok(result);
         }

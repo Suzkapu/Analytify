@@ -59,6 +59,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-collect"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-storage",
+]
+
+[[package]]
 name = "analytify-compare"
 version = "0.0.1"
 dependencies = [

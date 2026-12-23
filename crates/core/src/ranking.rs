@@ -2,7 +2,7 @@ use crate::{Artist, Moment, SourceId, Track};
 use std::{collections::HashMap, rc::Rc};
 
 /// How far back a ranking looks. This is independent of the day it was saved.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub enum Period {
     #[default]
     FourWeeks,

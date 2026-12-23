@@ -177,7 +177,7 @@ impl Library {
         for ranking in &archive.rankings {
             let list = record::list_from(&ranking.list);
             let key = key::ranking(ranking);
-            if !self.allows(list) || here.contains(&key::deleted(&key)) {
+            if !list.is_some_and(|list| self.allows(list)) || here.contains(&key::deleted(&key)) {
                 result.skipped += 1;
             } else if here.contains(&key) {
                 result.already += 1;
@@ -195,7 +195,7 @@ impl Library {
         }
         for play in &archive.plays {
             let key = key::play(play);
-            if !self.allows(None) || here.contains(&key::deleted(&key)) {
+            if !self.allows_plays() || here.contains(&key::deleted(&key)) {
                 result.skipped += 1;
             } else if here.contains(&key) {
                 result.already += 1;
@@ -223,7 +223,7 @@ impl Library {
         });
         changes.extend(self.describe(wanted.cloned().collect()).await?);
 
-        if self.allows(None) {
+        if self.allows_plays() {
             let known = self.saved_coverage().await?;
             let mut all = known.clone();
             all.extend(archive.coverage);

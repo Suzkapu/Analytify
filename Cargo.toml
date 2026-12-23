@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/*", "tools/*", "crates/core", "crates/storage", "crates/ui", "crates/platform", "crates/sample", "crates/spotify", "crates/features/*"]
+members = ["apps/*", "tools/*", "crates/core", "crates/storage", "crates/collect", "crates/ui", "crates/platform", "crates/sample", "crates/spotify", "crates/features/*"]
 resolver = "3"
 
 [workspace.package]
@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 # Our crates
 analytify-core = { path = "crates/core" }
+analytify-collect = { path = "crates/collect" }
 analytify-platform = { path = "crates/platform" }
 analytify-sample = { path = "crates/sample" }
 analytify-spotify = { path = "crates/spotify" }
