@@ -50,7 +50,7 @@ report() {
   picture last
   echo "Texts on the screen:"
   adb shell cat /sdcard/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
-  adb logcat -d | grep -E "$app|FATAL|RustStdoutStderr|panicked|chromium|E AndroidRuntime| $(adb shell pidof "$app" || echo none) " | tail -80 | cut -c1-300
+  adb logcat -d | grep -E "$app|FATAL|panicked|chromium|E AndroidRuntime| $(adb shell pidof "$app" || echo none) " | tail -80 | cut -c1-300
 }
 trap report ERR
 open_address() {
@@ -77,7 +77,7 @@ picture stats
 
 # Back goes one page back, and the choice survives a restart.
 adb shell input tap $(find_text "History")
-find_text "Last saved" || find_text "Search"
+find_text "Paper Moonlight"
 picture history
 adb shell input keyevent BACK
 find_text "Aurora, Slowly"
