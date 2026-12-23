@@ -120,7 +120,24 @@ fn login_and_sample_reflow_with_double_text() {
                     "{screen}, width {width}, text {size}%"
                 );
                 if screen == "Stats" {
-                    assert_eq!(page.js(r#"[...document.querySelectorAll('.top a, .top button, .bottom .destination')].filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=document.documentElement.clientWidth && r.width>=24 && r.height>=24})"#),true, "navigation at {width}px and {size}%");
+                    let controls = page.js(r#"
+                        [...document.querySelectorAll('.top a, .top button, .bottom .destination')]
+                          .filter(e => e.getClientRects().length)
+                          .every(e => {
+                            const r = e.getBoundingClientRect();
+                            return r.left >= 0 && r.right <= document.documentElement.clientWidth
+                              && r.width >= 24 && r.height >= 24;
+                          })"#);
+                    assert_eq!(controls, true, "navigation at {width}px and {size}%");
+                    let badges = page.js(r#"
+                        [...document.querySelectorAll('.bottom .badge')]
+                          .filter(e => e.getClientRects().length)
+                          .every(e => {
+                            const icon = e.parentElement.querySelector('.icon').getBoundingClientRect();
+                            const count = e.getBoundingClientRect();
+                            return count.left >= icon.right || count.bottom <= icon.top;
+                          })"#);
+                    assert_eq!(badges, true, "badge over icon at {width}px and {size}%");
                 }
             }
         }
