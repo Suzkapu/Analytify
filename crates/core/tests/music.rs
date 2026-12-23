@@ -1,0 +1,110 @@
+use analytify_core::{
+    Album, Art, Artist, ArtistRef, Basis, Capabilities, Completeness, Date, Moment, MusicSource,
+    Pending, Period, PlayLog, Playlist, PlaylistSong, Ranked, Ranking, Source, SourceError,
+    SourceId, Track, ready,
+};
+use std::rc::Rc;
+
+fn track(id: &str, artists: &[&str]) -> Track {
+    Track {
+        id: id.into(),
+        title: "Invented song".into(),
+        artists: artists
+            .iter()
+            .map(|name| ArtistRef {
+                id: name.to_lowercase(),
+                name: (*name).into(),
+            })
+            .collect(),
+        album: Rc::new(Album {
+            id: "album".into(),
+            title: "Invented album".into(),
+            artist: artists[0].into(),
+            released: None,
+            total: None,
+            art: Art::default(),
+            url: None,
+        }),
+        seconds: 180,
+        explicit: false,
+        url: None,
+    }
+}
+
+#[test]
+fn a_placeholder_picture_stays_the_same_for_the_same_text() {
+    // Published values of the FNV-1a hash. Another result would change every placeholder.
+    assert_eq!(Art::from_text("").seed, 0x811c_9dc5);
+    assert_eq!(Art::from_text("a").seed, 0xe40c_292c);
+    assert_eq!(Art::from_text("foobar").seed, 0xbf9c_f968);
+}
+
+#[test]
+fn artist_names_keep_the_main_artist_first() {
+    assert_eq!(track("1", &["Mara", "Abel"]).artist_names(), "Mara, Abel");
+}
+
+#[test]
+fn songs_and_artists_are_ranked_by_their_id() {
+    assert_eq!(track("song-1", &["Mara"]).key(), "song-1");
+    let artist = Artist {
+        id: "artist-1".into(),
+        name: "Mara".into(),
+        genres: None,
+        art: Art::default(),
+        url: None,
+    };
+    assert_eq!(artist.key(), "artist-1");
+}
+
+#[test]
+fn a_rank_starts_at_one() {
+    let ranking = Ranking {
+        period: Period::FourWeeks,
+        captured: Moment::new(Date::new(2026, 5, 14), 12, 0),
+        source: SourceId::Sample,
+        completeness: Completeness::Complete,
+        basis: Basis::Reported,
+        entries: ["a", "b", "c"]
+            .map(|id| Rc::new(track(id, &["Mara"])))
+            .to_vec(),
+    };
+    assert_eq!(ranking.rank_of("a"), Some(1));
+    assert_eq!(ranking.rank_of("c"), Some(3));
+    assert_eq!(ranking.rank_of("missing"), None);
+}
+
+struct Empty;
+impl MusicSource for Empty {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::default()
+    }
+    fn today(&self) -> Date {
+        Date::new(2026, 5, 14)
+    }
+    fn ranking_dates(&self, _: Period) -> Vec<Date> {
+        Vec::new()
+    }
+    fn top_songs(&self, _: Period, _: Date) -> Pending<Ranking<Track>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn top_artists(&self, _: Period, _: Date) -> Pending<Ranking<Artist>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn plays(&self) -> Pending<PlayLog> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn playlists(&self) -> Pending<Vec<Playlist>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn playlist_songs(&self, _: &str) -> Pending<Vec<PlaylistSong>> {
+        ready(Err(SourceError::Unsupported))
+    }
+}
+
+#[test]
+fn two_accounts_never_count_as_the_same_source() {
+    let first = Source::new(Empty);
+    assert!(first == first.clone());
+    assert!(first != Source::new(Empty));
+}

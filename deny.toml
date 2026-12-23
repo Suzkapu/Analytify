@@ -1,0 +1,56 @@
+# Which libraries may be part of Analytify. A new licence or source needs the maintainer's approval.
+
+# The systems the app is built for. Libraries for others are never shipped.
+[graph]
+targets = [
+    "wasm32-unknown-unknown",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-linux-android",
+    "x86_64-linux-android",
+    "x86_64-pc-windows-msvc",
+]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+# Libraries nobody maintains any more only count if we chose them ourselves.
+unmaintained = "workspace"
+# A library that can corrupt memory counts wherever it hides.
+unsound = "all"
+ignore = [
+    # These three come with Dioxus for the Linux app. Dioxus 0.7 does not accept the fixed versions, so look again with every Dioxus update.
+    { id = "RUSTSEC-2024-0429", reason = "glib before 0.20: only a function that none of our libraries call." },
+    { id = "RUSTSEC-2026-0097", reason = "rand 0.7: only used while building the app, not part of it." },
+    { id = "RUSTSEC-2026-0717", reason = "tao before 0.37.2: the Linux app can crash at the start if there is no display." },
+    { id = "RUSTSEC-2026-0543", reason = "chrono has no known hole, but nobody maintains it any more. It reads the local time in the Linux and Android apps. Replacing it needs approval for another library." },
+]
+
+[licenses]
+version = 2
+# All of these may be combined with our AGPL-3.0.
+allow = [
+    "AGPL-3.0-only",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[bans]
+# Two versions of the same library cost size, but are often outside our control.
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
