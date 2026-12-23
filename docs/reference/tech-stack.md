@@ -10,7 +10,7 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.
 - **QR codes:** plan for device linking and invitations. The library remains open.
 
-### Proposed for the web app
+### Proposed for the website and the apps
 
 These need approval with the pull request that adds them.
 
@@ -22,6 +22,13 @@ These need approval with the pull request that adds them.
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
 | `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE) |
 | `qrcodegen` | QR code for invitations |
+| `reqwest` | Requests from the Linux and Android apps |
+| `tokio` | Waiting for the browser to come back in the apps |
+| `chrono`, `sys-locale`, `getrandom`, `dirs` | Local time, language, random numbers and the settings folder in the apps |
+| `webbrowser`, `arboard` | Opening the system browser and the clipboard on Linux |
+| `jni`, `ndk-context` | Clipboard, share menu and back button on Android |
+
+`MainActivity.kt` is a small Kotlin class. Android can only start such a class, everything else is Rust.
 
 The charts are drawn with RSX and CSS and need no library.
 

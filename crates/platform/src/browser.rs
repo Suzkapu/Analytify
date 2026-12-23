@@ -134,9 +134,34 @@ pub fn replace_path(path: &str) {
     }
 }
 
-/// Leaves the app and opens another page in the same tab.
-pub fn open_here(url: &str) {
-    let _ = window().location().assign(url);
+/// A website is left by closing its tab.
+pub fn leave_app() {}
+
+/// Comes back from another website in the same tab.
+pub struct WayBack {
+    path: &'static str,
+}
+
+impl WayBack {
+    /// The address to register at the other website.
+    pub fn registered(path: &str) -> String {
+        format!("{}{path}", origin())
+    }
+
+    pub async fn prepare(path: &'static str) -> Option<Self> {
+        Some(Self { path })
+    }
+
+    pub fn address(&self) -> String {
+        Self::registered(self.path)
+    }
+
+    /// Opens another page in this tab, which ends the app. The answer arrives with the next page
+    /// load, see `path_and_query`.
+    pub async fn visit(self, url: &str, _proof: &str) -> Option<String> {
+        window().location().assign(url).ok()?;
+        std::future::pending().await
+    }
 }
 
 /// The name of the tab. Set directly because the server's policy forbids running text as code.

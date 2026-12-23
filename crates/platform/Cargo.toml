@@ -5,8 +5,16 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[lints]
-workspace = true
+# Talking to Android needs unsafe code in one place. It stays forbidden in every other crate.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[features]
+# Turned on by the desktop and mobile apps.
+native = ["dep:chrono", "dep:dirs", "dep:getrandom", "dep:serde_json", "dep:sys-locale", "dep:tokio", "dep:webbrowser", "dep:arboard", "dep:jni", "dep:ndk-context"]
 
 [dependencies]
 analytify-core.workspace = true
@@ -16,3 +24,19 @@ js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["Clipboard", "Crypto", "Document", "History", "Location", "MediaQueryList", "Navigator", "ShareData", "Storage", "Window"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+chrono = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+sys-locale = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+webbrowser = { workspace = true, optional = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
+arboard = { workspace = true, optional = true }
+dirs = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { workspace = true, optional = true }
+ndk-context = { workspace = true, optional = true }
