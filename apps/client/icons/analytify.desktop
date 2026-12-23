@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Analytify
+Comment=What did I actually listen to?
+Comment[de]=Was habe ich wirklich gehört?
+Exec={{exec}}
+Icon={{icon}}
+Categories=AudioVideo;Audio;
+Terminal=false

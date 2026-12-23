@@ -10,6 +10,11 @@ mv "$(find bundle -name '*.AppImage' | head -1)" "out/Analytify-$VERSION-linux-x
 mv "$(find bundle -name '*.deb' | head -1)" "out/Analytify-$VERSION-linux-amd64.deb"
 chmod +x out/*.AppImage
 
+# The name in the app menu
+dpkg-deb --fsys-tarfile out/*.deb | tar -xO --wildcards "*usr/share/applications/*.desktop" | tee app.desktop
+grep -qx "Name=Analytify" app.desktop
+dpkg-deb -f out/*.deb Depends | grep -q libwebkit2gtk
+
 export DISPLAY=:77 APPIMAGE_EXTRACT_AND_RUN=1 XDG_DATA_HOME=$PWD/try
 Xvfb "$DISPLAY" -screen 0 1300x900x24 &
 sleep 2
