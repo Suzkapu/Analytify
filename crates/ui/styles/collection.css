@@ -76,5 +76,5 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 .page.centred { max-width: 46rem; }
 .page.centred:has(.split.open) { max-width: 74rem; }
 .page.full { width: calc(100% - clamp(2rem, 4vw, 4rem)); }
-@media (min-width: 67.5rem) { .page { padding: 2rem 0 6rem; } }
+@container shell (min-width: 67.5rem) { .page { padding: 2rem 0 6rem; } }
 a.entry { color: inherit; text-decoration: none; }

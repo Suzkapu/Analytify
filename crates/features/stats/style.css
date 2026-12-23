@@ -1,6 +1,9 @@
 .rank { font-size: 1.35em; font-weight: 750; letter-spacing: -.04em; line-height: 1; }
 .tiles .rank { position: absolute; top: 1.25rem; inset-inline-start: 1.25rem; z-index: 1; min-width: 2.2rem; padding: .4rem .6rem; border-radius: 1rem; background: var(--surface); text-align: center; pointer-events: none; }
-.tiles .first { grid-column: span 2; grid-row: span 2; }
+.ranking.tiles { container: ranking / inline-size; }
+@container ranking (min-width: 20rem) {
+  .tiles .first { grid-column: span 2; grid-row: span 2; }
+}
 .tiles .first .entry strong { font-size: 1.6em; letter-spacing: -.025em; line-height: 1.15; }
 .tiles .first .rank { font-size: 2.4em; padding: .3rem .8rem; }
 .tiles .first .cover:not(.round) { flex: 1 1 auto; aspect-ratio: auto; min-height: 12rem; }
