@@ -166,8 +166,10 @@ impl Library {
             if !removable(&note.record) || here.contains(&key) {
                 continue;
             }
-            if here.remove(&note.record) {
-                changes.push(Change::Remove(note.record.clone()));
+            for twin in key::twins(&note.record) {
+                if here.remove(&twin) {
+                    changes.push(Change::Remove(twin));
+                }
             }
             changes.push(Change::Put(key.clone(), to_text(&note)));
             here.insert(key);
@@ -177,9 +179,11 @@ impl Library {
         for ranking in &archive.rankings {
             let list = record::list_from(&ranking.list);
             let key = key::ranking(ranking);
-            if !list.is_some_and(|list| self.allows(list)) || here.contains(&key::deleted(&key)) {
+            let twins = key::twins(&key);
+            let removed = twins.iter().any(|twin| here.contains(&key::deleted(twin)));
+            if !list.is_some_and(|list| self.allows(list)) || removed {
                 result.skipped += 1;
-            } else if here.contains(&key) {
+            } else if twins.iter().any(|twin| here.contains(twin)) {
                 result.already += 1;
             } else {
                 result.rankings += 1;

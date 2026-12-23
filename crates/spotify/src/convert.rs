@@ -2,7 +2,7 @@
 
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Date, Owner, Play, PlayLog, Playlist, PlaylistSong, SourceId,
-    Track, UNVERIFIED,
+    Track, UNVERIFIED, is_verified,
 };
 use serde::Deserialize;
 use std::rc::Rc;
@@ -142,7 +142,28 @@ pub fn artist(json: ArtistJson) -> Artist {
     }
 }
 
+/// The ID of a song, whichever way Spotify wrote it this time. Local files have no ID and keep
+/// their address.
+fn song_id(json: &TrackJson) -> Option<String> {
+    let from_uri = |uri: &str| match uri.strip_prefix("spotify:track:") {
+        Some("") => None,
+        Some(id) => Some(id.to_string()),
+        None => Some(uri.to_string()),
+    };
+    let from_page = |url: &str| {
+        let path = url.strip_prefix("https://open.spotify.com/")?;
+        // A language can come first, as in `intl-de/track/…`.
+        let (_, rest) = path.split_once("track/")?;
+        let id = rest.split(['?', '/', '#']).next()?;
+        (!id.is_empty()).then(|| id.to_string())
+    };
+    let id = json.id.clone().filter(|id| !id.is_empty());
+    id.or_else(|| from_uri(json.uri.as_deref()?))
+        .or_else(|| from_page(json.external_urls.spotify.as_deref()?))
+}
+
 pub fn track(json: TrackJson) -> Track {
+    let id = song_id(&json);
     let artists: Vec<_> = json
         .artists
         .into_iter()
@@ -177,11 +198,7 @@ pub fn track(json: TrackJson) -> Track {
         },
     );
     Track {
-        // Local files have no ID, but every entry has an address.
-        id: json
-            .id
-            .or(json.uri)
-            .unwrap_or_else(|| format!("{UNVERIFIED}{}", json.name)),
+        id: id.unwrap_or_else(|| format!("{UNVERIFIED}{}", json.name)),
         title: json.name,
         artists,
         album: Rc::new(album),
@@ -202,14 +219,10 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
         .enumerate()
         .filter_map(|(index, json)| {
             let id = format!("{batch}-{index}");
-            let needs_id = json.track.id.is_none() && json.track.uri.is_none();
             let mut song = track(json.track);
-            if needs_id {
+            if !is_verified(&song.id) {
                 // A title alone cannot identify a recording across deliveries.
-                song.id = song
-                    .url
-                    .clone()
-                    .unwrap_or_else(|| format!("{UNVERIFIED}{id}"));
+                song.id = format!("{UNVERIFIED}{id}");
             }
             Some(Play {
                 source: SourceId::Spotify,
@@ -320,6 +333,31 @@ mod tests {
     }
 
     #[test]
+    fn a_song_keeps_its_id_however_spotify_writes_it() {
+        let id = |fields: &str| {
+            let json = format!(r#"{{"name": "Demo"{fields}}}"#);
+            track(serde_json::from_str(&json).unwrap()).id
+        };
+        let page = |url: &str| format!(r#", "external_urls": {{"spotify": "{url}"}}"#);
+        assert_eq!(id(r#", "id": "t1""#), "t1");
+        assert_eq!(id(r#", "uri": "spotify:track:t1""#), "t1");
+        assert_eq!(id(&page("https://open.spotify.com/track/t1")), "t1");
+        assert_eq!(
+            id(&page("https://open.spotify.com/intl-de/track/t1?si=x")),
+            "t1"
+        );
+        // Files on someone's computer only have their address.
+        assert_eq!(id(r#", "uri": "spotify:local:demo""#), "spotify:local:demo");
+        for other in [
+            "",
+            r#", "uri": "spotify:track:""#,
+            &page("https://open.spotify.com/album/t1"),
+        ] {
+            assert!(!analytify_core::is_verified(&id(other)), "{other}");
+        }
+    }
+
+    #[test]
     fn a_retry_preserves_other_times_and_other_songs() {
         let item = |time: &str, id: &str| {
             let json = format!(
@@ -351,8 +389,9 @@ mod tests {
         let log = play_log(vec![item(address), item(address), item("{}"), item("{}")]);
         assert_eq!(log.plays.len(), 3);
         let first = &log.plays[0].track;
-        assert_eq!(first.id, "https://open.spotify.com/track/t1");
-        assert_eq!(first.url.as_deref(), Some(first.id.as_str()));
+        assert_eq!(first.id, "t1");
+        let page = Some("https://open.spotify.com/track/t1");
+        assert_eq!(first.url.as_deref(), page);
     }
 
     #[test]

@@ -25,6 +25,8 @@ struct State {
     error: Option<SourceError>,
     calls: usize,
     storage: StorageRules,
+    completeness: Completeness,
+    artists: bool,
 }
 
 impl Forgetful {
@@ -38,7 +40,7 @@ impl Forgetful {
             period,
             captured: state.now,
             source: SourceId::Spotify,
-            completeness: Completeness::Complete,
+            completeness: state.completeness,
             basis: Basis::Reported,
             entries,
         }
@@ -63,6 +65,9 @@ impl MusicSource for Forgetful {
         self.answer(|s| Self::list(s, period, s.songs.iter().map(|id| track(id)).collect()))
     }
     fn top_artists(&self, period: Period, _: Date) -> Pending<Ranking<Artist>> {
+        if !self.0.borrow().artists {
+            return ready(Err(SourceError::Unsupported));
+        }
         self.answer(|s| {
             let artist = Artist {
                 id: "mira".into(),
@@ -136,6 +141,8 @@ fn forgetful(storage: StorageRules) -> Forgetful {
         error: None,
         calls: 0,
         storage,
+        completeness: Completeness::Complete,
+        artists: true,
     })))
 }
 
@@ -328,6 +335,35 @@ fn collecting_takes_everything_once_a_day_and_plays_every_time() {
     assert_eq!(live.0.borrow().calls, 8);
     live.0.borrow_mut().now = at(4, 1);
     assert_eq!(wait(source.collect()).rankings, 6);
+}
+
+#[test]
+fn an_incomplete_list_is_fetched_again_the_same_day() {
+    let (live, engine) = (forgetful(ALLOWED), Rc::default());
+    live.0.borrow_mut().completeness = Completeness::Partial;
+    live.0.borrow_mut().songs = vec!["a"];
+    wait(start(&live, &engine).collect());
+    live.0.borrow_mut().now = at(3, 16);
+    live.0.borrow_mut().songs = vec!["a", "b"];
+    live.0.borrow_mut().completeness = Completeness::Complete;
+    let source = start(&live, &engine);
+    assert_eq!(wait(source.collect()).rankings, 6);
+    assert_eq!(wait(source.collect()).rankings, 0);
+    live.0.borrow_mut().error = Some(SourceError::Offline);
+    assert_eq!(songs(&source, day(3)).unwrap(), ["a", "b"]);
+}
+
+#[test]
+fn a_source_without_artists_still_gives_all_songs() {
+    let (live, engine) = (forgetful(ALLOWED), Rc::default());
+    live.0.borrow_mut().artists = false;
+    let source = start(&live, &engine);
+    let report = wait(source.collect());
+    assert_eq!((report.rankings, report.source), (3, None));
+    for period in Period::ALL {
+        let days = wait(source.library().days(List::Songs, period)).unwrap();
+        assert_eq!(days, [day(3)]);
+    }
 }
 
 #[test]

@@ -158,7 +158,7 @@ fn a_day_shows_its_last_list_and_the_earlier_ones_stay_in_the_export() {
     let library = library();
     assert_eq!(keep(&library, &ranking(at(3, 8), &["a", "b"])), Kept::Saved);
     assert_eq!(
-        keep(&library, &ranking(at(3, 9), &["a", "b"])),
+        keep(&library, &ranking(at(3, 8), &["a", "b"])),
         Kept::Already
     );
     assert_eq!(
@@ -514,4 +514,130 @@ fn the_first_archive_stays_readable() {
     assert_eq!(log.coverage.len(), 2);
     let artists = wait(library.artists(Period::OneYear, Date::new(2026, 5, 3))).unwrap();
     assert_eq!(artists.unwrap().entries[0].name, "Mira Vale");
+}
+
+#[test]
+fn a_late_arrival_does_not_change_the_end_of_the_day() {
+    let engine = Rc::new(MemoryEngine::default());
+    let library = library_on(&engine, "me", ALLOWED);
+    for hour in [8, 14, 20] {
+        keep(&library, &ranking(at(3, hour), &["a"]));
+    }
+    // The same list all day needs its first and its last time, and nothing in between.
+    assert_eq!(wait(library.export()).unwrap().rankings.len(), 2);
+    keep(&library, &ranking(at(3, 12), &["b"]));
+    assert_eq!(songs_of(&library_on(&engine, "me", ALLOWED), 3), ["a"]);
+}
+
+#[test]
+fn an_incomplete_list_never_hides_a_better_one() {
+    let library = library();
+    let mut partial = ranking(at(3, 8), &["b"]);
+    partial.completeness = Completeness::Partial;
+    keep(&library, &partial);
+    assert_eq!(songs_of(&library, 3), ["b"]);
+    keep(&library, &ranking(at(3, 12), &["a", "b"]));
+    partial.captured = at(3, 20);
+    keep(&library, &partial);
+    assert_eq!(songs_of(&library, 3), ["a", "b"]);
+}
+
+#[test]
+fn a_list_with_a_repeated_song_cannot_spoil_the_backup() {
+    let library = library();
+    let kept = keep(&library, &ranking(at(3, 8), &["a", "b", "b"]));
+    assert_eq!(kept, Kept::Repeated);
+    let log = PlayLog::new(vec![play("a", at(3, 8))], vec![], at(3, 9));
+    wait(library.keep_plays(&log, Origin::Device)).unwrap();
+    let archive = Archive::parse(&wait(library.export()).unwrap().to_text()).unwrap();
+    assert_eq!((archive.rankings.len(), archive.plays.len()), (0, 1));
+}
+
+#[test]
+fn data_of_another_source_is_refused() {
+    let library = library();
+    let mut list = ranking(at(3, 8), &["a"]);
+    list.source = SourceId::Sample;
+    let kept = wait(library.keep_songs(&list, Origin::Device));
+    assert_eq!(kept, Err(StoreError::OtherAccount));
+    let mut foreign = play("a", at(3, 8));
+    foreign.source = SourceId::Sample;
+    let mut covered = range(at(3, 0), at(3, 9), CoverageResult::Recorded);
+    covered.source = SourceId::Sample;
+    for log in [
+        PlayLog::new(vec![play("b", at(3, 7)), foreign], vec![], at(3, 9)),
+        PlayLog::new(vec![], vec![covered], at(3, 9)),
+    ] {
+        let kept = wait(library.keep_plays(&log, Origin::Device));
+        assert_eq!(kept, Err(StoreError::OtherAccount));
+    }
+    let archive = wait(library.export()).unwrap();
+    assert!(archive.rankings.is_empty() && archive.plays.is_empty());
+    assert!(archive.coverage.is_empty() && archive.items.is_empty());
+}
+
+#[test]
+fn one_capture_belongs_to_one_day_in_every_time_zone() {
+    let instant = at(3, 23).utc_ms + 1_800_000;
+    let list = |offset| ranking(Moment::from_utc(instant, offset), &["a"]);
+    for (first, second, shown) in [(0, 120, 3), (120, 0, 4)] {
+        let (here, there) = (library(), library());
+        assert_eq!(keep(&here, &list(first)), Kept::Saved);
+        assert_eq!(keep(&here, &list(second)), Kept::Already);
+        keep(&there, &list(second));
+        let result = wait(here.import(wait(there.export()).unwrap())).unwrap();
+        assert_eq!((result.rankings, result.already), (0, 1));
+        let days = wait(here.days(List::Songs, Period::FourWeeks)).unwrap();
+        assert_eq!(days, [Date::new(2026, 5, shown)]);
+
+        // Removing it counts everywhere too.
+        wait(here.remove_day(List::Songs, Period::FourWeeks, days[0], at(5, 0))).unwrap();
+        assert_eq!(keep(&here, &list(second)), Kept::Removed);
+        wait(there.import(wait(here.export()).unwrap())).unwrap();
+        assert!(wait(there.export()).unwrap().rankings.is_empty());
+    }
+}
+
+#[test]
+fn a_play_that_could_not_be_saved_is_not_called_recorded() {
+    let library = library();
+    let plays = vec![play("a", at(3, 10)), play("unverified-1", at(3, 11))];
+    let covered = range(at(3, 10), at(3, 12), CoverageResult::Recorded);
+    let log = PlayLog::new(plays, vec![covered], at(3, 12));
+    wait(library.keep_plays(&log, Origin::Device)).unwrap();
+    let after = Moment::from_utc(at(3, 11).utc_ms + 1, 0);
+    assert_eq!(
+        wait(library.coverage()).unwrap(),
+        [
+            range(at(3, 10), at(3, 11), CoverageResult::Recorded),
+            range(at(3, 11), after, CoverageResult::Gap),
+            range(after, at(3, 12), CoverageResult::Recorded),
+        ]
+    );
+}
+
+#[test]
+fn a_different_list_leaves_the_earlier_ones_alone() {
+    let library = library();
+    keep(&library, &ranking(at(3, 8), &["a"]));
+    keep(&library, &ranking(at(3, 14), &["a"]));
+    keep(&library, &ranking(at(3, 20), &["b"]));
+    assert_eq!(wait(library.export()).unwrap().rankings.len(), 3);
+}
+
+#[test]
+fn only_a_day_with_more_than_an_incomplete_list_is_settled() {
+    let library = library();
+    let day = Date::new(2026, 5, 3);
+    let settled = || wait(library.is_settled(List::Songs, Period::FourWeeks, day)).unwrap();
+    assert!(!settled());
+    let mut list = ranking(at(3, 8), &["a"]);
+    list.completeness = Completeness::Partial;
+    keep(&library, &list);
+    assert!(!settled());
+    // Asking again would not make this one any clearer.
+    list.captured = at(3, 9);
+    list.completeness = Completeness::Unknown;
+    keep(&library, &list);
+    assert!(settled());
 }

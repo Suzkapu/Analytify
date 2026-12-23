@@ -81,6 +81,13 @@ fn replay(bytes: &[u8]) -> Result<(memory::Map, u64), StoreError> {
     Ok((map, length))
 }
 
+/// Where a clean-up is prepared. The whole name stays in front, so that no other file is meant.
+fn draft(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".cleanup");
+    name.into()
+}
+
 /// Whether at least half of a file that is worth the effort can be outdated.
 fn is_wasteful(length: u64, compact: u64) -> bool {
     length > CLEAN_UP_FROM.max(compact * 2)
@@ -159,7 +166,7 @@ impl State {
     /// Writes only what still counts into a second file and puts it in place of the first.
     fn clean_up(&mut self) -> Result<(), StoreError> {
         self.compact = self.length;
-        let fresh_path = self.path.with_extension("new");
+        let fresh_path = draft(&self.path);
         let _ = fs::remove_file(&fresh_path);
         let mut fresh = open_locked(&fresh_path)?;
         let mut length = 0;
@@ -283,6 +290,24 @@ mod tests {
         assert!(is_wasteful(CLEAN_UP_FROM + 1, small));
         assert!(!is_wasteful(large * 2, large));
         assert!(is_wasteful(large * 2 + 1, large));
+    }
+
+    #[test]
+    fn cleaning_up_never_touches_another_file() {
+        let place = Place::new();
+        let neighbour = place.0.join("library.new");
+        now(FileEngine::open(&neighbour)
+            .unwrap()
+            .commit(vec![put("a", "neighbour")]))
+        .unwrap();
+        let engine = place.open();
+        now(engine.commit(vec![put("a", "mine")])).unwrap();
+        engine.0.borrow_mut().clean_up().unwrap();
+        drop(engine);
+        for (path, value) in [(neighbour, "neighbour"), (place.file(), "mine")] {
+            let engine = FileEngine::open(path).unwrap();
+            assert_eq!(all(&engine), [("a".into(), value.into())]);
+        }
     }
 
     #[test]

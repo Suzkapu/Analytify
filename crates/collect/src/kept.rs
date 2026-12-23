@@ -39,11 +39,22 @@ struct Inner {
     trouble: RefCell<Option<StoreError>>,
     /// How many plays the last answer added.
     added: Cell<usize>,
+    /// Whether the last list was new.
+    saved: Cell<bool>,
 }
 
 /// Whether saved data may stand in for the source. Everything else needs the person to act.
 fn passes(error: SourceError) -> bool {
     matches!(error, SourceError::Offline | SourceError::Busy)
+}
+
+/// Whether there was an answer. What a source does not offer is no reason to stop.
+fn skip_missing<T>(answer: Result<T, SourceError>) -> Result<bool, SourceError> {
+    match answer {
+        Ok(_) => Ok(true),
+        Err(SourceError::Unsupported) => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 impl KeptSource {
@@ -66,6 +77,7 @@ impl KeptSource {
             days: RefCell::new(days),
             trouble: RefCell::new(None),
             added: Cell::new(0),
+            saved: Cell::new(false),
         })))
     }
 
@@ -88,23 +100,29 @@ impl KeptSource {
 
     async fn collect_all(&self, report: &mut Report) -> Result<(), SourceError> {
         let inner = &self.0;
-        if inner.library.allows_plays() {
-            inner.live_plays().await?;
+        if inner.library.allows_plays() && skip_missing(inner.live_plays().await)? {
             report.plays = inner.added.get();
             report.storage = self.trouble();
         }
         let today = inner.live.today();
         for period in Period::ALL {
             for list in LISTS {
-                if !inner.library.allows(list) || inner.has(list, period, today) {
+                if !inner.library.allows(list) {
                     continue;
                 }
-                match list {
-                    List::Songs => drop(inner.live_songs(period, today).await?),
-                    List::Artists => drop(inner.live_artists(period, today).await?),
+                let settled = inner.library.is_settled(list, period, today).await;
+                if settled == Ok(true) {
+                    continue;
                 }
-                report.rankings += usize::from(inner.has(list, period, today));
-                report.storage = report.storage.take().or(self.trouble());
+                inner.saved.set(false);
+                let answered = match list {
+                    List::Songs => skip_missing(inner.live_songs(period, today).await)?,
+                    List::Artists => skip_missing(inner.live_artists(period, today).await)?,
+                };
+                if answered {
+                    report.rankings += usize::from(inner.saved.get());
+                    report.storage = report.storage.take().or(self.trouble());
+                }
             }
         }
         Ok(())
@@ -112,16 +130,12 @@ impl KeptSource {
 }
 
 impl Inner {
-    fn has(&self, list: List, period: Period, date: Date) -> bool {
-        let days = self.days.borrow();
-        days.get(&(list, period)).is_some_and(|d| d.contains(&date))
-    }
-
     fn note(&self, list: List, period: Period, date: Date, kept: Result<Kept, StoreError>) {
         if matches!(kept, Ok(Kept::Saved | Kept::Already)) {
             let mut days = self.days.borrow_mut();
             days.entry((list, period)).or_default().insert(date);
         }
+        self.saved.set(matches!(kept, Ok(Kept::Saved)));
         *self.trouble.borrow_mut() = kept.err();
     }
 

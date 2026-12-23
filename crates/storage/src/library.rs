@@ -1,6 +1,8 @@
 use crate::{
     Change, CoverageRecord, DeletionRecord, Engine, Item, List, Origin, PlayRecord, RankingRecord,
-    StoreError, coverage::merged, key, record,
+    StoreError,
+    coverage::{merged, with_holes},
+    key, record,
 };
 use analytify_core::{
     Artist, Basis, Completeness, Coverage, Date, Moment, Period, Play, PlayLog, Ranked, Ranking,
@@ -9,7 +11,7 @@ use analytify_core::{
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     cell::Cell,
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     rc::Rc,
 };
 
@@ -28,10 +30,12 @@ pub struct Account {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kept {
     Saved,
-    /// The same list is already saved for this day.
+    /// Exactly this record is there.
     Already,
     /// There is no permission to save this category.
     NotAllowed,
+    /// An entry appears twice, so the pages of the answer did not fit together.
+    Repeated,
     /// It was removed by hand and stays removed.
     Removed,
     /// A list without entries says nothing.
@@ -226,11 +230,18 @@ impl Library {
         items: Vec<Item>,
         origin: Origin,
     ) -> Result<Kept, StoreError> {
+        if ranking.source != self.account.source {
+            return Err(StoreError::OtherAccount);
+        }
         if !self.allows(list) {
             return Ok(Kept::NotAllowed);
         }
         if ranking.entries.is_empty() {
             return Ok(Kept::Empty);
+        }
+        let mut seen = HashSet::new();
+        if !ranking.entries.iter().all(|e| seen.insert(e.key())) {
+            return Ok(Kept::Repeated);
         }
         if !ranking.entries.iter().all(|e| is_verified(e.key())) {
             return Ok(Kept::Unverified);
@@ -245,43 +256,42 @@ impl Library {
             entries: ranking.entries.iter().map(|e| e.key().into()).collect(),
         };
         let key = key::ranking(&new);
-        let found = self.read(&[key.clone(), key::deleted(&key)]).await?;
-        if found[1].is_some() {
+        let twins = key::twins(&key);
+        let notes: Vec<_> = twins.iter().map(|key| key::deleted(key)).collect();
+        if self.read(&notes).await?.iter().any(Option::is_some) {
             return Ok(Kept::Removed);
         }
-        if found[0].is_some() {
-            return Ok(Kept::Already);
-        }
-        // Refreshing twenty times a day does not need twenty copies of one list.
-        if let Some(last) = self
-            .last_of_day(list, ranking.period, new.at.day(), ranking.basis)
-            .await?
-            .filter(|last| last.entries == new.entries && last.completeness == new.completeness)
-        {
-            debug_assert_eq!(last.basis, new.basis);
+        if self.read(&twins).await?.iter().any(Option::is_some) {
             return Ok(Kept::Already);
         }
         let mut changes = self.describe(items, true).await?;
+        // Refreshing twenty times a day needs the first and the last time of a list, not twenty
+        // copies of it.
+        let day = self.of_day(list, ranking.period, new.at.day()).await?;
+        let mut latest = day.iter().rev().filter(|(_, r)| r.basis == new.basis);
+        let same = |found: Option<&(String, RankingRecord)>| {
+            found
+                .filter(|(_, r)| r.entries == new.entries && r.completeness == new.completeness)
+                .filter(|(_, r)| r.at.utc_ms.cmp(&new.at.utc_ms).is_lt())
+                .map(|(key, _)| key.clone())
+        };
+        if let (Some(middle), Some(_)) = (same(latest.next()), same(latest.next())) {
+            changes.push(Change::Remove(middle));
+        }
         changes.push(Change::Put(key, to_text(&new)));
         self.commit(changes).await?;
         Ok(Kept::Saved)
     }
 
-    async fn last_of_day(
+    /// Every list of a day, oldest first.
+    async fn of_day(
         &self,
         list: List,
         period: Period,
         day: Date,
-        basis: Basis,
-    ) -> Result<Option<RankingRecord>, StoreError> {
+    ) -> Result<Vec<(String, RankingRecord)>, StoreError> {
         let of_period = key::rankings(record::list_name(list), record::period_name(period));
-        let ending = format!("/{}", record::basis_name(basis));
-        let keys = self.keys(&format!("{of_period}{day}/")).await?;
-        let Some(key) = keys.into_iter().rfind(|key| key.ends_with(&ending)) else {
-            return Ok(None);
-        };
-        let text = self.read(std::slice::from_ref(&key)).await?.remove(0);
-        text.map(|text| from_text(&key, &text)).transpose()
+        self.scan(&format!("{of_period}{day}/")).await
     }
 
     /// Days with a saved list, oldest first.
@@ -296,17 +306,34 @@ impl Library {
         Ok(days)
     }
 
-    /// The last list of a day. One the source reported goes before one we calculated.
-    async fn of_day(
+    /// The list that stands for a day. One the source reported goes before one we calculated, and
+    /// an incomplete one only counts if there is nothing better. After that the last one wins.
+    async fn best_of_day(
         &self,
         list: List,
         period: Period,
         day: Date,
     ) -> Result<Option<RankingRecord>, StoreError> {
-        match self.last_of_day(list, period, day, Basis::Reported).await? {
-            None => self.last_of_day(list, period, day, Basis::Calculated).await,
-            found => Ok(found),
-        }
+        let partial = record::completeness_name(Completeness::Partial);
+        let reported = record::basis_name(Basis::Reported);
+        let all = self.of_day(list, period, day).await?;
+        let best = all
+            .into_iter()
+            .map(|(_, ranking)| ranking)
+            .max_by_key(|r| (r.basis == reported, r.completeness != partial));
+        Ok(best)
+    }
+
+    /// Whether a day has a list that asking again could not complete.
+    pub async fn is_settled(
+        &self,
+        list: List,
+        period: Period,
+        day: Date,
+    ) -> Result<bool, StoreError> {
+        let partial = record::completeness_name(Completeness::Partial);
+        let best = self.best_of_day(list, period, day).await?;
+        Ok(best.is_some_and(|ranking| ranking.completeness != partial))
     }
 
     pub async fn songs(
@@ -314,7 +341,7 @@ impl Library {
         period: Period,
         day: Date,
     ) -> Result<Option<Ranking<Track>>, StoreError> {
-        let Some(saved) = self.of_day(List::Songs, period, day).await? else {
+        let Some(saved) = self.best_of_day(List::Songs, period, day).await? else {
             return Ok(None);
         };
         let tracks = self.tracks(&saved.entries).await?;
@@ -327,7 +354,7 @@ impl Library {
         period: Period,
         day: Date,
     ) -> Result<Option<Ranking<Artist>>, StoreError> {
-        let Some(saved) = self.of_day(List::Artists, period, day).await? else {
+        let Some(saved) = self.best_of_day(List::Artists, period, day).await? else {
             return Ok(None);
         };
         let items = self.items("artist", saved.entries.clone()).await?;
@@ -396,6 +423,12 @@ impl Library {
 
     /// Adds new plays and what the log knows about its own gaps, all at once.
     pub async fn keep_plays(&self, log: &PlayLog, origin: Origin) -> Result<PlaysKept, StoreError> {
+        let source = self.account.source;
+        if log.plays.iter().any(|play| play.source != source)
+            || log.coverage.iter().any(|range| range.source != source)
+        {
+            return Err(StoreError::OtherAccount);
+        }
         let mut result = PlaysKept::default();
         if !self.allows_plays() {
             result.skipped = log.plays.len();
@@ -436,12 +469,15 @@ impl Library {
         }
         changes.extend(self.describe(items, true).await?);
         let known = self.saved_coverage().await?;
-        let mut all = known.clone();
-        all.extend(log.coverage.iter().map(|range| CoverageRecord {
+        let covered = log.coverage.iter().map(|range| CoverageRecord {
             from: range.start.into(),
             to: range.end.into(),
             result: record::coverage_name(range.result).into(),
-        }));
+        });
+        let unsaved = log.plays.iter().filter(|p| !is_verified(&p.track.id));
+        let unsaved: Vec<_> = unsaved.map(|play| play.at.into()).collect();
+        let mut all = known.clone();
+        all.extend(with_holes(covered.collect(), &unsaved));
         let all = merged(all);
         if all != known {
             changes.push(Change::Put(key::COVERAGE.into(), to_text(&all)));

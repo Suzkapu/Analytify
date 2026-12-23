@@ -66,6 +66,27 @@ pub fn merged(ranges: Vec<CoverageRecord>) -> Vec<CoverageRecord> {
     out
 }
 
+/// Marks the moments of plays that could not be saved, so that they are not called recorded.
+pub fn with_holes(ranges: Vec<CoverageRecord>, moments: &[Stamp]) -> Vec<CoverageRecord> {
+    let holes: Vec<_> = moments
+        .iter()
+        .map(|at| CoverageRecord {
+            from: *at,
+            to: Stamp {
+                utc_ms: at.utc_ms + 1,
+                ..*at
+            },
+            result: record::coverage_name(CoverageResult::Gap).into(),
+        })
+        .collect();
+    let holes = joined(holes);
+    let (recorded, rest): (Vec<_>, Vec<_>) = ranges
+        .into_iter()
+        .partition(|range| is(range, CoverageResult::Recorded));
+    let recorded = recorded.iter().flat_map(|range| without(range, &holes));
+    recorded.chain(rest).chain(holes.clone()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

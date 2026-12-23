@@ -136,6 +136,35 @@ fn if_the_tables_disagree_both_lists_stay() {
 }
 
 #[test]
+fn both_lists_survive_the_import_even_if_only_the_day_is_known() {
+    let (archive, _) = run(&[
+        snapshot("2026-05-03", &["a", "b"]),
+        history(3, 1, 0, &["b", "a"]),
+    ]);
+    let library = library();
+    let first = wait(library.import(archive.clone())).unwrap();
+    assert_eq!((first.rankings, first.already), (2, 0));
+    let second = wait(library.import(archive)).unwrap();
+    assert_eq!((second.rankings, second.already), (0, 2));
+    assert_eq!(wait(library.export()).unwrap().rankings.len(), 2);
+}
+
+fn library() -> Library {
+    let account = Account {
+        source: SourceId::Spotify,
+        id: "me".into(),
+    };
+    let rules = StorageRules {
+        song_rankings: Retention::Unlimited,
+        artist_rankings: Retention::Unlimited,
+        plays: Retention::Unlimited,
+        playlists: Retention::Denied,
+    };
+    let engine = Rc::new(MemoryEngine::default());
+    wait(Library::open(engine, account, rules)).unwrap()
+}
+
+#[test]
 fn an_unfinished_day_waits_for_the_next_run() {
     let (archive, report) = run(&[
         snapshot("2026-05-08", &["a"]),
@@ -262,18 +291,7 @@ fn a_cut_off_or_foreign_file_is_refused() {
 
 #[test]
 fn repeating_the_import_while_the_old_collector_runs_never_counts_twice() {
-    let account = Account {
-        source: SourceId::Spotify,
-        id: "me".into(),
-    };
-    let rules = StorageRules {
-        song_rankings: Retention::Unlimited,
-        artist_rankings: Retention::Unlimited,
-        plays: Retention::Unlimited,
-        playlists: Retention::Denied,
-    };
-    let engine = Rc::new(MemoryEngine::default());
-    let library = wait(Library::open(engine, account, rules)).unwrap();
+    let library = library();
     let mut rows = vec![
         snapshot("2026-05-03", &["a"]),
         snapshot("2026-05-09", &["a"]),
