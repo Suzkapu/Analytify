@@ -3,10 +3,10 @@ name: Verify and deploy
 on:
   push:
     branches:
-      - main
+      - old/webapp
   pull_request:
     branches:
-      - main
+      - old/webapp
   workflow_dispatch:
 
 permissions:
@@ -194,7 +194,7 @@ jobs:
 
   deploy-production:
     needs: [verify, security-advisories, codeql]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/old/webapp'
     runs-on: ubuntu-latest
     environment: production
     concurrency:

@@ -205,6 +205,8 @@ test('critical routes honor reduced-motion preferences', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/login');
   const durations = await page.locator('body *').evaluateAll(elements => elements.flatMap(element => {
+    // The loading screen can leave the page while it is being inspected.
+    if (!element.isConnected) return [];
     const style = getComputedStyle(element);
     return [style.animationDuration, style.transitionDuration];
   }));

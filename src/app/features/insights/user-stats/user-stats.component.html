@@ -202,7 +202,6 @@
         </div>
         <button type="button" class="stats-past-toggle" [class.is-active]="includePastStatsSearch"
           [attr.aria-pressed]="includePastStatsSearch"
-          [attr.aria-label]="includePastStatsSearch ? 'Turn historical ranking search off' : 'Turn historical ranking search on'"
           (click)="togglePastStatsSearch()">
           <i class="pi pi-history" aria-hidden="true"></i>
           <span>Search past rankings</span>
@@ -300,7 +299,6 @@
           @for (track of filteredTracks; track trackStatItem(idx, track); let idx = $index) {
             <div class="track-row-card"
               role="button" tabindex="0" title="View history graph"
-              [attr.aria-label]="'View history for ' + track.name"
               (keydown)="onTrendCardKeydown($event, track, 'tracks')"
               (click)="openTrendPopup(track, 'tracks')">
               <div class="track-index" [class.is-hot-mover]="isHotMover(track, 'tracks')"
@@ -434,7 +432,6 @@
         @for (artist of filteredArtists; track trackStatItem(idx, artist); let idx = $index) {
           <div class="artist-grid-card"
             role="button" tabindex="0" title="View history graph"
-            [attr.aria-label]="'View history for ' + artist.name"
             (keydown)="onTrendCardKeydown($event, artist, 'artists')"
             (click)="openTrendPopup(artist, 'artists')">
             <div class="artist-avatar-container">

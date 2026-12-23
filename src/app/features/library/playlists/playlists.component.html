@@ -50,7 +50,7 @@
           }
           <button (click)="sortPlaylistsByTracks()"
             class="p-button p-button-outlined p-button-secondary sort-playlists-button"
-            [class.is-active]="isSortedByCount" [attr.aria-label]="sortDirectionLabel"
+            [class.is-active]="isSortedByCount" [attr.aria-label]="'Sort. ' + sortDirectionLabel"
             title="Sort playlists by song count">
           <i class="pi" [ngClass]="{
             'pi-sort-alt': sortOrder === 'none',
