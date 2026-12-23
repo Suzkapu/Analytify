@@ -4,6 +4,7 @@ set -euo pipefail
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+which convert > /dev/null || sudo apt-get install -y -q imagemagick > /dev/null
 export ANDROID_USER_HOME=$RUNNER_TEMP/android ANDROID_AVD_HOME=$RUNNER_TEMP/android/avd
 mkdir -p "$ANDROID_AVD_HOME"
 image="system-images;android-34;google_apis;x86_64"
@@ -47,7 +48,9 @@ find_text() {
 }
 report() {
   picture last
-  adb logcat -d | grep -E 'FATAL|AndroidRuntime|RustStdoutStderr|panicked|chromium' | tail -40
+  echo "Texts on the screen:"
+  adb shell cat /sdcard/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
+  adb logcat -d | grep -E "$app|FATAL|RustStdoutStderr|panicked|chromium|E AndroidRuntime| $(adb shell pidof "$app" || echo none) " | tail -80 | cut -c1-300
 }
 trap report ERR
 open_address() {
