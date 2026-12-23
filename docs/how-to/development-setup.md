@@ -1,4 +1,4 @@
-# Run the web app on your computer
+# Run Analytify on your computer
 
 ## Start it
 
@@ -7,7 +7,17 @@
 3. Run `dx serve --web --package analytify-client` and open the address it prints.
 4. Choose the sample on the login screen to look around without an account.
 
-For Spotify, use the client ID of your own Spotify app. Register the address shown in the setup guide as its redirect URI. Spotify accepts `http://127.0.0.1` with a port for local use, `localhost` is refused. The client ID stays in this browser. There is no client secret.
+The website, the Linux app and the Android app are the same project. For the Linux app, install the [system libraries for Dioxus](https://dioxuslabs.com/learn/0.7/getting_started/) and run `dx serve --desktop --package analytify-client`. For Android, install the SDK and NDK through Android Studio and run `dx serve --android --package analytify-client`.
+
+For Spotify, use the client ID of your own Spotify app. Register the address shown in the setup guide as its redirect URI. Each version of the app has its own:
+
+| App | Redirect URI |
+| --- | --- |
+| Website | `https://analytify.dynv6.net/callback` |
+| Linux | `http://127.0.0.1:43821/callback` |
+| Android | `net.dynv6.analytify://callback` |
+| `dx serve --web` | The printed address with `127.0.0.1` and `/callback`. Spotify refuses `localhost`. |
+ The client ID stays in this browser. There is no client secret.
 
 Never commit real listening data. Tests and the sample use invented artists and songs.
 
@@ -30,7 +40,8 @@ GitHub runs the same commands on every push. The finished site is in `target/dx/
 | Addresses, navigation, sign-in, which source is active | `apps/client` |
 | Types for songs, plays and playlists, dates, preferences, the `Source` trait | `crates/core` |
 | Buttons, dialogs, colours, wordmark, languages | `crates/ui` |
-| Browser storage, sharing, redirects | `crates/platform` |
+| Storage, sharing, clipboard, way back from the browser, separate for web, desktop and Android | `crates/platform` |
+| Window, back button, app icon and Android manifest | `apps/client/src/native.rs`, `apps/client/icons`, `apps/client/android` |
 | Requests to Spotify and its sign-in | `crates/spotify` |
 | Invented data for the sample | `crates/sample` |
 | One page and its rules | `crates/features/<name>` |
@@ -40,6 +51,14 @@ A feature keeps its rules in plain functions with tests next to them. Screens ca
 ## What needs a server
 
 The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists. Sync, background collection, push notifications, pairing and invitations to real people need `apps/server`, which does not exist yet.
+
+## Publish the apps
+
+GitHub builds an AppImage, a Debian package and an ARM64 Android app on every push with code changes. It starts the AppImage and clicks through the Android app in an emulator. On `main` it then publishes them as a prerelease.
+
+The Android app needs the repository secret `ANDROID_SIGNING_KEY`, a private key followed by its certificate as PEM text. Without it, the release only contains the Linux packages. Keep a copy outside GitHub, because Android refuses updates signed with another key. For Obtainium, add `https://github.com/Suzkapu/Analytify` and include prereleases.
+
+On Android the Spotify sign-in stays in the app's private folder until you sign out. On Linux it ends with the app.
 
 ## Put it online
 

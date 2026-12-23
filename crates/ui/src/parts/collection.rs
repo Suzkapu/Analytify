@@ -94,19 +94,22 @@ pub fn SearchField(label: String, value: String, oninput: EventHandler<String>) 
     rsx! {
         div { class: "search",
             Symbol { icon: Icon::Search }
-            input {
-                key: "{version}",
-                r#type: "text",
-                inputmode: "search",
-                enterkeyhint: "search",
-                autocomplete: "off",
-                placeholder: "{label}",
-                "aria-label": "{label}",
-                initial_value: "{value}",
-                oninput: move |event| {
-                    typed.set(event.value());
-                    oninput.call(event.value());
-                },
+            // A key only replaces something inside a list.
+            for version in [version()] {
+                input {
+                    key: "{version}",
+                    r#type: "text",
+                    inputmode: "search",
+                    enterkeyhint: "search",
+                    autocomplete: "off",
+                    placeholder: "{label}",
+                    "aria-label": "{label}",
+                    initial_value: "{value}",
+                    oninput: move |event| {
+                        typed.set(event.value());
+                        oninput.call(event.value());
+                    },
+                }
             }
             if !value.is_empty() {
                 button {
