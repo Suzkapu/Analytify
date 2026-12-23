@@ -7,7 +7,9 @@ const {isFridayInTimezone} = require('./date-utils');
 
 const TASK_DEFINITIONS = {
   listening_history: {enabledField: 'history_enabled', intervalField: 'history_interval_minutes', unitField: 'history_interval_unit', defaultUnit: 'minutes'},
-  stats_short_term: {enabledField: 'short_term_enabled', requiredField: 'short_term_required', intervalField: 'short_term_interval_hours', unitField: 'short_term_interval_unit', defaultUnit: 'hours'},
+  // Only Song League ever made this task required, so the withdrawn game must
+  // not keep collecting for people who did not switch it on themselves.
+  stats_short_term: {enabledField: 'short_term_enabled', intervalField: 'short_term_interval_hours', unitField: 'short_term_interval_unit', defaultUnit: 'hours'},
   stats_medium_term: {enabledField: 'medium_term_enabled', intervalField: 'medium_term_interval_hours', unitField: 'medium_term_interval_unit', defaultUnit: 'hours'},
   stats_long_term: {enabledField: 'long_term_enabled', intervalField: 'long_term_interval_hours', unitField: 'long_term_interval_unit', defaultUnit: 'hours'},
   song_league_playlists: {
@@ -30,7 +32,12 @@ const SPOTIFY_RESTRICTED_TASKS = new Set([
   'stats_long_term', 'song_league_playlists'
 ]);
 
+// Song League is a game built on Spotify Content. The operator withdrew it on
+// 23 December 2026, and the approval reference does not bring it back.
+const WITHDRAWN_TASKS = new Set(['song_league_playlists']);
+
 function isPolicyApprovedTask(taskKey, approvalReference = '') {
+  if (WITHDRAWN_TASKS.has(taskKey)) return false;
   return !SPOTIFY_RESTRICTED_TASKS.has(taskKey) || approvalReference.trim().length > 0;
 }
 

@@ -2,6 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UserStatsComponent } from './user-stats.component';
 import { NEVER, of, Subject } from 'rxjs';
 
+// The withdrawn comparison and genre code is still covered here, so these
+// tests switch it on. The describe block below checks the shipped behaviour.
+function enableWithdrawnFeatures<T extends UserStatsComponent>(component: T): T {
+    return Object.assign(component, {genresEnabled: true, rankComparisonEnabled: true});
+}
+
 describe('UserStatsComponent trends', () => {
     let component: UserStatsComponent;
 
@@ -19,7 +25,7 @@ describe('UserStatsComponent trends', () => {
         vi.setSystemTime(new Date('2026-08-02T12:00:00'));
         sessionStorage.clear();
         localStorage.clear();
-        component = new UserStatsComponent(null as any, null as any, null as any, null as any);
+        component = enableWithdrawnFeatures(new UserStatsComponent(null as any, null as any, null as any, null as any));
         component.selectedSnapshotId = 'current';
     });
 
@@ -114,7 +120,7 @@ describe('UserStatsComponent trends', () => {
 
         component.selectCompareSnapshot(chosen.timestamp.toString(), new Event('click'));
 
-        const restored = new UserStatsComponent(null as any, null as any, null as any, null as any);
+        const restored = enableWithdrawnFeatures(new UserStatsComponent(null as any, null as any, null as any, null as any));
         restored.historyData = [chosen, newest];
         restored.snapshotOptions = component.snapshotOptions;
         restored.autoSetDefaultCompare();
@@ -248,7 +254,7 @@ describe('UserStatsComponent trends', () => {
             ensureInitialSync: () => new Promise<void>(() => { }),
             isBackupActive: () => false
         };
-        const immediateComponent = new UserStatsComponent(null as any, auth as any, null as any, null as any);
+        const immediateComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, auth as any, null as any, null as any));
         const loadHistory = vi.spyOn(immediateComponent, 'loadHistoryData').mockReturnValue(undefined);
         const loadStats = vi.spyOn(immediateComponent, 'loadStats').mockResolvedValue(undefined);
 
@@ -263,7 +269,7 @@ describe('UserStatsComponent trends', () => {
     });
 
     it('treats a route without a snapshot as the current user stats page', () => {
-        const routedComponent = new UserStatsComponent(null as any, null as any, null as any, null as any, {} as any, null as any);
+        const routedComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, null as any, null as any, null as any, {} as any, null as any));
 
         expect(routedComponent.isSpyMode).toBe(false);
     });
@@ -281,7 +287,7 @@ describe('UserStatsComponent trends', () => {
                 topArtists: [{ id: 'artist' }], topGenres: [{ name: 'indie', count: 4, percentage: 40 }]
             })
         };
-        const spyComponent = new UserStatsComponent(spotify as any, {} as any, storage as any, {} as any, { snapshot: { paramMap: { get: () => 'owner-id' } } } as any, statsSharing as any);
+        const spyComponent = enableWithdrawnFeatures(new UserStatsComponent(spotify as any, {} as any, storage as any, {} as any, { snapshot: { paramMap: { get: () => 'owner-id' } } } as any, statsSharing as any));
 
         await spyComponent.loadStats();
 
@@ -299,7 +305,7 @@ describe('UserStatsComponent trends', () => {
         const statsSharing = {
             loadSharedStats: vi.fn().mockName('loadSharedStats').mockRejectedValue(new Error('Stats access is not approved.'))
         };
-        const spyComponent = new UserStatsComponent(spotify as any, {} as any, {} as any, {} as any, { snapshot: { paramMap: { get: () => 'owner-id' } } } as any, statsSharing as any);
+        const spyComponent = enableWithdrawnFeatures(new UserStatsComponent(spotify as any, {} as any, {} as any, {} as any, { snapshot: { paramMap: { get: () => 'owner-id' } } } as any, statsSharing as any));
 
         await spyComponent.loadStats();
 
@@ -311,7 +317,7 @@ describe('UserStatsComponent trends', () => {
     it('keeps shared user B visible when shared user A resolves later', async () => {
         const paramMap = new Subject<any>();
         const pending = new Map<string, (snapshot: any) => void>();
-        const routedComponent = new UserStatsComponent({} as any, {} as any, {} as any, {} as any, { paramMap, snapshot: { paramMap: { get: () => '' } } } as any, { loadSharedStats: (id: string) => new Promise(resolve => pending.set(id, resolve)) } as any);
+        const routedComponent = enableWithdrawnFeatures(new UserStatsComponent({} as any, {} as any, {} as any, {} as any, { paramMap, snapshot: { paramMap: { get: () => '' } } } as any, { loadSharedStats: (id: string) => new Promise(resolve => pending.set(id, resolve)) } as any));
         routedComponent.ngOnInit();
         paramMap.next({ get: () => 'owner-a' });
         paramMap.next({ get: () => 'owner-b' });
@@ -499,11 +505,11 @@ describe('UserStatsComponent trends', () => {
             getUserTopArtists: vi.fn().mockName('getUserTopArtists').mockReturnValue(NEVER),
             getUserTopTracks: vi.fn().mockName('getUserTopTracks').mockReturnValue(NEVER)
         };
-        const staleComponent = new UserStatsComponent(spotify as any, {
+        const staleComponent = enableWithdrawnFeatures(new UserStatsComponent(spotify as any, {
             getUserId: () => 'user',
             getSupabaseUserId: () => null,
             isBackupActive: () => false
-        } as any, { getItem: (key: string) => values[key] ?? null } as any, null as any);
+        } as any, { getItem: (key: string) => values[key] ?? null } as any, null as any));
 
         await staleComponent.loadStats();
 
@@ -522,7 +528,7 @@ describe('UserStatsComponent trends', () => {
             'user_stats_short_term_artists': JSON.stringify([{ id: 'artist', genres: ['indie rock'] }]),
             'user_stats_short_term_lastUpdated': Date.now().toString()
         };
-        const cachedComponent = new UserStatsComponent({} as any, { getUserId: () => 'user', getSupabaseUserId: () => null, isBackupActive: () => false } as any, { getItem: (key: string) => values[key] ?? null, setItem: vi.fn().mockName('setItem') } as any, null as any);
+        const cachedComponent = enableWithdrawnFeatures(new UserStatsComponent({} as any, { getUserId: () => 'user', getSupabaseUserId: () => null, isBackupActive: () => false } as any, { getItem: (key: string) => values[key] ?? null, setItem: vi.fn().mockName('setItem') } as any, null as any));
 
         await cachedComponent.loadStats();
 
@@ -536,12 +542,12 @@ describe('UserStatsComponent trends', () => {
             getUserTopTracks: vi.fn().mockName('getUserTopTracks').mockReturnValue(of({ items: [] })),
             getArtistsByIds: vi.fn().mockName('getArtistsByIds').mockReturnValue(of({ artists: [{ id: 'artist', genres: ['indie rock'] }] }))
         };
-        const genreComponent = new UserStatsComponent(spotify as any, { getUserId: () => 'user', getSupabaseUserId: () => null, isBackupActive: () => false } as any, {
+        const genreComponent = enableWithdrawnFeatures(new UserStatsComponent(spotify as any, { getUserId: () => 'user', getSupabaseUserId: () => null, isBackupActive: () => false } as any, {
             getItem: (key: string) => values[key] ?? null,
             setItem: (key: string, value: string) => values[key] = value,
             getStatsHistory: () => Promise.resolve([]),
             saveStatsHistory: () => Promise.resolve()
-        } as any, null as any);
+        } as any, null as any));
         await genreComponent.loadStats();
         await Promise.resolve();
 
@@ -563,12 +569,12 @@ describe('UserStatsComponent trends', () => {
             getUserTopArtists: vi.fn().mockName('getUserTopArtists'),
             getUserTopTracks: vi.fn().mockName('getUserTopTracks')
         };
-        const cachedComponent = new UserStatsComponent(spotify as any, { getUserId: () => 'user', getSupabaseUserId: () => null, isBackupActive: () => false } as any, {
+        const cachedComponent = enableWithdrawnFeatures(new UserStatsComponent(spotify as any, { getUserId: () => 'user', getSupabaseUserId: () => null, isBackupActive: () => false } as any, {
             getItem: (key: string) => values[key] ?? null,
             setItem: (key: string, value: string) => values[key] = value,
             getStatsHistory: () => Promise.resolve([]),
             saveStatsHistory: () => Promise.resolve()
-        } as any, null as any);
+        } as any, null as any));
 
         await cachedComponent.loadStats();
 
@@ -588,10 +594,10 @@ describe('UserStatsComponent trends', () => {
                 }]),
             loadAllStatsSnapshots: vi.fn().mockName('loadAllStatsSnapshots')
         };
-        const trendComponent = new UserStatsComponent(null as any, {
+        const trendComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, {
             getSupabaseUserId: () => 'user-id',
             isBackupActive: () => true
-        } as any, null as any, supabase as any);
+        } as any, null as any, supabase as any));
         trendComponent.historyData = [makeSnapshot('2026-08-01', [], [], [], false)];
 
         await trendComponent.openTrendPopup({ id: 'track-id', name: 'Track' }, 'tracks');
@@ -611,7 +617,7 @@ describe('UserStatsComponent trends', () => {
                     rank: 12
                 }])
         };
-        const trendComponent = new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, supabase as any);
+        const trendComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, supabase as any));
         const result = {
             kind: 'track' as const,
             id: 'past-track',
@@ -818,7 +824,7 @@ describe('UserStatsComponent trends', () => {
             { kind: 'track', id: 'current', name: 'Still here', subtitle: '', imageUrl: '', spotifyUrl: '', bestRank: 1, firstSeen: '2026-01-01', lastSeen: '2026-02-01', appearances: 2 },
             { kind: 'track', id: 'former', name: 'Gone song', subtitle: 'Artist', imageUrl: '', spotifyUrl: '', bestRank: 7, firstSeen: '2026-01-01', lastSeen: '2026-03-01', appearances: 4 }
         ]);
-        const historicalComponent = new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { searchPastTopItems } as any);
+        const historicalComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { searchPastTopItems } as any));
         historicalComponent.topTracks = [{ id: 'current' }];
         historicalComponent.selectedCategory = 'tracks';
 
@@ -835,7 +841,7 @@ describe('UserStatsComponent trends', () => {
             { kind: 'genre', id: 'dream pop', name: 'dream pop' },
             { kind: 'genre', id: 'trip hop', name: 'trip hop' }
         ]);
-        const historicalComponent = new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { searchPastTopItems } as any);
+        const historicalComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { searchPastTopItems } as any));
         historicalComponent.topGenres = [{ name: 'Dream Pop', count: 4, percentage: 20 }];
         historicalComponent.selectedCategory = 'genres';
 
@@ -851,7 +857,7 @@ describe('UserStatsComponent trends', () => {
         const loadStatsItemTrend = vi.fn().mockName('loadStatsItemTrend').mockResolvedValue([{
                 timestamp: new Date('2026-07-15T12:00:00').getTime(), snapshotDate: '2026-07-15', rank: 6
             }]);
-        const historicalComponent = new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { loadStatsItemTrend } as any);
+        const historicalComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { loadStatsItemTrend } as any));
         const genre = { kind: 'genre' as const, id: 'trip hop', name: 'trip hop' } as any;
 
         historicalComponent.openPastTopResult(genre);
@@ -882,7 +888,7 @@ describe('UserStatsComponent trends', () => {
 
     it('keeps past search off by default and starts it only when toggled on', () => {
         const searchPastTopItems = vi.fn().mockName('searchPastTopItems').mockResolvedValue([]);
-        const historicalComponent = new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { searchPastTopItems } as any);
+        const historicalComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, { getSupabaseUserId: () => 'user-id', isBackupActive: () => true } as any, null as any, { searchPastTopItems } as any));
 
         historicalComponent.onStatsSearchChange('former');
         vi.advanceTimersByTime(300);
@@ -937,7 +943,7 @@ describe('UserStatsComponent trends', () => {
 
     it('explains that cloud history is required without querying Supabase', async () => {
         const searchPastTopItems = vi.fn().mockName('searchPastTopItems');
-        const localComponent = new UserStatsComponent(null as any, { getSupabaseUserId: () => null, isBackupActive: () => false } as any, null as any, { searchPastTopItems } as any);
+        const localComponent = enableWithdrawnFeatures(new UserStatsComponent(null as any, { getSupabaseUserId: () => null, isBackupActive: () => false } as any, null as any, { searchPastTopItems } as any));
 
         await localComponent.searchPastStats('older');
 
@@ -960,10 +966,10 @@ describe('UserStatsComponent trends', () => {
             getAccessToken: () => 'token', isTokenExpired: () => false,
             getUserId: () => 'spotify-user', refreshToken: vi.fn()
         };
-        const playlistComponent = new UserStatsComponent(
+        const playlistComponent = enableWithdrawnFeatures(new UserStatsComponent(
             null as any, auth as any, null as any, null as any,
             undefined, undefined, undefined, {createPlaylist} as any
-        );
+        ));
         playlistComponent.topTracks = [{
             id: 'track', uri: 'spotify:track:track', name: 'Track',
             artists: [{id: 'artist', name: 'Artist'}], album: {name: 'Album', images: []}
@@ -980,5 +986,47 @@ describe('UserStatsComponent trends', () => {
 
         await playlistComponent.createTopPlaylist();
         expect(createPlaylist.mock.calls[2][4].operationId).not.toBe(failedOperation.operationId);
+    });
+});
+
+describe('UserStatsComponent without the withdrawn features', () => {
+    const artists = [{id: 'artist', name: 'Artist', genres: ['indie rock']}];
+    let component: UserStatsComponent;
+
+    beforeEach(() => {
+        component = new UserStatsComponent(null as any, null as any, null as any, null as any);
+    });
+
+    it('derives and shows no genres', async () => {
+        component.topArtists = artists;
+        component.calculateGenres();
+        component.topGenres = [{name: 'indie rock', count: 50, percentage: 100}];
+
+        expect(component.topGenres).toEqual([]);
+        await expect((component as any).enrichArtistGenres(artists)).resolves.toEqual({artists, genres: []});
+    });
+
+    it('leaves genres out of the keyboard tab order', () => {
+        const press = (key: string) => component.onCategoryTabKeydown(new KeyboardEvent('keydown', {key}));
+        press('End');
+        expect(component.selectedCategory).toBe('artists');
+        press('ArrowRight');
+        expect(component.selectedCategory).toBe('tracks');
+    });
+
+    it('opens an earlier ranking without comparing it to another one', () => {
+        const snapshot = (timestamp: number, name: string) => ({
+            timestamp, topTracks: [{id: name, name, artist: 'Artist'}], topArtists: [], topGenres: [], isLoaded: true
+        });
+        component.historyData = [snapshot(Date.parse('2026-07-30T12:00:00'), 'Old'), snapshot(Date.parse('2026-07-31T12:00:00'), 'New')];
+        component.snapshotOptions = component.historyData.map(item => ({id: String(item.timestamp), label: 'Saved'}));
+
+        component.selectHistorySnapshot(component.snapshotOptions[1].id, new Event('click'));
+        component.autoSetDefaultCompare();
+
+        expect(component.compareSnapshotId).toBe('');
+        expect(component.displayedTracks.map(track => track.name)).toEqual(['New']);
+        expect(component.getTrend(component.displayedTracks[0], 0, 'tracks')).toEqual({type: 'same'});
+        expect(component.isHotMover(component.displayedTracks[0], 'tracks')).toBe(false);
     });
 });

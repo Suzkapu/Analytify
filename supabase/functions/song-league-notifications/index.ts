@@ -18,6 +18,7 @@ import {
   requireAllowedOrigin,
   validatePreflight
 } from '../_shared/request-security.ts';
+import {SONG_LEAGUE_ENABLED} from '../_shared/song-league-availability.ts';
 
 type PushDevice = {id: string; endpoint: string; p256dh: string; auth: string};
 
@@ -136,13 +137,15 @@ Deno.serve(async request => {
       typeof body.now !== 'string' || body.now.length > 64 || Number.isNaN(Date.parse(body.now))
     )) return json({error: 'The requested notification time is invalid.'}, 400);
     const requestedNow = typeof body.now === 'string' ? new Date(body.now).toISOString() : new Date().toISOString();
-    const {data: queued, error: queueError} = await admin.rpc('queue_song_league_pick_notifications', {
-      p_now: requestedNow
-    });
+    // Stats access requests share this function and keep being delivered.
+    const skipped = {data: null, error: null};
+    const {data: queued, error: queueError} = SONG_LEAGUE_ENABLED
+      ? await admin.rpc('queue_song_league_pick_notifications', {p_now: requestedNow})
+      : skipped;
     if (queueError) throw queueError;
     const [openingClaims, songClaims, statsAccessClaims] = await Promise.all([
-      admin.rpc('claim_song_league_push_deliveries', {p_limit: 100}),
-      admin.rpc('claim_song_league_song_push_deliveries', {p_limit: 100}),
+      SONG_LEAGUE_ENABLED ? admin.rpc('claim_song_league_push_deliveries', {p_limit: 100}) : skipped,
+      SONG_LEAGUE_ENABLED ? admin.rpc('claim_song_league_song_push_deliveries', {p_limit: 100}) : skipped,
       admin.rpc('claim_stats_access_push_deliveries', {p_limit: 100})
     ]);
     if (openingClaims.error) throw openingClaims.error;

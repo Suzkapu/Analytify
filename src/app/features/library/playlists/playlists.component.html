@@ -4,6 +4,9 @@
     @if (spotifyPolicyNotice) {
       <div class="page-notice" role="status">This feature is unavailable while Analytify awaits written Spotify policy approval.</div>
     }
+    @if (featureWithdrawnNotice) {
+      <div class="page-notice" role="status">This feature is no longer available because Spotify’s rules do not allow it.</div>
+    }
     @if (playlists.length !== 0) {
       <header class="page-hero playlists-top-bar">
         <div>
@@ -16,7 +19,7 @@
               <span>{{ playlists.length === 1 ? 'playlist' : 'playlists' }}</span>
             </span>
           </div>
-          <p>Open a playlist, search its songs, or see a quick summary.</p>
+          <p>Open a playlist and search its songs.</p>
           @if (isRefreshingPlaylists) {
             <small class="page-sync-state" role="status">
               <i class="pi pi-spin pi-spinner"></i> Checking Spotify for updates…
@@ -122,10 +125,12 @@
             <a [routerLink]="songsLink(playlist.id)" class="p-button playlist-card-action">
               <i class="pi pi-list"></i><span>{{ openActionLabel }}</span>
             </a>
-            <a [routerLink]="analysisLink(playlist.id)"
-              class="p-button p-button-outlined p-button-secondary playlist-card-action">
-              <i class="pi pi-chart-bar"></i><span>Analyze</span>
-            </a>
+            @if (playlistAnalysisEnabled) {
+              <a [routerLink]="analysisLink(playlist.id)"
+                class="p-button p-button-outlined p-button-secondary playlist-card-action">
+                <i class="pi pi-chart-bar"></i><span>Analyze</span>
+              </a>
+            }
           </div>
         </div>
       </div>

@@ -5,7 +5,7 @@ import {adminGuard} from '@core/admin/admin.guard';
 import {cloudIdentityGuard} from '@core/auth/cloud-identity.guard';
 import {redirectLoggedInGuard} from '@core/auth/redirect-logged-in.guard';
 import {spotifyAuthGuard} from '@core/auth/spotify-auth.guard';
-import {spotifyRestrictedFeatureGuard} from '@core/compliance/spotify-policy-gate';
+import {spotifyProhibitedFeatureGuard, spotifyRestrictedFeatureGuard} from '@core/compliance/spotify-policy-gate';
 import {AppShellComponent} from '@shared/layout/app-shell/app-shell.component';
 import {DesignSelectivePreloadingStrategy} from '@core/navigation/design-selective-preloading.strategy';
 import {PreviewHandoffComponent, previewOAuthHandoffGuard} from '@core/navigation/preview-handoff.component';
@@ -24,7 +24,7 @@ const PRODUCT_ROUTES: Routes = [
     loadChildren: () => import('@features/library/artist-details/artist-details.module').then(module => module.ArtistDetailsModule)
   },
   {
-    path: 'analysis', data: {mobileTitle: 'Playlist Analysis', mobileBack: true}, canActivate: [spotifyAuthGuard],
+    path: 'analysis', data: {mobileTitle: 'Playlist Analysis', mobileBack: true}, canActivate: [spotifyAuthGuard, spotifyProhibitedFeatureGuard],
     loadChildren: () => import('@features/library/playlist-analysis/playlist-analysis.module').then(module => module.PlaylistAnalysisModule)
   },
   {
@@ -41,7 +41,7 @@ const PRODUCT_ROUTES: Routes = [
   },
   {
     path: 'song-league', data: {cloudBackup: true, mobileTitle: 'Song League'},
-    canActivate: [spotifyAuthGuard, cloudIdentityGuard, spotifyRestrictedFeatureGuard],
+    canActivate: [spotifyAuthGuard, cloudIdentityGuard, spotifyProhibitedFeatureGuard],
     loadChildren: () => import('@features/song-league/song-league.module').then(module => module.SongLeagueModule)
   },
   {

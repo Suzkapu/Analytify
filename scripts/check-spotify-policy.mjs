@@ -24,6 +24,10 @@ const [
   policyGate,
   routes,
   workerRegistry,
+  workerStats,
+  leagueAvailability,
+  leagueSync,
+  leagueNotifications,
 ] = await Promise.all([
   read('src/environments/spotify-scopes.ts'),
   read('src/app/core/auth/spotify-auth.service.ts'),
@@ -43,6 +47,10 @@ const [
   read('src/app/core/compliance/spotify-policy-gate.ts'),
   read('src/app/app-routing.module.ts'),
   read('services/sync-service/task-registry.js'),
+  read('services/sync-service/tasks/stats-task.js'),
+  read('supabase/functions/_shared/song-league-availability.ts'),
+  read('supabase/functions/song-league-playlist-sync/index.ts'),
+  read('supabase/functions/song-league-notifications/index.ts'),
 ]);
 const canonicalRoutes = routes;
 
@@ -68,12 +76,23 @@ for (const page of [login, personalLogin]) {
 
 assert.match(policyGate, /operator-enabled-pending-spotify-determination-2026-09-25/);
 assert.match(canonicalRoutes, /spotifyRestrictedFeatureGuard/);
+assert.match(policyGate, /SPOTIFY_PROHIBITED_FEATURES_ENABLED: boolean = false/);
+for (const route of ['analysis', 'song-league']) {
+  assert.match(canonicalRoutes, new RegExp(`path: '${route}'[\\s\\S]{0,200}?spotifyProhibitedFeatureGuard\\]`),
+    `${route} must stay behind the withdrawn-feature guard`);
+}
+assert.match(workerRegistry, /WITHDRAWN_TASKS = new Set\(\['song_league_playlists'\]\)/);
+assert.doesNotMatch(workerStats, /score_song_league_snapshot|artist\.genres/);
+assert.match(workerStats, /p_genres: \[\]/);
+assert.match(leagueAvailability, /SONG_LEAGUE_ENABLED: boolean = false/);
+for (const source of [leagueSync, leagueNotifications]) assert.match(source, /SONG_LEAGUE_ENABLED/);
 for (const task of ['listening_history', 'stats_short_term', 'stats_medium_term', 'stats_long_term', 'song_league_playlists']) {
   assert.match(workerRegistry, new RegExp(`['"]${task}['"]`));
 }
 assert.match(policy, /No written Spotify determination/);
 assert.match(policy, /operator explicitly chose to make those features available again/);
 assert.match(policy, /not Spotify approval/);
+assert.match(policy, /23 December 2026 the operator therefore withdrew/);
 
 assert.match(workerClient, /invalid_grant/);
 assert.match(workerClient, /credential_invalid/);

@@ -9,10 +9,9 @@ Analytify is a personal Spotify library viewer. It helps you browse large playli
 ## Main features
 
 - **Playlist explorer:** search and sort playlists, songs, artists, and albums; merge playlists; and open tracks in Spotify.
-- **Playlist summaries:** see song, artist, album, duration, and explicit-track counts plus top artists and albums.
-- **Listening statistics:** see top songs, artists, genres, and recently played history, including changes over time.
+- **Listening statistics:** see top songs, top artists, recently played history, and earlier rankings.
 - **Private sharing:** share a revocable playlist snapshot with a specific person and remove their access later.
-- **Compare Room and Song League:** compare playlists with friends or run a recurring recommendation game.
+- **Compare Room:** compare playlists with friends.
 
 ## Your data
 

@@ -104,7 +104,8 @@ describe('PlaylistsComponent', () => {
         expect(element.querySelector('.page-toolbar input[type="search"]')).not.toBeNull();
         expect(element.querySelector('.merge-toggle-button')).toBeNull();
         const cardActions = Array.from(element.querySelectorAll('.item-card .card-actions a'));
-        expect(cardActions.length).toBe(2);
+        // “Analyze” is withdrawn, so opening the playlist is the only action.
+        expect(cardActions.length).toBe(1);
         expect(cardActions.every(button => button.classList.contains('playlist-card-action'))).toBe(true);
     });
 
