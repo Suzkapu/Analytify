@@ -1,0 +1,83 @@
+name: Restore previous web app
+
+# Points the live site back at the release that was replaced on 23 December 2026.
+# Runs once when this file reaches main, or by hand. It only switches the web
+# symlink. The worker, Supabase and the release files stay untouched.
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/restore-web.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: analytify-production
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HOST: analytify.dynv6.net
+      # Last release of the previous app, deployed on 11 October 2026.
+      RESTORE_SHA: 98a22af02eccd900f82423e9b88cb7fd8d0bdd19
+      # The only release this workflow may replace.
+      REPLACED_SHA: 7e69484c7781c7a0d6f0b73b2c042139905c9a96
+    steps:
+      - name: Switch the web release and check it
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.REMOTE_USER }}
+          TARGET: ${{ secrets.TARGET_DIR }}
+        run: |
+          set -euo pipefail
+          target=${TARGET%/}
+          [[ "$target" =~ ^/[A-Za-z0-9._/-]+$ && "$target" != *..* ]]
+          release="$(dirname "$target")/analytify-releases/web-$RESTORE_SHA"
+
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077
+           printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$keys/id"
+           printf '%s\n' "$HOST_KEYS" | tr -d '\r' > "$keys/hosts")
+          remote() {
+            ssh -i "$keys/id" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o "UserKnownHostsFile=$keys/hosts" -o ConnectTimeout=20 \
+              "$DEPLOY_USER@$HOST" "$1"
+          }
+          activate() {
+            remote "ln -sfnT '$1' '$target.next' && mv -Tf '$target.next' '$target'"
+          }
+          live() {
+            curl -fsS --max-time 10 "https://$HOST/$1?check=$GITHUB_RUN_ID-$RANDOM"
+          }
+
+          # Stop before any change unless the expected page is live.
+          if ! live version.json | grep -Fq "$REPLACED_SHA"; then
+            echo "::error::Another release is live. Nothing was changed."
+            exit 1
+          fi
+          # Stop before any change unless the old release is complete.
+          if ! remote "test -L '$target' && test -f '$release/ngsw.json' && grep -Fq '$RESTORE_SHA' '$release/version.json' && grep -Fq '<app-root' '$release/index.html'"; then
+            echo "::error::The previous release is missing or incomplete. Nothing was changed."
+            exit 1
+          fi
+          previous=$(remote "readlink -f '$target'")
+          [[ "$previous" =~ ^/[A-Za-z0-9._/-]+$ ]]
+
+          activate "$release"
+          for attempt in 1 2 3 4 5; do
+            if live version.json | grep -Fq "$RESTORE_SHA" && live '' | grep -Fq '<app-root'; then
+              echo "The previous app is live again."
+              exit 0
+            fi
+            sleep 3
+          done
+          activate "$previous"
+          echo "::error::The live check failed. The page from before this run is back."
+          exit 1
