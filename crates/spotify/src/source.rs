@@ -106,6 +106,7 @@ impl MusicSource for SpotifySource {
             saved_rankings: false,
             analysis: false,
             online: false,
+            games: false,
             storage: Default::default(),
         }
     }

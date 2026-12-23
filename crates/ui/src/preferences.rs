@@ -57,7 +57,8 @@ impl Feature {
             Self::History => can.history,
             Self::Playlists => can.playlists,
             Self::Compare => can.playlists && can.analysis,
-            Self::Friends | Self::Sharing | Self::League => can.online,
+            Self::Friends | Self::Sharing => can.online,
+            Self::League => can.online && can.games,
         }
     }
 }
@@ -324,6 +325,7 @@ mod tests {
             saved_rankings: true,
             analysis: true,
             online: true,
+            games: true,
         }
     }
 
@@ -389,6 +391,14 @@ mod tests {
             prefs.mobile_split(small),
             (vec![Feature::Stats, Feature::History], vec![])
         );
+    }
+
+    #[test]
+    fn a_source_can_allow_friends_without_games() {
+        let mut can = everything();
+        can.games = false;
+        assert!(Feature::Friends.available(can));
+        assert!(!Feature::League.available(can));
     }
 
     #[test]

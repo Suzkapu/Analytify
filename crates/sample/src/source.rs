@@ -215,6 +215,7 @@ impl MusicSource for SampleSource {
             saved_rankings: true,
             analysis: true,
             online: true,
+            games: true,
             storage: Default::default(),
         }
     }

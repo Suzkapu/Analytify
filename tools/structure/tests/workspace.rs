@@ -56,3 +56,15 @@ fn no_file_grows_beyond_what_one_can_review() {
         );
     }
 }
+
+#[test]
+fn every_feature_is_registered_in_the_client() {
+    let list = fs::read_to_string(root().join("apps/client/src/features.rs")).unwrap();
+    for entry in fs::read_dir(root().join("crates/features")).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        assert!(
+            list.contains(&format!("analytify_{name}::STYLE")),
+            "add {name} to apps/client/src/features.rs"
+        );
+    }
+}

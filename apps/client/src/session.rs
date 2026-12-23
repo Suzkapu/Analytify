@@ -1,18 +1,12 @@
+use crate::features::States;
 use analytify_auth::Problem;
-use analytify_compare::CompareState;
 use analytify_core::{Source, SourceError};
-use analytify_history::HistoryState;
-use analytify_league::LeagueState;
 use analytify_platform::{self as platform, Store};
-use analytify_playlists::PlaylistsState;
-use analytify_sample::{self as sample, SampleSource};
-use analytify_settings::{AdminState, Connection};
-use analytify_social::{Social, SocialState};
+use analytify_sample::SampleSource;
+use analytify_settings::Connection;
 use analytify_spotify::{self as spotify, AuthError, SpotifySource};
-use analytify_stats::StatsState;
-use analytify_ui::{Feature, Ui, use_ui};
+use analytify_ui::{Ui, use_ui};
 use dioxus::prelude::*;
-use std::collections::BTreeMap;
 
 const SAMPLE: &str = "sample";
 const DESTINATION: &str = "destination";
@@ -37,34 +31,23 @@ pub struct Session {
     /// The client ID to sign in with, once someone asked for it.
     connecting: Signal<Option<String>>,
     ui: Ui,
-    stats: StatsState,
-    history: HistoryState,
-    playlists: PlaylistsState,
-    compare: CompareState,
-    social: SocialState,
-    league: LeagueState,
-    admin: AdminState,
+    states: States,
 }
 
 impl Session {
     pub fn provide() -> Self {
         let ui = use_ui();
-        let (stats, history, playlists) = (use_context(), use_context(), use_context());
-        let (compare, social, league) = (use_context(), use_context(), use_context());
-        let admin = use_context();
+        let states = use_context::<States>();
         let session = use_context_provider(|| Self {
             phase: Signal::new(Phase::Checking),
             connecting: Signal::new(None),
             ui,
-            stats,
-            history,
-            playlists,
-            compare,
-            social,
-            league,
-            admin,
+            states,
         });
-        use_effect(move || session.count_waiting());
+        use_effect(move || {
+            let mut waiting = ui.waiting;
+            waiting.set(states.waiting());
+        });
         // Runs here and not in the button, because the page with the button may be gone by the time
         // the browser comes back.
         use_effect(move || {
@@ -102,21 +85,9 @@ impl Session {
 
     /// Switches the source and clears everything the previous one left behind.
     fn open(mut self, phase: Phase) {
-        self.stats.reset();
-        self.history.reset();
-        self.playlists.reset();
+        self.states.clear();
         if phase == Phase::Sample {
-            let l = self.ui.language();
-            let (leagues, songs) = sample::leagues();
-            self.compare.load(sample::guests());
-            self.social.load(sample::social());
-            self.league.load(leagues, songs);
-            self.admin.load(sample::jobs(l), sample::reports(l));
-        } else {
-            self.compare.load(Vec::new());
-            self.social.load(Social::default());
-            self.league.load(Vec::new(), Vec::new());
-            self.admin.load(Vec::new(), Vec::new());
+            self.states.show_sample(self.ui.language());
         }
         self.ui.toast.set(None);
         self.ui.source.set(match phase {
@@ -124,19 +95,6 @@ impl Session {
             _ => Source::new(SampleSource::default()),
         });
         self.phase.set(phase);
-    }
-
-    /// Badges in the navigation. They only count decisions that wait for this person.
-    fn count_waiting(mut self) {
-        let social = self.social.social.read();
-        let leagues = self.league.leagues.read();
-        let invitations = leagues.iter().filter(|l| l.invited_until.is_some());
-        let counts = [
-            (Feature::Friends, social.incoming.len()),
-            (Feature::Sharing, social.open_decisions()),
-            (Feature::League, invitations.count()),
-        ];
-        self.ui.waiting.set(BTreeMap::from(counts));
     }
 
     pub fn open_sample(self) {

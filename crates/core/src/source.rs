@@ -48,8 +48,10 @@ pub struct Capabilities {
     pub saved_rankings: bool,
     /// Derived numbers such as genre shares or playlist analysis are allowed.
     pub analysis: bool,
-    /// Friends, sharing, group comparison, league and administration.
+    /// Friends, sharing, group comparison and administration.
     pub online: bool,
+    /// Games such as the Song League. Some providers allow friends but no games with their data.
+    pub games: bool,
 }
 
 pub type Pending<T> = Pin<Box<dyn Future<Output = Result<T, SourceError>>>>;
