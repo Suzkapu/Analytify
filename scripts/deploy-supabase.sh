@@ -69,7 +69,7 @@ if [[ ! "$deploy_commit_sha" =~ ^[0-9a-f]{40}$ ]]; then
   echo "Supabase deployment configuration error: DEPLOY_COMMIT_SHA must be a full Git commit SHA." >&2
   exit 1
 fi
-deploy_ref="${DEPLOY_REF:-${GITHUB_REF:-refs/heads/main}}"
+deploy_ref="${DEPLOY_REF:-${GITHUB_REF:-refs/heads/old/webapp}}"
 bash "$(dirname "$0")/assert-deployment-freshness.sh" "$deploy_ref" "$deploy_commit_sha"
 
 supabase link --project-ref "$SUPABASE_PROJECT_REF"

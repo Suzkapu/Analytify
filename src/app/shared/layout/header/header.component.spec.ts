@@ -113,6 +113,14 @@ describe('HeaderComponent entry points', () => {
         expect(text).not.toContain('Song League');
     });
 
+    it('leaves the withdrawn Song League out of the workspace menu', () => {
+        component.showWorkspaceDropdown = true;
+        fixture.detectChanges();
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Compare playlists');
+        expect(text).not.toContain('Song League');
+    });
+
     it('does not offer personal Spotify app setup in the authenticated profile dropdown', () => {
         component.showSettingsDropdown = true;
         fixture.detectChanges();
@@ -137,7 +145,7 @@ describe('HeaderComponent entry points', () => {
         expect(supabaseService.client.rpc).toHaveBeenCalledWith('get_my_sync_task_status');
         const modal = fixture.nativeElement.querySelector('[aria-labelledby="sync-task-status-title"]');
         expect(modal.textContent).toContain('Short-term stats');
-        expect(modal.textContent).toContain('Active because you are in a Song League');
+        expect(modal.textContent).not.toContain('Song League');
     });
 
     it('keeps a transiently failing avatar cached for a later retry', async () => {
@@ -297,13 +305,9 @@ describe('HeaderComponent entry points', () => {
 
         const dialog = fixture.nativeElement.querySelector('.notification-settings-modal') as HTMLElement;
         expect(dialog).not.toBeNull();
-        expect(dialog.textContent).toContain('Song League');
-        expect(dialog.textContent).toContain('New Song League picks');
+        expect(dialog.textContent).not.toContain('Song League');
         expect(dialog.textContent).toContain('Stats access requests');
-        expect(dialog.querySelectorAll('.notification-category-row').length).toBe(3);
-        const songPickRow = Array.from(dialog.querySelectorAll('.notification-category-row'))
-            .find((row: any) => row.textContent?.includes('New Song League picks')) as HTMLElement | undefined;
-        expect(songPickRow?.querySelector('.notification-category-icon .pi-volume-up')).not.toBeNull();
+        expect(dialog.querySelectorAll('.notification-category-row').length).toBe(1);
     });
 
     it('lists blocked users and requires confirmation before unblocking', async () => {
@@ -393,5 +397,39 @@ describe('HeaderComponent entry points', () => {
 
         expect(fixture.nativeElement.querySelector('input[aria-label="Allow Stats access requests"]')).toBeNull();
         expect(fixture.nativeElement.textContent).not.toContain('Stats requests');
+    });
+
+    it('saves the rankings of the signed-in user that exist only in this browser', async () => {
+        const ranking = {userId: 'registered-user', range: 'short_term', timestamp: 1, tracks: [{id: 'track'}]};
+        storageService.getStatsHistory = vi.fn()
+            .mockImplementation(async (_userId: string, range: string) => range === 'short_term' ? [ranking] : []);
+        const createObjectURL = vi.fn().mockReturnValue('blob:rankings');
+        vi.stubGlobal('URL', Object.assign(URL, {createObjectURL, revokeObjectURL: vi.fn()}));
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+        await component.saveRankings();
+
+        expect(storageService.getStatsHistory.mock.calls.map((call: string[]) => call[0]))
+            .toEqual(['registered-user', 'registered-user', 'registered-user']);
+        const text = await new Promise<string>(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.readAsText(createObjectURL.mock.calls[0][0]);
+        });
+        const content = JSON.parse(text);
+        expect(content.rankings).toEqual([ranking]);
+        expect(click).toHaveBeenCalledOnce();
+        click.mockRestore();
+        vi.unstubAllGlobals();
+    });
+
+    it('says so when this browser holds no rankings', async () => {
+        storageService.getStatsHistory = vi.fn().mockResolvedValue([]);
+        const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
+
+        await component.saveRankings();
+
+        expect(alertSpy).toHaveBeenCalledWith('No saved rankings were found in this browser.');
+        alertSpy.mockRestore();
     });
 });

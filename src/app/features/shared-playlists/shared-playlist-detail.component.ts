@@ -8,6 +8,7 @@ import {PlaylistShare, PlaylistShareDownload, SharedPlaylistStats} from '@core/s
 import {sharedPlaylistName, sharedPlaylistSpotifyName} from '@core/sharing/playlist-sharing-names';
 import {PlaylistShareAutoSyncService, PlaylistShareSpotifyUpdate} from '@core/sharing/playlist-share-auto-sync.service';
 import {PlaylistSharingService} from '@core/sharing/playlist-sharing.service';
+import {SPOTIFY_PROHIBITED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
 import {DesignNavigationService} from '@core/navigation/design-navigation.service';
 
 @Component({
@@ -18,6 +19,7 @@ import {DesignNavigationService} from '@core/navigation/design-navigation.servic
     standalone: false
 })
 export class SharedPlaylistDetailComponent implements OnInit, OnDestroy {
+  readonly playlistAnalysisEnabled = SPOTIFY_PROHIBITED_FEATURES_ENABLED;
   share: PlaylistShare | null = null;
   tracks: CompareTrack[] = [];
   filteredTracks: CompareTrack[] = [];
@@ -157,7 +159,7 @@ export class SharedPlaylistDetailComponent implements OnInit, OnDestroy {
   }
 
   onViewTabKeydown(event: KeyboardEvent): void {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    if (!this.playlistAnalysisEnabled || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const next: 'songs' | 'stats' = event.key === 'ArrowLeft' || event.key === 'Home' ? 'songs' : 'stats';
     this.activeView = next;

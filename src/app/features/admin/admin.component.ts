@@ -1,6 +1,7 @@
 import {Component, OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {Router} from '@angular/router';
 
+import {SPOTIFY_PROHIBITED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
 import {AdminService} from '@core/admin/admin.service';
 import {AdminModerationReport, AdminOperationalHealth, AdminSyncRun, AdminUserSyncSettings, SiteSettings, SyncSchedulePolicy, SyncTaskKey} from '@core/admin/admin.models';
 
@@ -12,6 +13,7 @@ import {AdminModerationReport, AdminOperationalHealth, AdminSyncRun, AdminUserSy
     standalone: false
 })
 export class AdminComponent implements OnInit {
+  readonly songLeagueEnabled = SPOTIFY_PROHIBITED_FEATURES_ENABLED;
   siteSettings: SiteSettings = {announcement: '', allowSongLeagueCreation: true};
   users: AdminUserSyncSettings[] = [];
   schedulePolicies: SyncSchedulePolicy[] = [];

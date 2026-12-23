@@ -5,7 +5,7 @@
       <span class="page-eyebrow">{{ isSpyMode ? 'Spy mode · approved access' : 'Personal listening' }}</span>
       <h1>{{ isSpyMode ? ((spyDisplayName || 'Shared') + ' top listening') : 'Your top listening' }}</h1>
       @if (!isSpyMode) {
-        <p>See your top songs, artists, and genres, and how their rankings change.</p>
+        <p>See your top songs and artists, and look at earlier rankings.</p>
       }
       @if (isSpyMode) {
         <p>A read-only view shared with you by this user@if (spySnapshotDate) {
@@ -96,6 +96,7 @@
                 </div>
               }
             </div>
+            @if (rankComparisonEnabled) {
             <span class="stats-control-label"><span class="label-long">Compare rankings</span><span class="label-short">Compare</span></span>
             <div class="spotify-custom-dropdown" [class.open]="showCompareMenu" [class.active]="compareSnapshotId !== ''">
               <button class="dropdown-trigger-btn" (click)="toggleCompareMenu($event)"
@@ -147,6 +148,7 @@
                 </div>
               }
             </div>
+            }
           </div>
         }
       </div>
@@ -175,6 +177,7 @@
           <span class="tab-label-desktop">Artists</span>
           <span class="tab-label-mobile">Artists</span>
         </button>
+        @if (genresEnabled) {
         <button (click)="changeCategory('genres')" (keydown)="onCategoryTabKeydown($event)" class="p-button"
           [class.p-button-outlined]="selectedCategory !== 'genres'"
           [class.p-button-secondary]="selectedCategory !== 'genres'"
@@ -185,6 +188,7 @@
           <span class="tab-label-desktop">Genres</span>
           <span class="tab-label-mobile">Genres</span>
         </button>
+        }
       </div>
 
       <div class="stats-top-search">
@@ -202,7 +206,6 @@
         </div>
         <button type="button" class="stats-past-toggle" [class.is-active]="includePastStatsSearch"
           [attr.aria-pressed]="includePastStatsSearch"
-          [attr.aria-label]="includePastStatsSearch ? 'Turn historical ranking search off' : 'Turn historical ranking search on'"
           (click)="togglePastStatsSearch()">
           <i class="pi pi-history" aria-hidden="true"></i>
           <span>Search past rankings</span>
@@ -226,7 +229,7 @@
     <div>
       <p class="stats-interaction-hint">
         <i class="pi pi-chart-line" aria-hidden="true"></i>
-        Select any song, artist, or genre to view its history.
+        Select any song or artist to view its history.
       </p>
       @if (includePastStatsSearch && statsSearchQuery.trim().length >= 2 && selectedSnapshotId === 'current' && !isSpyMode) {
         <section
@@ -300,7 +303,6 @@
           @for (track of filteredTracks; track trackStatItem(idx, track); let idx = $index) {
             <div class="track-row-card"
               role="button" tabindex="0" title="View history graph"
-              [attr.aria-label]="'View history for ' + track.name"
               (keydown)="onTrendCardKeydown($event, track, 'tracks')"
               (click)="openTrendPopup(track, 'tracks')">
               <div class="track-index" [class.is-hot-mover]="isHotMover(track, 'tracks')"
@@ -337,7 +339,7 @@
                   }
                   <span class="index-number-text">{{ getStatsRankIndex(track, 'tracks') + 1 }}</span>
                 </span>
-                @if (getTrend(track, getStatsRankIndex(track, 'tracks'), 'tracks'); as trend) {
+                @if (rankComparisonEnabled ? getTrend(track, getStatsRankIndex(track, 'tracks'), 'tracks') : null; as trend) {
                   @if (trend.type === 'up') {
                     <span class="rank-trend-inline trend-up-color"
                       title="Moved up by {{ trend.diff }} places">
@@ -434,7 +436,6 @@
         @for (artist of filteredArtists; track trackStatItem(idx, artist); let idx = $index) {
           <div class="artist-grid-card"
             role="button" tabindex="0" title="View history graph"
-            [attr.aria-label]="'View history for ' + artist.name"
             (keydown)="onTrendCardKeydown($event, artist, 'artists')"
             (click)="openTrendPopup(artist, 'artists')">
             <div class="artist-avatar-container">
@@ -483,7 +484,7 @@
                   }
                   <span class="index-number-text">{{ getStatsRankIndex(artist, 'artists') + 1 }}</span>
                 </span>
-                @if (getTrend(artist, getStatsRankIndex(artist, 'artists'), 'artists'); as trend) {
+                @if (rankComparisonEnabled ? getTrend(artist, getStatsRankIndex(artist, 'artists'), 'artists') : null; as trend) {
                   @if (trend.type === 'up') {
                     <span class="rank-trend-inline trend-up-color"
                       title="Moved up by {{ trend.diff }} places">
@@ -517,7 +518,7 @@
   </div>
 }
 <!-- Category 3: Top Genres -->
-@if (selectedCategory === 'genres') {
+@if (genresEnabled && selectedCategory === 'genres') {
   <div>
     @if (displayedGenres.length === 0) {
       <div style="color: #999; text-align: center; padding: 40px 0;">

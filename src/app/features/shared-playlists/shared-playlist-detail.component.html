@@ -72,9 +72,11 @@
       <button id="shared-songs-tab" type="button" role="tab" aria-controls="shared-songs-panel"
         [attr.aria-selected]="activeView === 'songs'" [attr.tabindex]="activeView === 'songs' ? 0 : -1"
         (click)="setActiveView('songs')" [class.active]="activeView === 'songs'"><i class="pi pi-list" aria-hidden="true"></i> Songs</button>
+      @if (playlistAnalysisEnabled) {
       <button id="shared-stats-tab" type="button" role="tab" aria-controls="shared-stats-panel"
         [attr.aria-selected]="activeView === 'stats'" [attr.tabindex]="activeView === 'stats' ? 0 : -1"
         (click)="setActiveView('stats')" [class.active]="activeView === 'stats'"><i class="pi pi-chart-bar" aria-hidden="true"></i> Stats</button>
+      }
     </nav>
     @if (activeView === 'songs') {
       <section id="shared-songs-panel" class="songs-panel" role="tabpanel" aria-labelledby="shared-songs-tab">
@@ -100,7 +102,7 @@
           </div>
         </section>
       }
-      @if (activeView === 'stats' && stats) {
+      @if (playlistAnalysisEnabled && activeView === 'stats' && stats) {
         <section id="shared-stats-panel" class="stats-panel" role="tabpanel" aria-labelledby="shared-stats-tab">
           <div class="stat-grid">
             <article><span>{{ stats.tracks }}</span><small>Songs</small></article>

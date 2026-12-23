@@ -63,7 +63,7 @@
               <i class="pi pi-share-alt"></i>
               <span class="workspace-item-copy"><strong>Private sharing</strong><small>Share playlists and approved stats</small></span>
             </a>
-            @if (restrictedFeaturesEnabled) {<a routerLink="/song-league" class="dropdown-item workspace-launcher-item" role="menuitem">
+            @if (songLeagueEnabled) {<a routerLink="/song-league" class="dropdown-item workspace-launcher-item" role="menuitem">
               <i class="pi pi-star"></i>
               <span class="workspace-item-copy"><strong>Song League</strong><small>Play the Friday recommendation game</small></span>
             </a>}
@@ -116,6 +116,9 @@
                 <i class="pi pi-clock"></i><span>Automatic updates</span>
               </button>
             }
+            <button (click)="saveRankings()" class="dropdown-item" role="menuitem">
+              <i class="pi pi-download"></i><span>Save my rankings</span>
+            </button>
             <button (click)="logout()" class="dropdown-item" role="menuitem">
               <i class="pi pi-sign-out"></i><span>Log out</span>
             </button>

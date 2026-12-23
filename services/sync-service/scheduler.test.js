@@ -44,16 +44,15 @@ async function quiet(work) {
 
 const job = {id: 'job-1', user_id: 'user-1', task_key: 'stats_short_term', trigger_type: 'manual'};
 
-test('blocks Friday-only scheduled playlist jobs outside the configured local Friday', () => {
-  assert.equal(isJobAllowed({task_key: 'song_league_playlists', trigger_type: 'scheduled'}, {
-    timezone: 'Europe/Vienna', song_league_playlist_fridays_only: true
-  }, new Date('2026-09-01T12:00:00.000Z')), false);
-});
-
-test('allows explicitly queued manual playlist jobs on any day', () => {
-  assert.equal(isJobAllowed({task_key: 'song_league_playlists', trigger_type: 'manual'}, {
-    timezone: 'Europe/Vienna', song_league_playlist_fridays_only: true
-  }, new Date('2026-09-01T12:00:00.000Z')), true);
+test('never runs withdrawn Song League playlist jobs, whether scheduled, required or manual', () => {
+  const settings = {
+    enabled: true, timezone: 'Europe/Vienna', song_league_playlists_enabled: true,
+    song_league_playlists_required: true
+  };
+  for (const trigger_type of ['scheduled', 'manual']) {
+    assert.equal(isJobAllowed({task_key: 'song_league_playlists', trigger_type}, settings,
+      new Date('2026-09-04T12:00:00.000Z')), false);
+  }
 });
 
 test('rejects an automatic job disabled after it was queued', () => {
@@ -65,9 +64,9 @@ test('rejects an automatic job disabled after it was queued', () => {
   }), false);
 });
 
-test('runs only the short-term task required by active league membership', () => {
+test('does not run a stats task only because of a former league membership', () => {
   const required = {enabled: false, short_term_enabled: false, short_term_required: true};
-  assert.equal(isJobAllowed({task_key: 'stats_short_term', trigger_type: 'scheduled'}, required), true);
+  assert.equal(isJobAllowed({task_key: 'stats_short_term', trigger_type: 'scheduled'}, required), false);
   assert.equal(isJobAllowed({task_key: 'stats_medium_term', trigger_type: 'scheduled'}, required), false);
   assert.equal(isJobAllowed({task_key: 'stats_long_term', trigger_type: 'scheduled'}, required), false);
 });

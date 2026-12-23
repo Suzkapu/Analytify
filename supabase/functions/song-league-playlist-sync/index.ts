@@ -24,6 +24,7 @@ import {
   requireAllowedOrigin,
   validatePreflight
 } from '../_shared/request-security.ts';
+import {SONG_LEAGUE_ENABLED} from '../_shared/song-league-availability.ts';
 
 class SpotifyHttpError extends Error {
   constructor(public status: number, message: string) {
@@ -151,6 +152,9 @@ Deno.serve(async (request: Request) => {
     }
     if (request.method !== 'POST') {
       throw new PublicRequestError(405, 'method_not_allowed', 'Only POST requests are supported.');
+    }
+    if (!SONG_LEAGUE_ENABLED) {
+      throw new PublicRequestError(403, 'feature_unavailable', 'Song League is no longer available.');
     }
     const supabaseUrl = requiredEnvironment('SUPABASE_URL');
     const serviceRoleKey = requiredEnvironment('SUPABASE_SERVICE_ROLE_KEY');

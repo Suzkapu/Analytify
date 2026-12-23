@@ -6,9 +6,9 @@ const workflow = readFileSync('.github/workflows/deploy.yml', 'utf8');
 const deployScript = readFileSync('scripts/deploy.sh', 'utf8');
 const supabaseScript = readFileSync('scripts/deploy-supabase.sh', 'utf8');
 
-test('only main can start a production deployment', () => {
-  assert.match(workflow, /push:\s*\n\s+branches:\s*\n\s+- main/);
-  assert.match(workflow, /deploy-production:\s*[\s\S]*?if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
+test('only old/webapp can start a production deployment', () => {
+  assert.match(workflow, /push:\s*\n\s+branches:\s*\n\s+- old\/webapp/);
+  assert.match(workflow, /deploy-production:\s*[\s\S]*?if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/old\/webapp'/);
   assert.match(workflow, /environment: production/);
 });
 

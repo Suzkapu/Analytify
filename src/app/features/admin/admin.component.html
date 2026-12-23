@@ -43,13 +43,17 @@
       <section class="admin-panel site-settings-panel">
         <div class="admin-section-heading"><div><span>Website</span><h2>Site settings</h2></div><i class="pi pi-sliders-h"></i></div>
         <label class="admin-field wide"><span>Announcement banner</span><textarea [(ngModel)]="siteSettings.announcement" maxlength="500" rows="3" placeholder="Leave empty to hide the banner"></textarea><small>{{ siteSettings.announcement.length }}/500</small></label>
+        @if (songLeagueEnabled) {
         <label class="admin-switch-row"><span><strong>Allow new Song Leagues</strong><small>Existing leagues and admin demo leagues continue working when disabled.</small></span><input type="checkbox" [(ngModel)]="siteSettings.allowSongLeagueCreation"></label>
+        }
         <button type="button" class="admin-primary" (click)="saveSiteSettings()" [disabled]="isSavingSite"><i class="pi" [ngClass]="isSavingSite ? 'pi-spin pi-spinner' : 'pi-save'"></i>{{ isSavingSite ? 'Saving…' : 'Save website settings' }}</button>
       </section>
+      @if (songLeagueEnabled) {
       <section class="admin-panel demo-panel">
         <div class="admin-section-heading"><div><span>Song League test</span><h2>Create a demo league</h2><p>Adds three test players, songs, and scores so the league UI can be checked.</p></div><i class="pi pi-bolt"></i></div>
         <div class="demo-controls"><input type="text" [(ngModel)]="demoName" maxlength="80" aria-label="Demo league name"><button type="button" class="admin-primary" (click)="createDemoLeague()" [disabled]="isCreatingDemo"><i class="pi" [ngClass]="isCreatingDemo ? 'pi-spin pi-spinner' : 'pi-play'"></i>{{ isCreatingDemo ? 'Creating…' : 'Create playable demo' }}</button></div>
       </section>
+      }
       <section class="admin-panel notification-test-panel">
         <div class="admin-section-heading">
           <div><span>Push delivery</span><h2>Test PWA notification</h2><p>Sends a private test only to your registered Analytify PWA devices.</p></div>

@@ -6,6 +6,7 @@ import {StorageService} from "@core/data-access/storage/storage.service";
 import {firstValueFrom} from 'rxjs';
 import {createScopedLogger} from '@core/diagnostics/app-logger';
 import {PlaylistLoaderService} from '@core/sync/playlist-loader/playlist-loader.service';
+import {SPOTIFY_PROHIBITED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
 import {DesignNavigationService} from '@core/navigation/design-navigation.service';
 
 const console = createScopedLogger('Playlists');
@@ -13,6 +14,8 @@ const console = createScopedLogger('Playlists');
 @Directive()
 export class PlaylistsController implements OnDestroy {
   readonly spotifyPolicyNotice: boolean;
+  readonly featureWithdrawnNotice: boolean;
+  readonly playlistAnalysisEnabled = SPOTIFY_PROHIBITED_FEATURES_ENABLED;
   playlists: any[] = [];
   filteredPlaylists: any[] = [];
   searchText: string = '';
@@ -41,7 +44,9 @@ export class PlaylistsController implements OnDestroy {
     @Optional() private designNavigation?: DesignNavigationService,
     @Optional() private changeDetector?: ChangeDetectorRef
   ) {
-    this.spotifyPolicyNotice = this.route.snapshot?.queryParamMap?.get('notice') === 'spotify-policy-restricted';
+    const notice = this.route.snapshot?.queryParamMap?.get('notice');
+    this.spotifyPolicyNotice = notice === 'spotify-policy-restricted';
+    this.featureWithdrawnNotice = notice === 'feature-withdrawn';
     this.route.params.subscribe(async () => {
       const userId = this.authService.getUserId() || 'anonymous';
       this.sortOrder = (this.storageService.getItem(`${userId}_playlists_sortOrder`) as 'asc' | 'desc' | 'none') || 'none';

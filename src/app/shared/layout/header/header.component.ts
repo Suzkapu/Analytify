@@ -8,7 +8,7 @@ import {StatsSharingService} from '@core/sharing/stats-sharing.service';
 import {firstValueFrom} from 'rxjs';
 import {createScopedLogger} from '@core/diagnostics/app-logger';
 import {AdminService} from '@core/admin/admin.service';
-import {SPOTIFY_RESTRICTED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
+import {SPOTIFY_PROHIBITED_FEATURES_ENABLED, SPOTIFY_RESTRICTED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
 
 const console = createScopedLogger('Profile and Settings');
 
@@ -31,6 +31,7 @@ type ProfileImageCacheMetadata = {
 
 export class HeaderComponent implements OnInit, OnDestroy {
   readonly restrictedFeaturesEnabled = SPOTIFY_RESTRICTED_FEATURES_ENABLED;
+  readonly songLeagueEnabled = SPOTIFY_PROHIBITED_FEATURES_ENABLED;
   @ViewChild('dynamicDialog', {read: ViewContainerRef}) private dynamicDialog!: ViewContainerRef;
   @Input() mobileTitle = '';
   @Input() showMobileBackButton = false;
@@ -325,6 +326,29 @@ export class HeaderComponent implements OnInit, OnDestroy {
       console.error('Failed to enable backup:', err);
       alert(err instanceof Error ? err.message : 'Failed to enable database backup. Please try again.');
     }
+  }
+
+  /** Rankings kept without Cloud Backup exist only in this browser. */
+  async saveRankings(): Promise<void> {
+    this.showSettingsDropdown = false;
+    const userId = this.authService.getUserId();
+    const ranges = ['short_term', 'medium_term', 'long_term'];
+    const rankings = userId
+      ? (await Promise.all(ranges.map(range => this.storageService.getStatsHistory(userId, range)))).flat()
+      : [];
+    if (rankings.length === 0) {
+      alert('No saved rankings were found in this browser.');
+      return;
+    }
+
+    const exportedAt = new Date().toISOString();
+    const content = JSON.stringify({format: 'analytify-rankings', version: 1, exportedAt, rankings});
+    const url = URL.createObjectURL(new Blob([content], {type: 'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `analytify-rankings-${exportedAt.slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url));
   }
 
   openClearDataModal() {

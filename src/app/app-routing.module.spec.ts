@@ -3,7 +3,7 @@ import {APP_ROUTES, ROUTER_OPTIONS} from './app-routing.module';
 import {AppShellComponent} from '@shared/layout/app-shell/app-shell.component';
 import {spotifyAuthGuard} from '@core/auth/spotify-auth.guard';
 import {cloudIdentityGuard} from '@core/auth/cloud-identity.guard';
-import {spotifyRestrictedFeatureGuard} from '@core/compliance/spotify-policy-gate';
+import {spotifyProhibitedFeatureGuard, spotifyRestrictedFeatureGuard} from '@core/compliance/spotify-policy-gate';
 import {adminGuard} from '@core/admin/admin.guard';
 
 describe('stable application routes', () => {
@@ -22,7 +22,8 @@ describe('stable application routes', () => {
 
   it('retains authorization and Spotify policy restrictions', () => {
     expect(route('admin').canActivate).toEqual([spotifyAuthGuard, adminGuard]);
-    expect(route('song-league').canActivate).toEqual([spotifyAuthGuard, cloudIdentityGuard, spotifyRestrictedFeatureGuard]);
+    expect(route('song-league').canActivate).toEqual([spotifyAuthGuard, cloudIdentityGuard, spotifyProhibitedFeatureGuard]);
+    expect(route('analysis').canActivate).toEqual([spotifyAuthGuard, spotifyProhibitedFeatureGuard]);
     expect(route('shared-playlists').canActivate).toEqual([spotifyAuthGuard, cloudIdentityGuard]);
     expect(route('stats').canActivate).toContain(spotifyRestrictedFeatureGuard);
     expect(route('history').canActivate).toContain(spotifyRestrictedFeatureGuard);

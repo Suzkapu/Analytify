@@ -1,4 +1,4 @@
-import {CanActivateFn, Router} from '@angular/router';
+import {CanActivateFn, Router, UrlTree} from '@angular/router';
 import {inject} from '@angular/core';
 
 // Spotify Developer Policy version reviewed: effective 15 May 2025.
@@ -10,9 +10,20 @@ export const SPOTIFY_RESTRICTED_FEATURES_APPROVAL_REFERENCE: string | null =
 export const SPOTIFY_RESTRICTED_FEATURES_ENABLED =
   SPOTIFY_RESTRICTED_FEATURES_APPROVAL_REFERENCE !== null;
 
+// Withdrawn by the operator on 23 December 2026 because the Developer Policy
+// effective 7 January 2027 rules them out: Song League, genre shares, playlist
+// analysis and ranking comparison. The approval reference above does not
+// re-enable them.
+export const SPOTIFY_PROHIBITED_FEATURES_ENABLED: boolean = false;
+
 export const spotifyRestrictedFeatureGuard: CanActivateFn = () => {
-  if (SPOTIFY_RESTRICTED_FEATURES_ENABLED) return true;
-  return inject(Router).createUrlTree(['/playlists'], {
-    queryParams: {notice: 'spotify-policy-restricted'}
-  });
+  return SPOTIFY_RESTRICTED_FEATURES_ENABLED || redirectToPlaylists('spotify-policy-restricted');
 };
+
+export const spotifyProhibitedFeatureGuard: CanActivateFn = () => {
+  return SPOTIFY_PROHIBITED_FEATURES_ENABLED || redirectToPlaylists('feature-withdrawn');
+};
+
+function redirectToPlaylists(notice: string): UrlTree {
+  return inject(Router).createUrlTree(['/playlists'], {queryParams: {notice}});
+}

@@ -3,12 +3,17 @@ const assert = require('node:assert/strict');
 
 const {TASK_DEFINITIONS, intervalMilliseconds, isPolicyApprovedTask, isScheduledTaskAllowed} = require('./task-registry');
 
-test('disables metrics and game tasks unless a written Spotify approval reference is configured', () => {
-  for (const task of ['listening_history', 'stats_short_term', 'stats_medium_term', 'stats_long_term', 'song_league_playlists']) {
+test('disables metrics tasks unless a written Spotify approval reference is configured', () => {
+  for (const task of ['listening_history', 'stats_short_term', 'stats_medium_term', 'stats_long_term']) {
     assert.equal(isPolicyApprovedTask(task), false);
     assert.equal(isPolicyApprovedTask(task, 'spotify-written-determination-2026-01'), true);
   }
   assert.equal(isPolicyApprovedTask('shared_playlists'), true);
+});
+
+test('keeps the withdrawn Song League task off even with an approval reference', () => {
+  assert.equal(isPolicyApprovedTask('song_league_playlists'), false);
+  assert.equal(isPolicyApprovedTask('song_league_playlists', 'spotify-written-determination-2026-01'), false);
 });
 
 test('registers every independently configurable synchronization purpose', () => {

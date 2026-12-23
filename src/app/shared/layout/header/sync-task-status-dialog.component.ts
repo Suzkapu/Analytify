@@ -1,4 +1,5 @@
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnInit, Output} from '@angular/core';
+import {SPOTIFY_PROHIBITED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
 import {SupabaseService} from '@core/data-access/supabase/supabase.service';
 import {SharedModule} from '../../shared.module';
 import {humanInterval, syncTaskState} from './settings-sheet-view-model';
@@ -17,6 +18,15 @@ type SyncTaskStatus = {
 };
 
 type SyncIntervalUnit = 'minutes' | 'hours' | 'days';
+
+/** The database still reports memberships of the withdrawn Song League as a reason to sync. */
+function withoutSongLeague(tasks: SyncTaskStatus[]): SyncTaskStatus[] {
+  return tasks
+    .filter(task => task.task_key !== 'song_league_playlists')
+    .map(task => task.task_key === 'stats_short_term' && task.feature_required
+      ? {...task, feature_required: false, effective_active: task.optional_enabled, editable: true, reasons: []}
+      : task);
+}
 
 @Component({
   selector: 'app-sync-task-status-dialog',
@@ -109,7 +119,7 @@ export class SyncTaskStatusDialogComponent implements OnInit {
   private async load(): Promise<void> {
     const {data, error} = await (await this.supabase.getClient()).rpc('get_my_sync_task_status');
     if (error) throw error;
-    this.tasks = (data || []) as SyncTaskStatus[];
+    this.tasks = SPOTIFY_PROHIBITED_FEATURES_ENABLED ? data || [] : withoutSongLeague(data || []);
     if (this.expandedTask && !this.tasks.some(task => task.task_key === this.expandedTask && this.stateFor(task).editable)) {
       this.expandedTask = null;
     }

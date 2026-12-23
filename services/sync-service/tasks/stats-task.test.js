@@ -1,40 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const {createStatsTask, genresFromArtists, hydrateArtistGenres} = require('./stats-task');
+const {createStatsTask} = require('./stats-task');
 
-test('lazily hydrates missing artist genres with bounded parallel requests', async () => {
-  let active = 0;
-  let peak = 0;
-  const calls = [];
-  const spotify = {
-    async api(pathname) {
-      calls.push(pathname);
-      active++;
-      peak = Math.max(peak, active);
-      await new Promise(resolve => setImmediate(resolve));
-      active--;
-      const id = pathname.split('/').pop();
-      return {id, genres: [`genre-${id}`]};
-    }
-  };
-  const artists = Array.from({length: 7}, (_, index) => ({id: `artist-${index}`, genres: []}));
-
-  const enriched = await hydrateArtistGenres(spotify, 'access-token', artists, 4);
-
-  assert.equal(calls.length, 7);
-  assert.equal(peak, 4);
-  assert.equal(genresFromArtists(enriched).length, 7);
-});
-
-test('does not spend artist requests when Top Artists already includes genres', async () => {
-  const spotify = {api() { throw new Error('should not be called'); }};
-  const artists = [{id: 'artist', genres: ['indie rock']}];
-
-  assert.equal(await hydrateArtistGenres(spotify, 'access-token', artists), artists);
-});
-
-test('replaces a daily snapshot through one atomic database call', async () => {
+test('replaces a daily snapshot atomically without genres or Song League scores', async () => {
   const rpcCalls = [];
   const touchedTables = [];
   const supabase = {
@@ -89,9 +58,10 @@ test('replaces a daily snapshot through one atomic database call', async () => {
   assert.ok(replacement);
   assert.equal(replacement[1].p_tracks.length, 2);
   assert.equal(replacement[1].p_artists.length, 1);
-  assert.equal(replacement[1].p_genres[0].weight, 50);
+  assert.deepEqual(replacement[1].p_genres, []);
+  assert.equal(replacement[1].p_genre_diversity, 0);
   assert.deepEqual(touchedTables.sort(), ['artists', 'stats_snapshots', 'tracks', 'users']);
-  assert.ok(rpcCalls.some(([name]) => name === 'score_song_league_snapshot'));
+  assert.ok(!rpcCalls.some(([name]) => name === 'score_song_league_snapshot'));
 });
 
 test('deduplicates tracks with matching title and artist so duplicate releases are omitted', () => {

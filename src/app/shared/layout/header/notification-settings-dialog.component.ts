@@ -1,4 +1,5 @@
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, HostListener, OnInit, Output} from '@angular/core';
+import {SPOTIFY_PROHIBITED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
 import {PushNotificationService, PushNotificationSettings} from '@core/notifications/push-notification.service';
 import {SharedModule} from '../../shared.module';
 import {notificationDeviceStatus} from './settings-sheet-view-model';
@@ -13,6 +14,7 @@ import {notificationDeviceStatus} from './settings-sheet-view-model';
 export class NotificationSettingsDialogComponent implements OnInit {
   @Output() readonly closed = new EventEmitter<void>();
 
+  readonly songLeagueEnabled = SPOTIFY_PROHIBITED_FEATURES_ENABLED;
   loading = true;
   saving = false;
   error = '';

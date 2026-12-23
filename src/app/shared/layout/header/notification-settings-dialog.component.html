@@ -17,6 +17,7 @@
         <div><strong id="notification-device-title">{{ deviceStatus.title }}</strong><p>{{ deviceStatus.description }}</p></div>
       </section>
       <div class="notification-category-list">
+        @if (songLeagueEnabled) {
         <label class="notification-category-row">
           <span class="notification-category-icon"><i class="pi pi-star" aria-hidden="true"></i></span>
           <span class="notification-category-copy">
@@ -44,6 +45,7 @@
               <span class="slider round"></span>
             </span>
           </label>
+        }
         }
         <label class="notification-category-row">
           <span class="notification-category-icon"><i class="pi pi-eye" aria-hidden="true"></i></span>

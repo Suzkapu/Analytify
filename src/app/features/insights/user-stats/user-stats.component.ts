@@ -11,6 +11,7 @@ import {StatsSharingService} from '@core/sharing/stats-sharing.service';
 import {openSpotifyUrl} from '@core/navigation/spotify-url';
 import {CompareSaveResult, CompareTrack} from '@core/compare-room/compare-room.models';
 import {ParticipantSpotifyService} from '@core/compare-room/participant-spotify.service';
+import {SPOTIFY_PROHIBITED_FEATURES_ENABLED} from '@core/compliance/spotify-policy-gate';
 import {InsightsCategory, rankMovementLabel, statsSearchPlaceholder} from '../insights-view-model';
 
 const console = createScopedLogger('Personal Stats');
@@ -50,6 +51,8 @@ function compareCalendarWeekdays(): string[] {
 
 @Directive()
 export class UserStatsController implements OnInit, OnDestroy {
+  readonly genresEnabled = SPOTIFY_PROHIBITED_FEATURES_ENABLED;
+  readonly rankComparisonEnabled = SPOTIFY_PROHIBITED_FEATURES_ENABLED;
   selectedRange: string = 'short_term'; // 'short_term', 'medium_term', 'long_term'
   selectedCategory: StatsCategory = 'tracks';
   private _statsSearchQuery = '';
@@ -76,7 +79,7 @@ export class UserStatsController implements OnInit, OnDestroy {
   private _topGenres: { name: string; count: number; percentage: number; percentage_simple?: number }[] = [];
   get topGenres(): { name: string; count: number; percentage: number; percentage_simple?: number }[] { return this._topGenres; }
   set topGenres(value: { name: string; count: number; percentage: number; percentage_simple?: number }[]) {
-    this._topGenres = value || [];
+    this._topGenres = this.genresEnabled ? value || [] : [];
     this.invalidateStatsView();
   }
   
@@ -96,7 +99,10 @@ export class UserStatsController implements OnInit, OnDestroy {
   set selectedSnapshotId(value: string) { this._selectedSnapshotId = value; this.invalidateStatsView(); }
   private _compareSnapshotId = '';
   get compareSnapshotId(): string { return this._compareSnapshotId; }
-  set compareSnapshotId(value: string) { this._compareSnapshotId = value; this.invalidateStatsView(); }
+  set compareSnapshotId(value: string) {
+    this._compareSnapshotId = this.rankComparisonEnabled ? value : '';
+    this.invalidateStatsView();
+  }
   snapshotOptions: any[] = [];
   showHistoryMenu: boolean = false;
   showCompareMenu: boolean = false;
@@ -286,7 +292,9 @@ export class UserStatsController implements OnInit, OnDestroy {
   onCategoryTabKeydown(event: KeyboardEvent): void {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const categories: StatsCategory[] = ['tracks', 'artists', 'genres'];
+    const categories: StatsCategory[] = this.genresEnabled
+      ? ['tracks', 'artists', 'genres']
+      : ['tracks', 'artists'];
     const current = categories.indexOf(this.selectedCategory);
     const next = event.key === 'Home' ? 0
       : event.key === 'End' ? categories.length - 1
@@ -446,7 +454,7 @@ export class UserStatsController implements OnInit, OnDestroy {
       try {
         parsedTracks = cachedTracks ? JSON.parse(cachedTracks) : [];
         parsedArtists = cachedArtists ? JSON.parse(cachedArtists) : [];
-        parsedGenres = cachedGenres ? JSON.parse(cachedGenres) : [];
+        parsedGenres = this.genresEnabled && cachedGenres ? JSON.parse(cachedGenres) : [];
         if (!Array.isArray(parsedTracks) || !Array.isArray(parsedArtists) || !Array.isArray(parsedGenres)) {
           isCacheIncomplete = true;
           return;
@@ -558,7 +566,7 @@ export class UserStatsController implements OnInit, OnDestroy {
           console.log(`[Stats] Cache missing/expired. Fetching a recent stats snapshot for ${range} directly from Supabase Cloud...`);
           const loadedTracks = dbSnapshot.topTracks;
           let loadedArtists = dbSnapshot.topArtists;
-          let loadedGenres = dbSnapshot.topGenres || [];
+          let loadedGenres = this.genresEnabled ? dbSnapshot.topGenres || [] : [];
           if (loadedGenres.length === 0 && loadedArtists.some((artist: any) => !!artist?.id)) {
             try {
               const enriched = await this.enrichArtistGenres(loadedArtists);
@@ -703,6 +711,7 @@ export class UserStatsController implements OnInit, OnDestroy {
   }
 
   private async enrichArtistGenres(artists: any[]): Promise<{artists: any[]; genres: any[]}> {
+    if (!this.genresEnabled) return {artists, genres: []};
     const directGenres = this.buildGenres(artists);
     if (directGenres.length > 0) return {artists, genres: directGenres};
 
@@ -720,6 +729,7 @@ export class UserStatsController implements OnInit, OnDestroy {
   }
 
   private buildGenres(artists: any[]): { name: string; count: number; percentage: number; percentage_simple: number }[] {
+    if (!this.genresEnabled) return [];
     const genreCounts = new Map<string, number>();
 
     // Spotify supplies genres on the top-artist objects. Weight them by rank.
