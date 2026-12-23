@@ -121,6 +121,18 @@ fn outside_text_is_fine_in_env_after_a_command() {
 }
 
 #[test]
+fn a_job_can_be_called_run() {
+    let text = GOOD.replacen("  build:\n", "  run:\n    name: ${{ inputs.task }}\n", 1);
+    assert_eq!(workflow_problems(&text), Vec::<String>::new());
+}
+
+#[test]
+fn steps_without_extra_indentation_are_checked_too() {
+    let job = "  flat:\n    timeout-minutes: 5\n    steps:\n    - run: echo ${{ inputs.task }}\n";
+    expect_problem("  shared:", &format!("{job}  shared:"), "inputs.task");
+}
+
+#[test]
 fn a_job_needs_a_time_limit() {
     expect_problem("    timeout-minutes: 5\n", "", "build");
 }

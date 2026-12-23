@@ -95,6 +95,10 @@ fn setting<'a>(job: &[Line<'a>], key: &str) -> Option<&'a str> {
         .map(str::trim)
 }
 
+/// The first column a key of a step can have. A job can be called `run` too, but it stands further
+/// left.
+const STEP_COLUMN: usize = 6;
+
 /// All lines that end up in a shell.
 fn commands<'a>(lines: &[Line<'a>]) -> Vec<&'a str> {
     let mut found = Vec::new();
@@ -106,8 +110,12 @@ fn commands<'a>(lines: &[Line<'a>]) -> Vec<&'a str> {
         }
         block = None;
         let key = line.text.trim_start_matches("- ");
+        let column = line.indent + line.text.len() - key.len();
+        if column < STEP_COLUMN {
+            continue;
+        }
         if let Some(command) = key.strip_prefix("run:") {
-            block = Some(line.indent + line.text.len() - key.len());
+            block = Some(column);
             found.push(command.trim());
         }
     }
