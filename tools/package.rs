@@ -1,3 +1,4 @@
+mod startup;
 use std::{
     collections::hash_map::DefaultHasher,
     fs::{self, OpenOptions},
@@ -37,6 +38,7 @@ fn list(folder: &Path, files: &mut Vec<String>) {
     }
 }
 fn main() {
+    fs::write("public/startup.svg", startup::draw()).unwrap();
     generate("analytify", "web", "public/pkg");
     // Generated bindings must start without inline scripts under the site's CSP.
     writeln!(
@@ -50,6 +52,7 @@ fn main() {
     let mut files: Vec<String> = [
         "index.html",
         "stats.css",
+        "startup.svg",
         "symbol.svg",
         "wordmark.svg",
         "app.webmanifest",

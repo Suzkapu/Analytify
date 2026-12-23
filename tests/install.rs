@@ -31,3 +31,16 @@ fn worker_contains_only_public_offline_files() {
     assert!(!files.contains("spotify.com"));
     assert!(fs::metadata("public/worker.js").unwrap().len() > 0);
 }
+#[test]
+#[ignore = "run after packaging"]
+fn cold_start_uses_vector_geometry_and_honors_reduced_motion() {
+    let html = fs::read_to_string("public/index.html").unwrap();
+    let css = fs::read_to_string("public/stats.css").unwrap();
+    assert!(html.contains("startup.svg"));
+    let logo = fs::read_to_string("public/startup.svg").unwrap();
+    assert!(logo.contains("viewBox="));
+    assert!(logo.contains("prefers-reduced-motion"));
+    assert!(logo.contains("polyline"));
+    assert!(!logo.contains(".mp4"));
+    assert!(css.contains("prefers-reduced-motion"));
+}

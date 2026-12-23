@@ -90,3 +90,4 @@ aside svg{width:100%}
  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-transparency:reduce){.shell:before,.shell:after{display:none}header,button,select,.dialog,nav,.tabs{background:var(--surface);backdrop-filter:none}}
+#startup .charge{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:none}

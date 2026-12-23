@@ -2,8 +2,8 @@ pub fn route(path: &str) -> Option<&str> {
     let path = path.split('?').next()?.strip_prefix('/')?;
     match path {
         "" | "callback" => Some("index.html"),
-        "index.html" | "app.webmanifest" | "symbol.svg" | "wordmark.svg" | "stats.css"
-        | "worker.js" => Some(path),
+        "index.html" | "app.webmanifest" | "symbol.svg" | "startup.svg" | "wordmark.svg"
+        | "stats.css" | "worker.js" => Some(path),
         s if s.starts_with("pkg/")
             && s.split('/').all(|segment| {
                 !segment.is_empty()
