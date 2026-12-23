@@ -1,7 +1,8 @@
 //! Spotify's answers and how they become our own types. Missing fields never fail a whole list.
 
 use analytify_core::{
-    Album, Art, Artist, ArtistRef, Date, Moment, Owner, Play, Playlist, PlaylistSong, Track,
+    Album, Art, Artist, ArtistRef, Date, Owner, Play, PlayLog, Playlist, PlaylistSong, SourceId,
+    Track,
 };
 use serde::Deserialize;
 use std::rc::Rc;
@@ -10,6 +11,7 @@ use std::rc::Rc;
 pub struct Page<T> {
     pub items: Vec<T>,
     pub next: Option<String>,
+    pub total: Option<usize>,
 }
 
 #[derive(Deserialize, Default)]
@@ -184,12 +186,36 @@ pub fn track(json: TrackJson) -> Track {
     }
 }
 
-pub fn play(json: PlayJson, local: impl Fn(&str) -> Option<Moment>) -> Option<Play> {
-    Some(Play {
-        at: local(&json.played_at)?,
-        track: Rc::new(track(json.track)),
-        id: json.played_at,
-    })
+pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
+    use analytify_platform as platform;
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+
+    // Allocate local IDs independently of the source timestamp and the delivery key.
+    let batch = URL_SAFE_NO_PAD.encode(&platform::random_bytes()[..16]);
+    let plays = items
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, json)| {
+            let id = format!("{batch}-{index}");
+            let needs_id = json.track.id.is_none() && json.track.uri.is_none();
+            let mut song = track(json.track);
+            if needs_id {
+                // A title alone cannot identify a recording across deliveries.
+                song.id = song
+                    .url
+                    .clone()
+                    .unwrap_or_else(|| format!("unverified-{id}"));
+            }
+            Some(Play {
+                source: SourceId::Spotify,
+                at: platform::local_moment(&json.played_at)?,
+                track: Rc::new(song),
+                id,
+            })
+        })
+        .collect();
+    // A window of recent plays does not establish uninterrupted coverage.
+    PlayLog::new(plays, Vec::new(), platform::now())
 }
 
 pub fn playlist(json: PlaylistJson, me: &str) -> Playlist {
@@ -280,14 +306,58 @@ mod tests {
     }
 
     #[test]
-    fn a_play_keeps_its_own_time_as_identity() {
+    fn two_plays_in_the_same_second_keep_distinct_instants() {
+        let at = |stamp| analytify_platform::local_moment(stamp).unwrap();
+        let first = at("2026-05-14T08:30:00.123Z");
+        let second = at("2026-05-14T08:30:00.124Z");
+        assert_eq!(first.clock(), second.clock());
+        assert!(first < second);
+    }
+
+    #[test]
+    fn a_retry_preserves_other_times_and_other_songs() {
+        let item = |time: &str, id: &str| {
+            let json = format!(
+                r#"{{"played_at": "2026-05-14T08:30:00.{time}Z", "track": {{"id":"{id}","name":"Demo"}}}}"#
+            );
+            serde_json::from_str(&json).unwrap()
+        };
+        let log = play_log(vec![
+            item("124", "a"),
+            item("123", "a"),
+            item("123", "b"),
+            item("124", "a"),
+        ]);
+        assert_eq!(log.plays.len(), 3);
+        assert_ne!(log.plays[0].id, log.plays[1].id);
+        assert_eq!(log.plays[0].at.utc_ms - log.plays[1].at.utc_ms, 1);
+        assert_eq!(log.plays[2].track.id, "b");
+    }
+
+    #[test]
+    fn plays_without_an_id_keep_their_verified_link_and_never_merge_by_title() {
+        let item = |links: &str| {
+            let json = format!(
+                r#"{{"played_at":"2026-05-14T08:30:00Z","track":{{"name":"Demo","external_urls":{links}}}}}"#
+            );
+            serde_json::from_str(&json).unwrap()
+        };
+        let address = r#"{"spotify":"https://open.spotify.com/track/t1"}"#;
+        let log = play_log(vec![item(address), item(address), item("{}"), item("{}")]);
+        assert_eq!(log.plays.len(), 3);
+        let first = &log.plays[0].track;
+        assert_eq!(first.id, "https://open.spotify.com/track/t1");
+        assert_eq!(first.url.as_deref(), Some(first.id.as_str()));
+    }
+
+    #[test]
+    fn a_play_has_a_local_id_separate_from_its_source_timestamp() {
         let json = format!(r#"{{"played_at": "2026-05-14T08:30:00.123Z", "track": {TRACK}}}"#);
-        let play = play(
-            serde_json::from_str(&json).unwrap(),
-            analytify_platform::local_moment,
-        )
-        .unwrap();
-        assert_eq!(play.id, "2026-05-14T08:30:00.123Z");
-        assert_eq!(play.at.clock(), "08:30");
+        let log = play_log(vec![serde_json::from_str(&json).unwrap()]);
+        let play = &log.plays[0];
+        assert_ne!(play.id, "2026-05-14T08:30:00.123Z");
+        assert_eq!(play.at.utc_ms, 1_778_747_400_123);
+        assert_eq!(play.source, SourceId::Spotify);
+        assert!(log.coverage.is_empty());
     }
 }

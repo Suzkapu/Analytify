@@ -4,8 +4,8 @@ use crate::{
     session::access_token,
 };
 use analytify_core::{
-    Art, Artist, Capabilities, Date, MusicSource, Owner, Pending, Period, PlayLog, Playlist,
-    PlaylistSong, Ranking, SourceError, Track, ready,
+    Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, Owner, Pending, Period,
+    PlayLog, Playlist, PlaylistSong, Ranking, SourceError, SourceId, Track, ready,
 };
 use analytify_platform as platform;
 use serde::{Deserialize, de::DeserializeOwned};
@@ -26,19 +26,56 @@ async fn read<T: DeserializeOwned>(url: &str) -> Result<T, SourceError> {
 
 /// Follows the pages until the end or until there are enough entries.
 async fn read_all<T: DeserializeOwned>(first: String, limit: usize) -> Result<Vec<T>, SourceError> {
+    Ok(read_pages(first, limit, read).await?.0)
+}
+
+async fn read_pages<T>(
+    first: String,
+    limit: usize,
+    mut fetch: impl AsyncFnMut(&str) -> Result<Page<T>, SourceError>,
+) -> Result<(Vec<T>, Option<usize>), SourceError> {
     let mut items = Vec::new();
+    let mut total = None;
     let mut next = Some(first);
     while let Some(url) = next.filter(|_| items.len() < limit) {
         // The token only ever goes to Spotify's own API.
         if !url.starts_with("https://api.spotify.com/") {
             return Err(SourceError::Denied);
         }
-        let page: Page<T> = read(&url).await?;
+        let page = fetch(&url).await?;
+        if page.items.is_empty() && page.next.is_some() {
+            return Err(SourceError::Offline);
+        }
+        total = total.max(page.total);
         items.extend(page.items);
         next = page.next;
     }
     items.truncate(limit);
-    Ok(items)
+    Ok((items, total))
+}
+
+fn ranking_completeness(count: usize, total: Option<usize>) -> Completeness {
+    match total {
+        Some(total) if count < total.min(RANKING) => Completeness::Partial,
+        None if count < RANKING => Completeness::Unknown,
+        _ => Completeness::Complete,
+    }
+}
+
+async fn ranking<T: DeserializeOwned, U>(
+    kind: &str,
+    period: Period,
+    convert: fn(T) -> U,
+) -> Result<Ranking<U>, SourceError> {
+    let (items, total) = read_pages(top_address(kind, period), RANKING, read).await?;
+    Ok(Ranking {
+        period,
+        captured: platform::now(),
+        source: SourceId::Spotify,
+        completeness: ranking_completeness(items.len(), total),
+        basis: Basis::Reported,
+        entries: items.into_iter().map(convert).map(Rc::new).collect(),
+    })
 }
 
 fn top_address(kind: &str, period: Period) -> String {
@@ -69,6 +106,7 @@ impl MusicSource for SpotifySource {
             saved_rankings: false,
             analysis: false,
             online: false,
+            storage: Default::default(),
         }
     }
 
@@ -84,34 +122,14 @@ impl MusicSource for SpotifySource {
         if let Err(answer) = self.check_day(date) {
             return answer;
         }
-        Box::pin(async move {
-            let items = read_all(top_address("tracks", period), RANKING).await?;
-            let entries = items.into_iter().map(convert::track).map(Rc::new).collect();
-            Ok(Ranking {
-                period,
-                date,
-                entries,
-            })
-        })
+        Box::pin(ranking("tracks", period, convert::track))
     }
 
     fn top_artists(&self, period: Period, date: Date) -> Pending<Ranking<Artist>> {
         if let Err(answer) = self.check_day(date) {
             return answer;
         }
-        Box::pin(async move {
-            let items = read_all(top_address("artists", period), RANKING).await?;
-            let entries = items
-                .into_iter()
-                .map(convert::artist)
-                .map(Rc::new)
-                .collect();
-            Ok(Ranking {
-                period,
-                date,
-                entries,
-            })
-        })
+        Box::pin(ranking("artists", period, convert::artist))
     }
 
     fn plays(&self) -> Pending<PlayLog> {
@@ -119,17 +137,7 @@ impl MusicSource for SpotifySource {
             // Spotify returns the last 50 plays and nothing before that.
             let page: Page<convert::PlayJson> =
                 read(&format!("{API}/player/recently-played?limit=50")).await?;
-            let plays: Vec<_> = page
-                .items
-                .into_iter()
-                .filter_map(|p| convert::play(p, platform::local_moment))
-                .collect();
-            Ok(PlayLog {
-                since: plays.last().map(|p| p.at.date),
-                plays,
-                gaps: Vec::new(),
-                updated: platform::now(),
-            })
+            Ok(convert::play_log(page.items))
         })
     }
 
@@ -174,5 +182,49 @@ impl MusicSource for SpotifySource {
                 .filter_map(convert::playlist_song)
                 .collect())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::task::{Context, Poll, Waker};
+
+    #[test]
+    fn a_missing_second_page_fails_the_whole_request() {
+        let mut calls = 0;
+        let mut request = std::pin::pin!(read_pages(API.into(), RANKING, async |_| {
+            calls += 1;
+            if calls == 1 {
+                Ok(Page {
+                    items: vec![1],
+                    next: Some(format!("{API}/next")),
+                    total: Some(2),
+                })
+            } else {
+                Err(SourceError::Offline)
+            }
+        }));
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(matches!(
+            request.as_mut().poll(&mut context),
+            Poll::Ready(Err(SourceError::Offline))
+        ));
+    }
+
+    #[test]
+    fn an_early_end_does_not_make_a_complete_ranking() {
+        assert_eq!(ranking_completeness(50, Some(100)), Completeness::Partial);
+        assert_eq!(ranking_completeness(50, None), Completeness::Unknown);
+        assert_eq!(ranking_completeness(50, Some(50)), Completeness::Complete);
+        assert_eq!(ranking_completeness(100, Some(120)), Completeness::Complete);
+    }
+
+    #[test]
+    fn reading_permission_does_not_grant_storage() {
+        let can = SpotifySource.capabilities();
+        assert!(can.history);
+        assert_eq!(can.storage, analytify_core::StorageRules::default());
+        assert_eq!(can.storage.plays, analytify_core::Retention::Denied);
     }
 }

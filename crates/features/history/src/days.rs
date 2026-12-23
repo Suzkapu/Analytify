@@ -29,8 +29,8 @@ pub fn days(log: &PlayLog, query: &str, only: Option<Date>) -> Vec<Day> {
         }
     }
     if query.trim().is_empty() {
-        out.extend(log.gaps.iter().filter(|d| wanted(**d)).map(|date| Day {
-            date: *date,
+        out.extend(log.gap_days().filter(|d| wanted(*d)).map(|date| Day {
+            date,
             plays: Vec::new(),
             gap: true,
         }));
@@ -42,11 +42,14 @@ pub fn days(log: &PlayLog, query: &str, only: Option<Date>) -> Vec<Day> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use analytify_core::{Album, Art, ArtistRef, Moment, Track};
+    use analytify_core::{
+        Album, Art, ArtistRef, Coverage, CoverageResult, Moment, SourceId, Track,
+    };
     use std::rc::Rc;
 
     fn play(id: &str, title: &str, day: u32, hour: u16) -> Play {
         Play {
+            source: SourceId::Sample,
             id: id.into(),
             at: Moment::new(Date::new(2026, 5, day), hour, 0),
             track: Rc::new(Track {
@@ -79,8 +82,12 @@ mod tests {
                 play("2", "Kein Netz", 14, 7),
                 play("1", "Uferlicht", 11, 22),
             ],
-            since: Some(Date::new(2026, 5, 10)),
-            gaps: vec![Date::new(2026, 5, 12)],
+            coverage: vec![Coverage {
+                source: SourceId::Sample,
+                start: Moment::new(Date::new(2026, 5, 12), 0, 0),
+                end: Moment::new(Date::new(2026, 5, 13), 0, 0),
+                result: CoverageResult::Gap,
+            }],
             updated: Moment::new(Date::new(2026, 5, 14), 10, 0),
         }
     }
@@ -96,10 +103,36 @@ mod tests {
     }
 
     #[test]
+    fn a_retry_after_travel_keeps_the_first_id_and_separates_sources() {
+        let first = play("first", "Uferlicht", 14, 9);
+        let mut retry = first.clone();
+        retry.id = "retry".into();
+        retry.at = Moment::from_utc(first.at.utc_ms, -600);
+        let mut other = first.clone();
+        other.id = "other".into();
+        other.source = SourceId::Spotify;
+        let log = PlayLog::new(vec![first, retry, other], vec![], log().updated);
+        let ids: Vec<_> = log.plays.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["first", "other"]);
+    }
+
+    #[test]
     fn a_gap_is_shown_between_the_recorded_days() {
         let result = days(&log(), "", None);
         let order: Vec<_> = result.iter().map(|d| (d.date.day(), d.gap)).collect();
         assert_eq!(order, [(14, false), (12, true), (11, false)]);
+    }
+
+    #[test]
+    fn a_gap_of_a_few_hours_does_not_hide_plays_or_mark_the_whole_day_missing() {
+        let mut log = log();
+        let date = Date::new(2026, 5, 14);
+        log.coverage[0].start = Moment::new(date, 1, 0);
+        log.coverage[0].end = Moment::new(date, 4, 0);
+        let shown = days(&log, "", Some(date));
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0].plays.len(), 3);
+        assert!(!shown[0].gap);
     }
 
     #[test]
