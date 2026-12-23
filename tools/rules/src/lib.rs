@@ -153,11 +153,12 @@ pub fn workflow_problems(workflow: &str) -> Vec<String> {
     }
 
     let read_only = section(&lines, "permissions").is_some_and(|(value, below)| {
-        value.is_empty() && below.len() == 1 && below[0].text == "contents: read"
+        value == "{}" || (value.is_empty() && below.len() == 1 && below[0].text == "contents: read")
     });
     if !read_only {
         problems.push(
-            "start with permissions of only 'contents: read' and give a single job more".into(),
+            "start with permissions of only 'contents: read' or none, and give a single job more"
+                .into(),
         );
     }
 

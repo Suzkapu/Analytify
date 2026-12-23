@@ -91,6 +91,12 @@ fn a_workflow_starts_with_read_rights_only() {
 }
 
 #[test]
+fn a_workflow_may_start_without_any_rights() {
+    let text = GOOD.replacen("permissions:\n  contents: read\n", "permissions: {}\n", 1);
+    assert_eq!(workflow_problems(&text), Vec::<String>::new());
+}
+
+#[test]
 fn outside_text_must_not_become_part_of_a_command() {
     for text in [
         "github.head_ref",
