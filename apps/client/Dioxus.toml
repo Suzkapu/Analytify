@@ -17,3 +17,6 @@ short_description = "What did I actually listen to?"
 min_sdk = 28
 target_sdk = 35
 compile_sdk = 35
+
+[bundle.deb]
+desktop_template = "apps/client/icons/analytify.desktop"
