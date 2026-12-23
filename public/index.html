@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Listening stats · Analytify</title>
+  <link rel="stylesheet" href="/stats.css">
+  <script type="module" src="/stats.js"></script>
+</head>
+<body>
+  <header><strong><i aria-hidden="true"></i>Analytify</strong><button id="logout" hidden>Sign out</button></header>
+  <main>
+    <section id="welcome">
+      <div>
+        <small>SPOTIFY LISTENING STATS</small>
+        <h1>Your music,<br>in <em>numbers.</em></h1>
+        <p>See your top tracks, favorite artists and recent plays in one place.</p>
+        <button id="login">Connect with Spotify <span aria-hidden="true">↗</span></button>
+      </div>
+      <svg viewBox="0 0 480 480" aria-hidden="true">
+        <defs>
+          <pattern id="lines" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0H7" stroke="#d4ff58" stroke-width="4"/></pattern>
+          <g id="disc">
+            <circle r="198" fill="url(#lines)"/>
+            <circle r="70" fill="#141517"/>
+            <circle r="59" fill="#d4ff58"/>
+            <circle r="10" fill="#141517"/>
+          </g>
+        </defs>
+        <g transform="translate(240 240) rotate(-32)">
+          <use href="#disc"/>
+          <path d="M-200 0H-72M72 0H200" stroke="#141517" stroke-width="12"/>
+          <path d="M-60 0h18l10-25 12 54 9-29M11 0h10l10-29 12 45 7-16h10" stroke="#141517" stroke-width="5" fill="none"/>
+        </g>
+      </svg>
+    </section>
+    <section id="stats" hidden>
+      <h1>Listening stats</h1>
+      <select aria-label="Ranking period" id="period">
+        <option value="short_term">Last 4 weeks</option>
+        <option value="medium_term">Last 6 months</option>
+        <option value="long_term">Last year</option>
+      </select>
+      <div class="columns">
+        <article><h2>Top tracks</h2><ol id="tracks"></ol></article>
+        <article><h2>Top artists</h2><ol id="artists"></ol></article>
+      </div>
+      <article><h2>Recently played</h2><ol id="recent"></ol></article>
+    </section>
+    <p role="status"></p>
+  </main>
+</body>
+</html>
