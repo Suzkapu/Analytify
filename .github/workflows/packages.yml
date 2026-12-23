@@ -8,7 +8,7 @@ on:
       publish:
         description: Publish the finished packages as a preview release (main only)
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -27,14 +27,8 @@ jobs:
     steps:
       - name: Look for the key without showing it
         env:
-          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          for name in STORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            if [ -n "${!name}" ]; then echo "$name is set"; else echo "::warning::The Android signing secret $name is missing. A release is not possible."; fi
-          done
+          KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: test -n "$KEY" || echo "::warning::The secret ANDROID_SIGNING_KEY is missing. A release would come without the Android app."
 
   linux:
     name: Linux
@@ -93,12 +87,15 @@ jobs:
   publish:
     name: Publish preview
     needs: [linux, android]
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
     permissions:
       contents: write
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: linux
@@ -109,26 +106,15 @@ jobs:
           path: out
       - name: Sign the Android app
         env:
-          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
         run: |
-          if [ -z "$STORE" ]; then
-            echo "::error::The signing key is missing in the repository secrets. Nothing was published."
-            exit 1
+          rm -f out/*.png
+          if [ -z "$KEY" ]; then
+            echo "::warning::The secret ANDROID_SIGNING_KEY is missing. The Android app is left out."
+            rm out/*.apk
+            exit 0
           fi
-          umask 077
-          trap 'rm -f "$RUNNER_TEMP/key.jks"' EXIT
-          printf '%s' "$STORE" | base64 --decode > "$RUNNER_TEMP/key.jks"
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/3* | sort -V | tail -1)
-          for apk in out/*-unsigned.apk; do
-            signed=${apk%-unsigned.apk}.apk
-            "$tools/apksigner" sign --ks "$RUNNER_TEMP/key.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$signed" "$apk"
-            "$tools/apksigner" verify --print-certs "$signed"
-            rm "$apk"
-          done
-          rm -f out/*.idsig out/*.png
+          bash deploy/sign-android.sh
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

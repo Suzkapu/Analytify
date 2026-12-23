@@ -11,10 +11,15 @@ emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshad
 adb wait-for-device
 timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 
-tools=$(ls -d "$ANDROID_HOME"/build-tools/3* | sort -V | tail -1)
-keytool -genkeypair -keystore try.jks -storepass android -alias try -keyalg RSA -validity 2 -dname CN=Try
-"$tools/apksigner" sign --ks try.jks --ks-pass pass:android --out try.apk out/*-unsigned.apk
-adb install try.apk
+# Signed the same way as a release, with a key that only exists for this test.
+KEY=$(openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout - -days 2 -subj /CN=Try 2> /dev/null)
+export KEY
+bash deploy/sign-android.sh
+adb install out/*.apk
+# The screen can only be read while nothing moves.
+for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global "$scale" 0
+done
 
 app=net.dynv6.analytify
 
@@ -25,7 +30,7 @@ picture() {
 }
 # Waits until a text is on the screen and prints where it is.
 find_text() {
-  for _ in $(seq 30); do
+  for _ in $(seq 12); do
     adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
     where=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
     if [ -n "$where" ]; then
