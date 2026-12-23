@@ -16,4 +16,4 @@ pub use copy::SaveCopy;
 pub use icon::{Icon, Symbol};
 pub use invite::InviteLink;
 pub use layers::{Confirm, Dialog, Popover, ToastArea};
-pub use page::{Bell, LoadState, Notice, PageHead, ViewMenu, Wordmark};
+pub use page::{Bell, LoadState, Notice, PageHead, TabTitle, ViewMenu, Wordmark};

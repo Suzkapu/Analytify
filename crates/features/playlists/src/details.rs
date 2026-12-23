@@ -5,7 +5,8 @@ use crate::{
 use analytify_core::{Date, Owner, Playlist, PlaylistSong, SourceError, Track, matches, ready};
 use analytify_ui::{
     Bell, Check, Chip, Collection, Cover, Feature, Icon, Language, LoadState, Notice, Popover,
-    SaveCopy, SearchField, Segmented, ShowMore, Status, Switch, Symbol, ViewMenu, use_load, use_ui,
+    SaveCopy, SearchField, Segmented, ShowMore, Status, Switch, Symbol, TabTitle, ViewMenu,
+    use_load, use_ui,
 };
 use dioxus::prelude::*;
 use std::rc::Rc;
@@ -78,7 +79,7 @@ pub fn PlaylistScreen(
     let shared = playlist.clone();
 
     rsx! {
-        document::Title { "{name} · Analytify" }
+        TabTitle { text: "{name} · Analytify" }
         Link { class: "text-link wide-only", to: "/playlists",
             Symbol { icon: Icon::Back }
             {l.t("Alle Playlists", "All playlists")}

@@ -12,8 +12,8 @@ mod device;
 
 pub use device::{
     clear_all, copy_text, device_language, local_moment, millis, now, on_dark_change, open_here,
-    origin, path_and_query, prefers_dark, random_bytes, read, remove, replace_path, share_link,
-    write,
+    origin, path_and_query, prefers_dark, random_bytes, read, remove, replace_path, set_title,
+    share_link, write,
 };
 
 /// What happened to a link the user wanted to pass on.

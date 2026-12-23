@@ -139,6 +139,13 @@ pub fn open_here(url: &str) {
     let _ = window().location().assign(url);
 }
 
+/// The name of the tab. Set directly because the server's policy forbids running text as code.
+pub fn set_title(title: &str) {
+    if let Some(document) = window().document() {
+        document.set_title(title);
+    }
+}
+
 pub fn device_language() -> String {
     window().navigator().language().unwrap_or_default()
 }

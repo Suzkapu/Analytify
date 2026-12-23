@@ -1,4 +1,4 @@
-use analytify_ui::{Language, use_ui};
+use analytify_ui::{Language, TabTitle, use_ui};
 use dioxus::prelude::*;
 
 /// Changes whenever the terms below change. The consent on a device refers to this version.
@@ -12,7 +12,7 @@ pub fn LegalScreen() -> Element {
     let l = use_ui().language();
     let title = l.t("Rechtliches & Datenschutz", "Legal & Privacy");
     rsx! {
-        document::Title { "{title} · Analytify" }
+        TabTitle { text: "{title} · Analytify" }
         h1 { "{title}" }
         LegalTopics {}
     }

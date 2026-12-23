@@ -40,3 +40,13 @@ A feature keeps its rules in plain functions with tests next to them. Screens ca
 ## What needs a server
 
 The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists. Sync, background collection, push notifications, pairing and invitations to real people need `apps/server`, which does not exist yet.
+
+## Put it online
+
+A push to `main` runs all checks and then publishes the finished site on [analytify.dynv6.net](https://analytify.dynv6.net). Only a merged release pull request should get there. `deploy/web.sh` copies the build next to the current version, switches over and checks the live page. If the check fails, it switches back.
+
+Older versions stay on the server. To return to one, revert the release on `main`, or point the web folder back to the earlier folder in `analytify-releases`.
+
+The server only runs code from its own address. `deploy/allow-wasm.sh` adds the permission for WebAssembly to that rule once. Text can't be run as code, so the app must not use `document::eval` or `document::Title`. Use `TabTitle` for the tab name.
+
+`apps/client/public/ngsw-worker.js` removes the offline worker of the previous app from returning browsers. It has to be JavaScript at this address.

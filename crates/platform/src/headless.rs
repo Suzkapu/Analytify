@@ -44,6 +44,7 @@ pub fn path_and_query() -> (String, String) {
 }
 pub fn replace_path(_: &str) {}
 pub fn open_here(_: &str) {}
+pub fn set_title(_: &str) {}
 pub fn device_language() -> String {
     "en".into()
 }

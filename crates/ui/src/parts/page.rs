@@ -17,6 +17,13 @@ pub fn Wordmark() -> Element {
     }
 }
 
+/// Names the browser tab after the current page.
+#[component]
+pub fn TabTitle(text: String) -> Element {
+    use_effect(use_reactive!(|text| analytify_platform::set_title(&text)));
+    rsx! {}
+}
+
 /// The heading of a feature with its own actions, the view menu and the bell in a fixed order.
 #[component]
 pub fn PageHead(
@@ -30,7 +37,7 @@ pub fn PageHead(
     let l = use_lang();
     let name = feature.name(l);
     rsx! {
-        document::Title { "{name} · Analytify" }
+        TabTitle { text: "{name} · Analytify" }
         header { class: "page-head",
             div { class: "grow",
                 h1 { "{name}" }

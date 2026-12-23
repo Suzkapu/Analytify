@@ -6,7 +6,7 @@ use crate::{
     legal::LegalTopics,
     notifications::NotificationSettings,
 };
-use analytify_ui::{Glass, Icon, Language, Preferences, Symbol, use_ui};
+use analytify_ui::{Glass, Icon, Language, Preferences, Symbol, TabTitle, use_ui};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -165,7 +165,7 @@ pub fn SettingsScreen(category: Option<String>, connection: Connection) -> Eleme
 
     let Some(open) = open else {
         return rsx! {
-            document::Title { "{l.t(\"Einstellungen\", \"Settings\")} · Analytify" }
+            TabTitle { text: "{l.t(\"Einstellungen\", \"Settings\")} · Analytify" }
             h1 { {l.t("Einstellungen", "Settings")} }
             div { class: "setting-groups",
                 for (name, items) in groups {
@@ -190,7 +190,7 @@ pub fn SettingsScreen(category: Option<String>, connection: Connection) -> Eleme
     };
 
     rsx! {
-        document::Title { "{open.name(l)} · Analytify" }
+        TabTitle { text: "{open.name(l)} · Analytify" }
         div { class: "settings",
             nav { class: "setting-list", "aria-label": l.t("Einstellungen", "Settings"),
                 for (name, items) in groups {

@@ -1,7 +1,7 @@
 use crate::agreement::{accept, is_accepted};
 use analytify_platform as platform;
 use analytify_settings::AppearancePanel;
-use analytify_ui::{Dialog, Icon, Language, Symbol, Wordmark, use_ui};
+use analytify_ui::{Dialog, Icon, Language, Symbol, TabTitle, Wordmark, use_ui};
 use dioxus::prelude::*;
 
 /// Why the last attempt to sign in did not work.
@@ -68,7 +68,7 @@ pub fn LoginScreen(
     // New terms have to be read first, even with a saved ID.
     let direct = returning && is_accepted();
     rsx! {
-        document::Title { "Analytify" }
+        TabTitle { text: "Analytify" }
         main { class: "login",
             div { class: "login-card",
                 h1 { Wordmark {} }
@@ -148,7 +148,7 @@ pub fn SetupScreen(
     let mut copied = use_signal(|| None::<bool>);
     let address = redirect.clone();
     rsx! {
-        document::Title { "{l.t(\"Spotify verbinden\", \"Connect Spotify\")} · Analytify" }
+        TabTitle { text: "{l.t(\"Spotify verbinden\", \"Connect Spotify\")} · Analytify" }
         header { class: "setup-bar",
             Link { class: "button plain", to: "/",
                 Symbol { icon: Icon::Back }
