@@ -1,0 +1,113 @@
+use analytify_core::SourceError;
+use serde::de::DeserializeOwned;
+
+/// Turns a status code into something a screen can explain.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn error_for(status: u16) -> SourceError {
+    match status {
+        400 | 401 => SourceError::Reconnect,
+        403 | 404 => SourceError::Denied,
+        429 => SourceError::Busy,
+        _ => SourceError::Offline,
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod web {
+    use super::*;
+    use gloo_net::http::{Request, Response};
+
+    async fn read<T: DeserializeOwned>(
+        response: Result<Response, gloo_net::Error>,
+    ) -> Result<T, SourceError> {
+        let response = response.map_err(|_| SourceError::Offline)?;
+        if !response.ok() {
+            return Err(error_for(response.status()));
+        }
+        response.json().await.map_err(|_| SourceError::Offline)
+    }
+
+    pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
+        read(
+            Request::get(url)
+                .header("Authorization", &format!("Bearer {token}"))
+                .send()
+                .await,
+        )
+        .await
+    }
+
+    pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
+        let request = Request::post(url)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body)
+            .map_err(|_| SourceError::Offline)?;
+        read(request.send().await).await
+    }
+}
+#[cfg(target_arch = "wasm32")]
+pub use web::{get, post_form};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn get<T: DeserializeOwned>(_: &str, _: &str) -> Result<T, SourceError> {
+    Err(SourceError::Offline)
+}
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn post_form<T: DeserializeOwned>(_: &str, _: String) -> Result<T, SourceError> {
+    Err(SourceError::Offline)
+}
+
+/// Percent-encodes a value for a query or a form.
+pub fn encode(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(byte as char);
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+pub fn form(fields: &[(&str, &str)]) -> String {
+    let pairs: Vec<_> = fields
+        .iter()
+        .map(|(key, value)| format!("{key}={}", encode(value)))
+        .collect();
+    pairs.join("&")
+}
+
+/// Reads one value from `?a=1&b=2`. The values we look for never contain escapes.
+pub fn query_value<'a>(query: &'a str, name: &str) -> Option<&'a str> {
+    query
+        .trim_start_matches('?')
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(key, _)| *key == name)
+        .map(|(_, value)| value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encodes_forms_and_reads_queries() {
+        assert_eq!(
+            form(&[("scope", "a b"), ("redirect_uri", "https://x.y/z")]),
+            "scope=a%20b&redirect_uri=https%3A%2F%2Fx.y%2Fz"
+        );
+        assert_eq!(query_value("?code=1&state=abc", "state"), Some("abc"));
+        assert_eq!(query_value("?error=access_denied", "code"), None);
+    }
+
+    #[test]
+    fn status_codes_lead_to_the_right_next_step() {
+        assert_eq!(error_for(401), SourceError::Reconnect);
+        assert_eq!(error_for(403), SourceError::Denied);
+        assert_eq!(error_for(429), SourceError::Busy);
+        assert_eq!(error_for(502), SourceError::Offline);
+    }
+}

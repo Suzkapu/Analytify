@@ -1,0 +1,130 @@
+use crate::{account::Connection, screen::Section};
+use analytify_platform as platform;
+use analytify_ui::{Confirm, Glass, Preferences, Segmented, Switch, TextSize, use_ui};
+use dioxus::prelude::*;
+
+#[component]
+pub fn AccessibilitySettings() -> Element {
+    let ui = use_ui();
+    let l = ui.language();
+    let mut prefs = ui.prefs;
+    let current = prefs.read().clone();
+    let device = l.t("Dieses Gerät", "This device");
+    rsx! {
+        Section { title: l.t("Textgröße", "Text size"), scope: device,
+            Segmented {
+                label: l.t("Textgröße", "Text size"),
+                options: vec![
+                    (TextSize::Normal, "Normal".to_string()),
+                    (TextSize::Large, l.t("Groß", "Large").to_string()),
+                    (TextSize::Larger, l.t("Sehr groß", "Larger").to_string()),
+                ],
+                value: current.text_size,
+                onchange: move |size| prefs.write().text_size = size,
+            }
+            p {
+                {l.t(
+                    "So liest sich Text in Analytify. Der Zoom deines Browsers wirkt zusätzlich.",
+                    "This is how text reads in Analytify. Your browser zoom applies on top.",
+                )}
+            }
+        }
+        Section { title: l.t("Bewegung und Transparenz", "Motion and transparency"), scope: device,
+            Switch {
+                label: l.t("Weniger Bewegung", "Reduce motion"),
+                hint: l.t(
+                    "Gilt auch, wenn dein Gerät das vorgibt.",
+                    "Also applies when your device asks for it.",
+                ),
+                checked: current.less_motion,
+                onchange: move |on| prefs.write().less_motion = on,
+            }
+            Switch {
+                label: l.t("Punkte im Hintergrund", "Dots in the background"),
+                checked: current.dots,
+                onchange: move |on| prefs.write().dots = on,
+            }
+            h3 { {l.t("Glas", "Glass")} }
+            Segmented {
+                label: l.t("Glas", "Glass"),
+                options: vec![
+                    (Glass::Full, l.t("Voll", "Full").to_string()),
+                    (Glass::Soft, l.t("Wenig", "Soft").to_string()),
+                    (Glass::Off, l.t("Aus", "Off").to_string()),
+                ],
+                value: current.glass,
+                onchange: move |glass| prefs.write().glass = glass,
+            }
+        }
+    }
+}
+
+#[component]
+pub fn PrivacySettings(connection: Connection) -> Element {
+    let ui = use_ui();
+    let l = ui.language();
+    let mut confirm = use_signal(|| false);
+    let mut prefs = ui.prefs;
+    rsx! {
+        Section {
+            title: l.t("Auf diesem Gerät gespeichert", "Saved on this device"),
+            scope: l.t("Dieses Gerät", "This device"),
+            table {
+                thead {
+                    tr {
+                        th { {l.t("Was", "What")} }
+                        th { {l.t("Wie lange", "How long")} }
+                    }
+                }
+                tbody {
+                    tr {
+                        td { {l.t("Darstellung und andere Einstellungen", "Appearance and other settings")} }
+                        td { {l.t("bis du sie löschst", "until you delete them")} }
+                    }
+                    tr {
+                        td { {l.t("Client-ID und Zustimmung zu den Bedingungen", "Client ID and acceptance of the terms")} }
+                        td { {l.t("bis du sie löschst", "until you delete them")} }
+                    }
+                    tr {
+                        td { {l.t("Spotify-Anmeldung", "Spotify sign-in")} }
+                        td { {l.t("bis du dich abmeldest oder den Tab schließt", "until you sign out or close the tab")} }
+                    }
+                    tr {
+                        td { {l.t("Songs, Rankings und Verlauf", "Songs, rankings and history")} }
+                        td { {l.t("werden nicht gespeichert", "are not saved")} }
+                    }
+                }
+            }
+            button { r#type: "button", onclick: move |_| confirm.set(true),
+                {l.t("Alles auf diesem Gerät löschen …", "Delete everything on this device…")}
+            }
+        }
+        Section { title: l.t("Wer hat Zugriff?", "Who has access?"),
+            if ui.source.read().capabilities().online {
+                p { {l.t("Aktive Freigaben kannst du jederzeit beenden.", "You can end active shares at any time.")} }
+                div { class: "actions",
+                    Link { class: "button", to: "/sharing", {l.t("Freigaben öffnen", "Open sharing")} }
+                    Link { class: "button", to: "/friends", {l.t("Blockierte Personen", "Blocked people")} }
+                }
+            } else {
+                p { {l.t("Niemand außer dir. Es gibt keinen Server, der etwas teilen könnte.", "Nobody but you. There is no server that could share anything.")} }
+            }
+        }
+        if confirm() {
+            Confirm {
+                title: l.t("Alles auf diesem Gerät löschen?", "Delete everything on this device?"),
+                text: l.t(
+                    "Einstellungen, Client-ID und Anmeldung werden entfernt. Dein Spotify-Konto bleibt unverändert.",
+                    "This removes settings, client ID and sign-in. Your Spotify account stays as it is.",
+                ),
+                action: l.t("Löschen", "Delete"),
+                onclose: move |()| confirm.set(false),
+                onconfirm: move |()| {
+                    connection.sign_out.call(());
+                    prefs.set(Preferences::default());
+                    platform::clear_all();
+                },
+            }
+        }
+    }
+}

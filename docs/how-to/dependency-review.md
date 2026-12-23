@@ -24,7 +24,7 @@ For public repositories [standard GitHub-hosted runners](https://docs.github.com
 | --- | --- |
 | [Dependabot Core](https://github.com/dependabot/dependabot-core) | MIT core. Use the native GitHub bot as the single update writer. GitHub hosting remains external. |
 | [Dependency Review](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/about-dependency-review) and [review action](https://github.com/actions/dependency-review-action) | Available for public GitHub.com repositories. Use the PR dependency diff and automated checks. The action is MIT licensed. Check private plan eligibility separately. |
-| [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | Rust, MIT or Apache-2.0. Approved. Use it from the first build for advisory, source, ban and licence checks across the resolved graph. |
+| [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | Rust, MIT or Apache-2.0. Approved for advisory, source, ban and licence checks across the resolved graph. It still has to be added to `checks.yml`. |
 | [cargo-mutants](https://github.com/sourcefrog/cargo-mutants) | Rust, MIT. Approved. Use it once meaningful tests exist. Limit expensive runs by module and measure runner time. |
 | [lychee](https://github.com/lycheeverse/lychee) and [typos](https://github.com/crate-ci/typos) | Rust, MIT or Apache-2.0. Approved for link and spelling checks. Start with offline links. Restrict outbound checks to reviewed public destinations. Review German terms before blocking a PR. |
 | [Renovate](https://github.com/renovatebot/renovate) | AGPL-3.0 self-hosted alternative if grouping needs grow. Running it adds operating costs and a separate runtime. Avoid opening duplicate update PRs. |

@@ -1,6 +1,6 @@
 # Server operations
 
-The hosting setup is planned and has not been implemented yet. The staging and switch procedures apply from the first hosted service, planned for 0.0.6. Use the maintainer's existing server and keep encrypted backups in a second location.
+Only the [website](development-setup.md#put-it-online) is published so far, as static files. The hosting setup for services is planned and has not been implemented yet. The staging and switch procedures apply from the first hosted service, planned for 0.0.6. Use the maintainer's existing server and keep encrypted backups in a second location.
 
 - Use Caddy on a Linux server to serve the website/PWA over HTTPS and forward API requests to the optional Rust backend when it is enabled.
 - Run the backend independently as a separate systemd service on a systemd-based server. The website and backend may share a machine but must be deployable and operable separately.

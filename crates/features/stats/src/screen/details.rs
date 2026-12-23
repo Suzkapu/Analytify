@@ -1,0 +1,181 @@
+use super::{StatsState, entry::Entry};
+use analytify_core::{Date, Movement, Period, Ranking, movements};
+use analytify_ui::{ChartPoint, Cover, Language, LoadState, RankChart, use_load, use_ui};
+use dioxus::prelude::*;
+
+/// One song or artist: how it moved, its rank over time and when it was played.
+#[component]
+pub fn Details(
+    entry: Entry,
+    period: Period,
+    current: Date,
+    now: Ranking<Entry>,
+    before: Option<Ranking<Entry>>,
+    /// Every saved ranking of this period, oldest first.
+    past: Vec<Ranking<Entry>>,
+) -> Element {
+    let ui = use_ui();
+    let l = ui.language();
+    let state = use_context::<StatsState>();
+    let can = ui.source.read().capabilities();
+    let plays = use_load(
+        move || can.history,
+        |source, wanted| {
+            if *wanted {
+                source.plays()
+            } else {
+                analytify_core::ready(Err(analytify_core::SourceError::Unsupported))
+            }
+        },
+    );
+
+    let rank = now.rank_of(&entry.key);
+    let points: Vec<_> = past
+        .iter()
+        .map(|r| ChartPoint {
+            date: r.date,
+            rank: r.rank_of(&entry.key),
+        })
+        .collect();
+    let best = points
+        .iter()
+        .filter_map(|p| Some((p.rank?, p.date)))
+        .min_by_key(|(rank, date)| (*rank, std::cmp::Reverse(*date)));
+    let marked: Vec<_> = [Some(current), before.as_ref().map(|b| b.date)]
+        .into_iter()
+        .flatten()
+        .collect();
+    let sentence = headline(l, rank, &now, before.as_ref());
+
+    let data = plays.data.read();
+    let mine = data.as_ref().map(|log| {
+        let of_entry: Vec<_> = log
+            .plays
+            .iter()
+            .filter(|p| {
+                p.track.id == entry.key || p.track.artists.iter().any(|a| a.id == entry.key)
+            })
+            .collect();
+        (of_entry.len(), of_entry.first().map(|p| p.at), log.since)
+    });
+
+    rsx! {
+        div { class: "detail-title",
+            Cover {
+                art: entry.art.clone(),
+                name: entry.title.clone(),
+                url: entry.url.clone(),
+                round: entry.album.is_none(),
+            }
+            div {
+                h3 { "{entry.title}" }
+                if !entry.subtitle.is_empty() {
+                    p { "{entry.subtitle}" }
+                }
+                p { class: "accent", strong { "{sentence}" } }
+            }
+        }
+        if points.len() > 1 {
+            RankChart { points: points.clone(), marked }
+        }
+        dl { class: "facts",
+            if let Some(album) = &entry.album {
+                dt { "Album" }
+                dd { "{album}" }
+            }
+            if let Some((rank, date)) = best {
+                dt { {l.t("Beste Platzierung", "Best rank")} }
+                dd { "#{rank} · {l.full_day(date)}" }
+            }
+            if let Some((count, last, since)) = mine {
+                dt { {l.t("Erfasste Plays", "Recorded plays")} }
+                dd {
+                    "{count}"
+                    if let Some(since) = since {
+                        small { " {l.t(\"seit\", \"since\")} {l.day(since)}" }
+                    }
+                }
+                if let Some(last) = last {
+                    dt { {l.t("Zuletzt gehört", "Last played")} }
+                    dd { "{l.day(last.date)}, {last.clock()}" }
+                }
+            }
+        }
+        if can.history {
+            LoadState { of: plays }
+        }
+        if points.len() > 1 {
+            section { class: "stack tight",
+                h3 { {l.t("Frühere Platzierungen", "Earlier ranks")} }
+                p { class: "note",
+                    "{l.period(period)}. "
+                    {l.t("Ein Tag öffnet die Liste von damals.", "A day opens the list from back then.")}
+                }
+                ul { class: "past-ranks",
+                    for point in points.into_iter().rev() {
+                        li { key: "{point.date}",
+                            button {
+                                class: "plain",
+                                r#type: "button",
+                                "aria-pressed": point.date == current,
+                                onclick: move |_| state.open_day(point.date),
+                                "{l.full_day(point.date)}"
+                            }
+                            strong { class: "numbers",
+                                match point.rank {
+                                    Some(rank) => rsx! { "#{rank}" },
+                                    None => rsx! {
+                                        small { {l.t("nicht in der Liste", "not in the list")} }
+                                    },
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            p { class: "note",
+                {l.t(
+                    "Es gibt noch kein früheres Ranking zum Vergleichen.",
+                    "There is no earlier ranking to compare with yet.",
+                )}
+            }
+        }
+    }
+}
+
+/// `12 Plätze hoch, von #18 auf #6`, or the rank alone without a comparison.
+fn headline(
+    l: Language,
+    rank: Option<usize>,
+    now: &Ranking<Entry>,
+    before: Option<&Ranking<Entry>>,
+) -> String {
+    let Some(rank) = rank else {
+        return l
+            .t("Nicht in diesem Ranking", "Not in this ranking")
+            .to_string();
+    };
+    match before.map(|before| movements(now, before)[rank - 1]) {
+        None => match l {
+            Language::De => format!("Platz {rank}"),
+            Language::En => format!("Number {rank}"),
+        },
+        Some(Movement::Up { from, by }) => match l {
+            Language::De => format!("{by} Plätze hoch, von #{from} auf #{rank}"),
+            Language::En => format!("Up {by} places, from #{from} to #{rank}"),
+        },
+        Some(Movement::Down { from, by }) => match l {
+            Language::De => format!("{by} Plätze runter, von #{from} auf #{rank}"),
+            Language::En => format!("Down {by} places, from #{from} to #{rank}"),
+        },
+        Some(Movement::Same) => match l {
+            Language::De => format!("Unverändert auf #{rank}"),
+            Language::En => format!("Unchanged at #{rank}"),
+        },
+        Some(Movement::New) => match l {
+            Language::De => format!("Neu auf #{rank}"),
+            Language::En => format!("New at #{rank}"),
+        },
+    }
+}

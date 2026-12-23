@@ -1,6 +1,6 @@
 # Run from GitHub
 
-Planned operator interface. No workflows are installed yet. Every automated repository operation must also have a **Run workflow** entry in GitHub Actions. Operators should never need a shell or a dummy commit to start a new run.
+Planned operator interface. Two workflows exist so far: `checks.yml` checks every push, and `deploy.yml` publishes the website from main. The rest of this page is not built yet. Every automated repository operation must also have a **Run workflow** entry in GitHub Actions. Operators should never need a shell or a dummy commit to start a new run.
 
 ## Start a run
 

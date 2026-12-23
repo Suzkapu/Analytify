@@ -14,4 +14,4 @@ One maintainer handles reports, so there is no guaranteed response time. The mai
 
 ## Supported versions
 
-The new app has no public release yet. Until 1.0.0 only the latest release will receive security fixes. You can also report problems in the previous web app here.
+The new app has no stable release yet. Until 1.0.0 only the latest version receives security fixes. You can also report problems in the previous web app here.

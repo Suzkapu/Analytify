@@ -1,0 +1,314 @@
+use crate::{
+    app::WithSession,
+    session::{Phase, Session},
+    shell::Shell,
+};
+use analytify_auth::{LoginScreen, SetupScreen};
+use analytify_compare::{CompareScreen, CompareState};
+use analytify_history::HistoryScreen;
+use analytify_league::LeagueScreen;
+use analytify_platform as platform;
+use analytify_playlists::{LibraryScreen, PlaylistScreen};
+use analytify_settings::{AdminState, LegalScreen, SettingsScreen};
+use analytify_social::{FriendsScreen, Item, SharingScreen, SocialState};
+use analytify_spotify as spotify;
+use analytify_stats::StatsScreen;
+use analytify_ui::{Feature, Icon, Notice, Symbol, use_lang, use_ui};
+use dioxus::prelude::*;
+
+#[derive(Clone, PartialEq, Debug, Routable)]
+#[rustfmt::skip]
+pub enum Route {
+    #[layout(WithSession)]
+        #[route("/")]
+        Home {},
+        #[route("/setup")]
+        Setup {},
+        #[route("/callback")]
+        Callback {},
+        #[route("/legal")]
+        Legal {},
+        #[layout(Shell)]
+            #[route("/stats?:open")]
+            Stats { open: String },
+            #[route("/history?:open")]
+            History { open: String },
+            #[route("/playlists")]
+            Playlists {},
+            #[route("/playlists/:id")]
+            Playlist { id: String },
+            #[route("/compare")]
+            Compare {},
+            #[route("/friends")]
+            Friends {},
+            #[route("/sharing")]
+            Sharing {},
+            #[route("/league")]
+            League {},
+            #[route("/settings")]
+            SettingsHome {},
+            #[route("/settings/:category")]
+            Settings { category: String },
+            #[route("/:..path")]
+            Missing { path: Vec<String> },
+}
+
+/// Login. Someone who is already signed in goes straight to Stats.
+#[component]
+fn Home() -> Element {
+    let session = use_context::<Session>();
+    let signed_in = matches!((session.phase)(), Phase::Sample | Phase::Spotify);
+    use_effect(move || {
+        if matches!((session.phase)(), Phase::Sample | Phase::Spotify) {
+            navigator().replace("/stats");
+        }
+    });
+    if signed_in {
+        return rsx! {};
+    }
+    rsx! {
+        Login {}
+    }
+}
+
+/// Login in place of a protected page. The address stays, so signing in leads back to it.
+#[component]
+pub fn Login() -> Element {
+    let session = use_context::<Session>();
+    let problem = match (session.phase)() {
+        Phase::Checking => {
+            return rsx! {
+                Checking {}
+            };
+        }
+        Phase::SignedOut(problem) => problem,
+        _ => None,
+    };
+    let client = spotify::saved_client_id();
+    rsx! {
+        LoginScreen {
+            problem,
+            returning: client.is_some(),
+            onreconnect: move |()| session.connect(client.as_deref().unwrap_or_default()),
+            onsample: move |()| session.open_sample(),
+        }
+    }
+}
+
+#[component]
+fn Checking() -> Element {
+    let l = use_lang();
+    rsx! {
+        main { class: "login",
+            p { role: "status", {l.t("Dein Konto wird geprüft …", "Checking your account…")} }
+        }
+    }
+}
+
+#[component]
+fn Callback() -> Element {
+    rsx! {
+        Checking {}
+    }
+}
+
+#[component]
+fn Setup() -> Element {
+    let session = use_context::<Session>();
+    let problem = match (session.phase)() {
+        Phase::SignedOut(problem) => problem,
+        _ => None,
+    };
+    let draft = Some(spotify::draft())
+        .filter(|draft| !draft.is_empty())
+        .or_else(spotify::saved_client_id);
+    rsx! {
+        SetupScreen {
+            redirect: spotify::redirect_address(),
+            draft: draft.unwrap_or_default(),
+            problem,
+            ondraft: |text: String| spotify::save_draft(&text),
+            onconnect: move |id: String| session.connect(&id),
+        }
+    }
+}
+
+#[component]
+fn Legal() -> Element {
+    let l = use_lang();
+    let leave = move || {
+        if navigator().can_go_back() {
+            navigator().go_back();
+        } else {
+            navigator().push("/");
+        }
+    };
+    rsx! {
+        header { class: "setup-bar",
+            button { class: "plain", r#type: "button", onclick: move |_| leave(),
+                Symbol { icon: Icon::Back }
+                {l.t("Zurück", "Back")}
+            }
+        }
+        main { class: "page centred", LegalScreen {} }
+    }
+}
+
+/// Keeps the open item in the address. Browser Back therefore closes the details first.
+fn use_open_item(path: &'static str, open: &str) -> (Option<String>, EventHandler<Option<String>>) {
+    let mut opened_here = use_signal(|| false);
+    let selected = (!open.is_empty()).then(|| open.to_string());
+    let was_open = selected.is_some();
+    let onselect = use_callback(move |item: Option<String>| match item {
+        Some(id) if was_open => {
+            navigator().replace(format!("{path}?open={id}"));
+        }
+        Some(id) => {
+            opened_here.set(true);
+            navigator().push(format!("{path}?open={id}"));
+        }
+        None if !was_open => {}
+        None if opened_here() => {
+            opened_here.set(false);
+            navigator().go_back();
+        }
+        None => {
+            navigator().replace(path);
+        }
+    });
+    (selected, onselect)
+}
+
+#[component]
+fn Stats(open: String) -> Element {
+    let (selected, onselect) = use_open_item("/stats", &open);
+    rsx! {
+        StatsScreen { selected, onselect }
+    }
+}
+
+#[component]
+fn History(open: String) -> Element {
+    let (selected, onselect) = use_open_item("/history", &open);
+    rsx! {
+        HistoryScreen { selected, onselect }
+    }
+}
+
+/// Shows a page only if the current source supports it. The address alone never opens it.
+#[component]
+fn Only(feature: Feature, children: Element) -> Element {
+    let ui = use_ui();
+    let l = ui.language();
+    if feature.available(ui.source.read().capabilities()) {
+        return children;
+    }
+    rsx! {
+        Notice {
+            title: l.t("Mit dieser Verbindung nicht verfügbar", "Not available with this connection"),
+            text: l.t(
+                "Spotify erlaubt diese Auswertung nicht, oder sie braucht den Analytify-Server, den es noch nicht gibt.",
+                "Spotify does not allow this, or it needs the Analytify server, which does not exist yet.",
+            ),
+            Link { class: "button primary", to: "/stats", {l.t("Zu den Stats", "Go to Stats")} }
+        }
+    }
+}
+
+#[component]
+fn Playlists() -> Element {
+    rsx! {
+        Only { feature: Feature::Playlists, LibraryScreen {} }
+    }
+}
+
+#[component]
+fn Playlist(id: String) -> Element {
+    let l = use_lang();
+    let compare = use_context::<CompareState>();
+    let social = use_context::<SocialState>();
+    rsx! {
+        Only { feature: Feature::Playlists,
+            PlaylistScreen {
+                id,
+                oncompare: move |playlist| {
+                    compare.start_with(playlist);
+                    navigator().push("/compare");
+                },
+                onshare: move |playlist: analytify_core::Playlist| {
+                    social
+                        .share(Item::Playlist {
+                            name: l.playlist(&playlist),
+                            id: playlist.id,
+                        });
+                    navigator().push("/sharing");
+                },
+            }
+        }
+    }
+}
+
+#[component]
+fn Compare() -> Element {
+    rsx! {
+        Only { feature: Feature::Compare, CompareScreen {} }
+    }
+}
+
+#[component]
+fn Friends() -> Element {
+    let admin = use_context::<AdminState>();
+    rsx! {
+        Only { feature: Feature::Friends,
+            FriendsScreen {
+                invite_link: platform::origin(),
+                onreport: move |(name, text)| admin.report(name, text),
+            }
+        }
+    }
+}
+
+#[component]
+fn Sharing() -> Element {
+    rsx! {
+        Only { feature: Feature::Sharing, SharingScreen {} }
+    }
+}
+
+#[component]
+fn League() -> Element {
+    let admin = use_context::<AdminState>();
+    rsx! {
+        Only { feature: Feature::League,
+            LeagueScreen { open: (admin.leagues_open)(), invite_link: platform::origin() }
+        }
+    }
+}
+
+#[component]
+fn SettingsHome() -> Element {
+    let session = use_context::<Session>();
+    rsx! {
+        SettingsScreen { category: None, connection: session.connection() }
+    }
+}
+
+#[component]
+fn Settings(category: String) -> Element {
+    let session = use_context::<Session>();
+    rsx! {
+        SettingsScreen { category, connection: session.connection() }
+    }
+}
+
+#[component]
+fn Missing(path: Vec<String>) -> Element {
+    let l = use_lang();
+    rsx! {
+        Notice {
+            title: l.t("Diese Seite gibt es nicht", "This page does not exist"),
+            text: "/{path.join(\"/\")}",
+            Link { class: "button primary", to: "/stats", {l.t("Zu den Stats", "Go to Stats")} }
+        }
+    }
+}
