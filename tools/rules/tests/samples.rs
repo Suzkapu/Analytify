@@ -108,6 +108,13 @@ fn outside_text_must_not_become_part_of_a_command() {
 }
 
 #[test]
+fn outside_text_is_fine_in_env_after_a_command() {
+    let step = "      - run: echo \"$TASK\"\n        env:\n          TASK: ${{ inputs.task }}\n";
+    let text = GOOD.replacen("  shared:", &format!("{step}  shared:"), 1);
+    assert_eq!(workflow_problems(&text), Vec::<String>::new());
+}
+
+#[test]
 fn a_job_needs_a_time_limit() {
     expect_problem("    timeout-minutes: 5\n", "", "build");
 }

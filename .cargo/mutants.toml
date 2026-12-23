@@ -1,0 +1,12 @@
+# cargo-mutants breaks one rule at a time and expects a test to notice.
+# Screens are checked in the browser instead, so only rules are listed here.
+exclude_re = [
+    "-> Element",
+    # Components are the only functions that start with a capital letter.
+    " in [A-Z][A-Za-z]*$",
+]
+exclude_globs = [
+    "apps/client/**",
+    "crates/platform/**",
+    "crates/ui/src/parts/**",
+]
