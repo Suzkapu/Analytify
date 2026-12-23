@@ -16,6 +16,7 @@ sleep 2
 dbus-run-session "out/Analytify-$VERSION-linux-x86_64.AppImage" > app.log 2>&1 &
 sleep 20
 import -window root out/linux.png
+echo "picture linux $(convert out/linux.png -resize 650x -quality 60 jpg:- | base64 -w0)"
 cat app.log
 xdotool search --name '^Analytify$'
 # A window that only shows one colour means the page did not load.

@@ -5,7 +5,7 @@ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sud
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 image="system-images;android-34;google_apis;x86_64"
-yes | sdkmanager "$image" emulator platform-tools > /dev/null
+(yes || true) | sdkmanager "$image" emulator platform-tools > /dev/null
 echo no | avdmanager create avd -n try -k "$image" -d pixel_6
 emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
 adb wait-for-device
@@ -17,19 +17,61 @@ keytool -genkeypair -keystore try.jks -storepass android -alias try -keyalg RSA 
 adb install try.apk
 
 app=net.dynv6.analytify
-shot() { sleep "$2"; adb exec-out screencap -p > "out/android-$1.png"; adb shell pidof "$app"; }
+
+# Takes a picture and prints a small copy into the log, so that it can be checked there.
+picture() {
+  adb exec-out screencap -p > "out/android-$1.png"
+  echo "picture $1 $(convert "out/android-$1.png" -resize 270x -quality 60 jpg:- | base64 -w0)"
+}
+# Waits until a text is on the screen and prints where it is.
+find_text() {
+  for _ in $(seq 30); do
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    where=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
+    if [ -n "$where" ]; then
+      echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
+      return
+    fi
+    sleep 2
+  done
+  echo "Not on the screen: $1" >&2
+  return 1
+}
+report() {
+  picture last
+  adb logcat -d | grep -E 'FATAL|AndroidRuntime|RustStdoutStderr|panicked|chromium' | tail -40
+}
+trap report ERR
+open_address() {
+  adb shell am start -W -a android.intent.action.VIEW -d "'$1'"
+}
+
 adb logcat -c
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
-shot start 25
-# An answer nobody asked for must not open anything or stop the app.
-adb shell am start -W -a android.intent.action.VIEW -d "'net.dynv6.analytify://callback?code=x&state=forged'"
-shot return 5
+sample=$(find_text "Try it with sample data")
+picture login
+
+# An answer that belongs to no sign-in is refused, whether the app runs or was ended.
+open_address 'net.dynv6.analytify://callback?code=x&state=forged'
+find_text "Try it with sample data"
 adb shell am force-stop "$app"
-adb shell am start -W -a android.intent.action.VIEW -d "'net.dynv6.analytify://callback?code=x&state=forged'"
-shot cold-return 12
-adb shell input tap 540 1390
-shot tap 6
+open_address 'net.dynv6.analytify://callback?code=x&state=forged'
+find_text "The sign-in was cancelled"
+picture refused
+
+sample=$(find_text "Try it with sample data")
+adb shell input tap $sample
+find_text "Aurora, Slowly"
+picture stats
+
+# Back goes one page back, and the choice survives a restart.
+adb shell input tap $(find_text "History")
+find_text "Last saved" || find_text "Search"
+picture history
 adb shell input keyevent BACK
-shot back 3
-adb logcat -d | grep -E 'FATAL|AndroidRuntime|RustStdoutStderr|panicked' | tail -40 || true
+find_text "Aurora, Slowly"
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+find_text "Aurora, Slowly"
+
 ! adb logcat -d | grep -E 'FATAL EXCEPTION|panicked at'
