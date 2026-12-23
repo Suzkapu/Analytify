@@ -1,0 +1,244 @@
+use crate::{
+    Change, CoverageRecord, DeletionRecord, Item, Library, List, PlayRecord, RankingRecord,
+    StoreError, coverage::merged, key, library::to_text, record,
+};
+use analytify_core::Date;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+
+const NAME: &str = "analytify-archive";
+const VERSION: u32 = 1;
+
+/// Everything of one account in one file. It is the export, the way data moves to another device
+/// and the only door for data from anywhere else.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Archive {
+    format: String,
+    version: u32,
+    pub source: String,
+    /// The verified ID at the source.
+    pub account: String,
+    #[serde(default)]
+    pub rankings: Vec<RankingRecord>,
+    #[serde(default)]
+    pub plays: Vec<PlayRecord>,
+    #[serde(default)]
+    pub coverage: Vec<CoverageRecord>,
+    #[serde(default)]
+    pub items: Vec<Item>,
+    #[serde(default)]
+    pub deleted: Vec<DeletionRecord>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Imported {
+    pub rankings: usize,
+    pub plays: usize,
+    pub already: usize,
+    /// Removed here earlier, or without permission to save.
+    pub skipped: usize,
+}
+
+fn damaged(what: impl Into<String>) -> StoreError {
+    StoreError::Damaged(what.into())
+}
+
+impl Archive {
+    pub fn new(source: &str, account: &str) -> Self {
+        Self {
+            format: NAME.into(),
+            version: VERSION,
+            source: source.into(),
+            account: account.into(),
+            rankings: Vec::new(),
+            plays: Vec::new(),
+            coverage: Vec::new(),
+            items: Vec::new(),
+            deleted: Vec::new(),
+        }
+    }
+
+    pub fn to_text(&self) -> String {
+        to_text(self)
+    }
+
+    /// Reads an archive and checks it completely, so that a bad file changes nothing.
+    pub fn parse(text: &str) -> Result<Self, StoreError> {
+        #[derive(Deserialize)]
+        struct Head {
+            format: String,
+            version: u32,
+        }
+        let head: Head = serde_json::from_str(text).map_err(|_| damaged("not an archive"))?;
+        if head.format != NAME {
+            return Err(damaged("not an archive"));
+        }
+        if head.version > VERSION {
+            return Err(StoreError::Newer);
+        }
+        let archive: Self = serde_json::from_str(text)
+            .map_err(|error| damaged(format!("line {}", error.line())))?;
+        archive.check()?;
+        Ok(archive)
+    }
+
+    /// The first rule that is broken.
+    pub fn check(&self) -> Result<(), StoreError> {
+        if record::source_from(&self.source).is_none() {
+            return Err(damaged("unknown source"));
+        }
+        let known: HashSet<_> = self.items.iter().map(|i| (i.kind(), i.id())).collect();
+        for (index, ranking) in self.rankings.iter().enumerate() {
+            let fail = |why: &str| Err(damaged(format!("ranking {}: {why}", index + 1)));
+            let kind = match record::list_from(&ranking.list) {
+                Some(List::Songs) => "song",
+                Some(List::Artists) => "artist",
+                None => return fail("unknown list"),
+            };
+            if record::period_from(&ranking.period).is_none() {
+                return fail("unknown period");
+            }
+            if record::basis_from(&ranking.basis).is_none() {
+                return fail("unknown basis");
+            }
+            if record::completeness_from(&ranking.completeness).is_none() {
+                return fail("unknown completeness");
+            }
+            if ranking.entries.is_empty() {
+                return fail("no entries");
+            }
+            let mut seen = HashSet::new();
+            if !ranking.entries.iter().all(|id| seen.insert(id)) {
+                return fail("an entry appears twice");
+            }
+            if !ranking
+                .entries
+                .iter()
+                .all(|id| known.contains(&(kind, id.as_str())))
+            {
+                return fail("an entry has no description");
+            }
+        }
+        for (index, play) in self.plays.iter().enumerate() {
+            if !known.contains(&("song", play.song.as_str())) {
+                return Err(damaged(format!("play {}: no description", index + 1)));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The key of a record that may be removed by an archive, which excludes everything else.
+fn removable(record: &str) -> bool {
+    let day = || key::day_of(record).and_then(Date::parse);
+    record.starts_with(key::PLAYS) || (record.starts_with("ranking/") && day().is_some())
+}
+
+impl Library {
+    pub async fn export(&self) -> Result<Archive, StoreError> {
+        fn values<T>(pairs: Vec<(String, T)>) -> Vec<T> {
+            pairs.into_iter().map(|(_, value)| value).collect()
+        }
+        let account = self.account();
+        Ok(Archive {
+            rankings: values(self.scan("ranking/").await?),
+            plays: values(self.scan(key::PLAYS).await?),
+            coverage: self.saved_coverage().await?,
+            items: values(self.scan(key::ITEMS).await?),
+            deleted: values(self.scan(key::DELETED).await?),
+            ..Archive::new(record::source_name(account.source), &account.id)
+        })
+    }
+
+    /// Adds everything that is missing here. Doing it twice changes nothing the second time.
+    pub async fn import(&self, archive: Archive) -> Result<Imported, StoreError> {
+        let account = self.account();
+        if archive.source != record::source_name(account.source) || archive.account != account.id {
+            return Err(StoreError::OtherAccount);
+        }
+        archive.check()?;
+        let mut here: HashSet<_> = self.keys("").await?.into_iter().collect();
+        let mut result = Imported::default();
+        let mut changes = Vec::new();
+
+        for note in archive.deleted {
+            let key = key::deleted(&note.record);
+            if !removable(&note.record) || here.contains(&key) {
+                continue;
+            }
+            for twin in key::twins(&note.record) {
+                if here.remove(&twin) {
+                    changes.push(Change::Remove(twin));
+                }
+            }
+            changes.push(Change::Put(key.clone(), to_text(&note)));
+            here.insert(key);
+        }
+
+        let mut used = HashSet::new();
+        for ranking in &archive.rankings {
+            let list = record::list_from(&ranking.list);
+            let key = key::ranking(ranking);
+            let twins = key::twins(&key);
+            let removed = twins.iter().any(|twin| here.contains(&key::deleted(twin)));
+            if !list.is_some_and(|list| self.allows(list)) || removed {
+                result.skipped += 1;
+            } else if twins.iter().any(|twin| here.contains(twin)) {
+                result.already += 1;
+            } else {
+                result.rankings += 1;
+                let kind = if list == Some(List::Songs) {
+                    "song"
+                } else {
+                    "artist"
+                };
+                used.extend(ranking.entries.iter().map(|id| (kind, id.as_str())));
+                changes.push(Change::Put(key.clone(), to_text(ranking)));
+                here.insert(key);
+            }
+        }
+        for play in &archive.plays {
+            let key = key::play(play);
+            if !self.allows_plays() || here.contains(&key::deleted(&key)) {
+                result.skipped += 1;
+            } else if here.contains(&key) {
+                result.already += 1;
+            } else {
+                result.plays += 1;
+                used.insert(("song", play.song.as_str()));
+                changes.push(Change::Put(key.clone(), to_text(play)));
+                here.insert(key);
+            }
+        }
+
+        // An archive can be old, so it completes names but does not replace them.
+        // Only descriptions that something refers to, and the albums behind the songs.
+        let albums: Vec<_> = archive
+            .items
+            .iter()
+            .filter(|item| used.contains(&(item.kind(), item.id())))
+            .filter_map(|item| match item {
+                Item::Song(song) => Some(("album", song.album.as_deref()?)),
+                _ => None,
+            })
+            .collect();
+        used.extend(albums);
+        let wanted = archive.items.iter();
+        let wanted = wanted.filter(|item| used.contains(&(item.kind(), item.id())));
+        changes.extend(self.describe(wanted.cloned().collect(), false).await?);
+
+        if self.allows_plays() {
+            let known = self.saved_coverage().await?;
+            let mut all = known.clone();
+            all.extend(archive.coverage);
+            let all = merged(all);
+            if all != known {
+                changes.push(Change::Put(key::COVERAGE.into(), to_text(&all)));
+            }
+        }
+        self.commit(changes).await?;
+        // Removals from another device can leave names that nothing needs any more.
+        self.commit(self.without(&[]).await?).await?;
+        Ok(result)
+    }
+}
