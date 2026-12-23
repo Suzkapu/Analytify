@@ -10,6 +10,21 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.
 - **QR codes:** plan for device linking and invitations. The library remains open.
 
+### Proposed for the web app
+
+These need approval with the pull request that adds them.
+
+| Library | Used for |
+| --- | --- |
+| `dioxus` | Interface, routing and web build |
+| `serde`, `serde_json` | Reading Spotify answers and saved preferences |
+| `gloo-net` | Requests from the browser |
+| `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
+| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE) |
+| `qrcodegen` | QR code for invitations |
+
+The charts are drawn with RSX and CSS and need no library.
+
 ## Data and background work
 
 - **Spotify API:** use a Rust HTTP client for Spotify data. Support OAuth login, token refresh, and secure token handling. The client and platform-specific flows are not chosen yet.
