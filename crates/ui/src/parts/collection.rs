@@ -80,18 +80,33 @@ fn placeholder(seed: u32) -> Element {
 #[component]
 pub fn SearchField(label: String, value: String, oninput: EventHandler<String>) -> Element {
     let l = use_lang();
+    // Apps answer a key press a moment later than the website. Writing the text back into the
+    // field would then swallow quick typing, so the field is only replaced for a change from
+    // outside, such as clearing the search.
+    let mut typed = use_signal(|| value.clone());
+    let mut version = use_signal(|| 0);
+    use_effect(use_reactive!(|value| {
+        if *typed.peek() != value {
+            typed.set(value);
+            version += 1;
+        }
+    }));
     rsx! {
         div { class: "search",
             Symbol { icon: Icon::Search }
             input {
+                key: "{version}",
                 r#type: "text",
                 inputmode: "search",
                 enterkeyhint: "search",
                 autocomplete: "off",
                 placeholder: "{label}",
                 "aria-label": "{label}",
-                value: "{value}",
-                oninput: move |event| oninput.call(event.value()),
+                initial_value: "{value}",
+                oninput: move |event| {
+                    typed.set(event.value());
+                    oninput.call(event.value());
+                },
             }
             if !value.is_empty() {
                 button {

@@ -166,7 +166,7 @@ pub fn AdminScreen() -> Element {
             }
             label { class: "field",
                 {l.t("Ankündigung", "Announcement")}
-                textarea { rows: "2", value: "{draft}", oninput: move |e| draft.set(e.value()) }
+                textarea { rows: "2", initial_value: "{draft}", oninput: move |e| draft.set(e.value()) }
             }
             if !draft.read().trim().is_empty() {
                 Notice { title: l.t("Vorschau", "Preview"), text: draft() }
@@ -253,7 +253,7 @@ fn ReviewDialog(
             }
             label { class: "field",
                 {l.t("Begründung", "Reason")}
-                textarea { rows: "3", value: "{reason}", oninput: move |e| reason.set(e.value()) }
+                textarea { rows: "3", initial_value: "{reason}", oninput: move |e| reason.set(e.value()) }
                 small { {l.t("Beide Seiten bekommen eine eigene Nachricht mit dieser Begründung. Wer gemeldet hat, bleibt anonym.", "Both sides get their own message with this reason. The person who reported stays anonymous.")} }
             }
             div { class: "actions end",

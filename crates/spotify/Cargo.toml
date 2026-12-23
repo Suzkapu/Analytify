@@ -8,6 +8,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Turned on by the desktop and mobile apps.
+native = ["analytify-platform/native", "dep:reqwest"]
+
 [dependencies]
 analytify-core.workspace = true
 analytify-platform.workspace = true
@@ -18,3 +22,6 @@ sha2.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 gloo-net.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+reqwest = { workspace = true, optional = true }
