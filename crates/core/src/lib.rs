@@ -10,7 +10,7 @@ mod source;
 pub use date::{Date, Moment};
 pub use music::{
     Album, Art, Artist, ArtistRef, Coverage, CoverageResult, Owner, Play, PlayLog, Playlist,
-    PlaylistSong, Track, matches,
+    PlaylistSong, Track, UNVERIFIED, is_verified, matches,
 };
 pub use ranking::{Basis, Completeness, Movement, Period, Ranked, Ranking, climbers, movements};
 pub use source::{

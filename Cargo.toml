@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/*", "tools/*", "crates/core", "crates/ui", "crates/platform", "crates/sample", "crates/spotify", "crates/features/*"]
+members = ["apps/*", "tools/*", "crates/core", "crates/storage", "crates/ui", "crates/platform", "crates/sample", "crates/spotify", "crates/features/*"]
 resolver = "3"
 
 [workspace.package]
@@ -14,6 +14,7 @@ analytify-core = { path = "crates/core" }
 analytify-platform = { path = "crates/platform" }
 analytify-sample = { path = "crates/sample" }
 analytify-spotify = { path = "crates/spotify" }
+analytify-storage = { path = "crates/storage" }
 analytify-ui = { path = "crates/ui" }
 analytify-auth = { path = "crates/features/auth" }
 analytify-compare = { path = "crates/features/compare" }

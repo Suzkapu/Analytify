@@ -2,7 +2,7 @@
 
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Date, Owner, Play, PlayLog, Playlist, PlaylistSong, SourceId,
-    Track,
+    Track, UNVERIFIED,
 };
 use serde::Deserialize;
 use std::rc::Rc;
@@ -131,7 +131,9 @@ fn art(images: Option<Vec<Image>>, name: &str) -> Art {
 
 pub fn artist(json: ArtistJson) -> Artist {
     Artist {
-        id: json.id.unwrap_or_else(|| json.name.clone()),
+        id: json
+            .id
+            .unwrap_or_else(|| format!("{UNVERIFIED}{}", json.name)),
         art: art(json.images, &json.name),
         name: json.name,
         // Spotify no longer returns genres.
@@ -176,7 +178,10 @@ pub fn track(json: TrackJson) -> Track {
     );
     Track {
         // Local files have no ID, but every entry has an address.
-        id: json.id.or(json.uri).unwrap_or_else(|| json.name.clone()),
+        id: json
+            .id
+            .or(json.uri)
+            .unwrap_or_else(|| format!("{UNVERIFIED}{}", json.name)),
         title: json.name,
         artists,
         album: Rc::new(album),
@@ -204,7 +209,7 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
                 song.id = song
                     .url
                     .clone()
-                    .unwrap_or_else(|| format!("unverified-{id}"));
+                    .unwrap_or_else(|| format!("{UNVERIFIED}{id}"));
             }
             Some(Play {
                 source: SourceId::Spotify,

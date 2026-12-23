@@ -65,6 +65,14 @@ impl Track {
     }
 }
 
+/// Starts the ID of a song that the source did not identify. It is only good for showing it.
+pub const UNVERIFIED: &str = "unverified-";
+
+/// Whether the ID means the same song the next time the source answers.
+pub fn is_verified(id: &str) -> bool {
+    !id.is_empty() && !id.starts_with(UNVERIFIED)
+}
+
 /// One recorded play. Two plays of the same song are two entries.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Play {
