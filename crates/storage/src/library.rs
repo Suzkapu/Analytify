@@ -18,7 +18,9 @@ use std::{
 const FORMAT: u32 = 1;
 const FORMAT_KEY: &str = "format";
 
-/// Whose data it is. The ID is the verified one at the source.
+/// Whose data it is. The ID is the permanent one that the source made for linking accounts, which is
+/// `account_id` at Spotify. Archives of the previous Analytify carry Spotify's older `id`. Whoever
+/// imports them has to compare that one with the profile first and then set the permanent one.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Account {
     pub source: SourceId,
