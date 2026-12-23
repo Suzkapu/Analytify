@@ -7,7 +7,9 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
 which convert > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get install -y -q imagemagick > /dev/null; }
 export ANDROID_USER_HOME=$RUNNER_TEMP/android ANDROID_AVD_HOME=$RUNNER_TEMP/android/avd
 mkdir -p "$ANDROID_AVD_HOME"
-image="system-images;android-34;google_apis;x86_64"
+# The plain image without Google services. Those update themselves after the first start and Android
+# then ends every app that used them.
+image="system-images;android-34;default;x86_64"
 (yes || true) | sdkmanager "$image" emulator platform-tools > /dev/null
 echo no | avdmanager create avd -n try -k "$image" -d pixel_6
 df -h /home /mnt | cat
@@ -56,6 +58,10 @@ trap report ERR
 open_address() {
   adb shell am start -W -a android.intent.action.VIEW -d "'$1'"
 }
+
+aapt2=$(ls "$ANDROID_HOME"/build-tools/3*/aapt2 | sort -V | tail -1)
+"$aapt2" dump badging out/*.apk | grep -E "^(package|application-label:)"
+"$aapt2" dump badging out/*.apk | grep -Fqx "application-label:'Analytify'"
 
 adb logcat -c
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
