@@ -120,6 +120,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-rules"
+version = "0.0.1"
+
+[[package]]
 name = "analytify-sample"
 version = "0.0.1"
 dependencies = [
