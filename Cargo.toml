@@ -3,4 +3,35 @@ name = "analytify"
 version = "0.1.0"
 edition = "2021"
 
-[dependencies]
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+dioxus = { version = "0.6.3", default-features = false, features = ["web","macro","html","signals","hooks","launch"] }
+wasm-bindgen = "=0.2.105"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = {version="0.3",features=["Window","Storage","History","Location","Navigator","ServiceWorkerContainer","RegistrationOptions","Clipboard","Crypto","UrlSearchParams"]}
+gloo-net = "0.6"
+sha2 = "0.10"
+base64 = "0.22"
+
+[dev-dependencies]
+base64 = "0.22"
+tungstenite = "0.23"
+serde_json = "1"
+
+[features]
+bundle = []
+
+[workspace]
+members = ["crates/offline"]
+resolver = "2"
+
+[lib]
+path = "src/android.rs"
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-sys = "0.6"

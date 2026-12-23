@@ -1,3 +1,6 @@
 INTERACTIONS.md
 
 /target/
+/public/pkg
+/public/worker.js
+/public/startup.svg
