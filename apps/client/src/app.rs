@@ -42,6 +42,8 @@ pub fn App() -> Element {
         let mut dark = ui.system_dark;
         platform::on_dark_change(move |now| dark.set(now));
     });
+    #[cfg(feature = "native")]
+    crate::native::use_system_dark(ui.system_dark);
     use_effect(move || {
         let prefs = ui.prefs.read();
         // A first visit leaves nothing behind until something was changed.
@@ -103,6 +105,8 @@ fn Features() -> Element {
 #[component]
 pub fn WithSession() -> Element {
     Session::provide();
+    #[cfg(feature = "mobile")]
+    crate::native::use_back_button();
     rsx! {
         Outlet::<Route> {}
     }

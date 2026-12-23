@@ -38,6 +38,8 @@ struct PendingSignIn {
     state: String,
     verifier: String,
     client: String,
+    /// Has to be the same when asking for the code and when using it.
+    redirect: String,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -71,7 +73,7 @@ pub fn is_client_id(text: &str) -> bool {
 
 /// The address that has to be registered in the Spotify dashboard.
 pub fn redirect_address() -> String {
-    format!("{}{CALLBACK}", platform::origin())
+    platform::WayBack::registered(CALLBACK)
 }
 
 pub fn saved_client_id() -> Option<String> {
@@ -102,26 +104,31 @@ pub fn take_answer() -> Option<String> {
     })
 }
 
-/// Leaves for Spotify's own sign-in page.
-pub fn sign_in(client: &str) -> Result<(), AuthError> {
+/// Opens Spotify's own sign-in page. An app gets the answer here once the browser is done. On the
+/// website the page is gone by then and the answer arrives through `take_answer`.
+pub async fn sign_in(client: &str) -> Result<Option<String>, AuthError> {
     if !is_client_id(client) {
         return Err(AuthError::InvalidId);
     }
+    let way = platform::WayBack::prepare(CALLBACK)
+        .await
+        .ok_or(AuthError::Storage)?;
     let pending = PendingSignIn {
         state: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
         verifier: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
         client: client.into(),
+        redirect: way.address(),
     };
     save(PENDING, &pending)?;
-    platform::open_here(&authorize_address(&pending, &redirect_address()));
-    Ok(())
+    let proof = format!("state={}", pending.state);
+    Ok(way.visit(&authorize_address(&pending), &proof).await)
 }
 
-fn authorize_address(pending: &PendingSignIn, redirect: &str) -> String {
+fn authorize_address(pending: &PendingSignIn) -> String {
     let query = form(&[
         ("client_id", &pending.client),
         ("response_type", "code"),
-        ("redirect_uri", redirect),
+        ("redirect_uri", &pending.redirect),
         ("state", &pending.state),
         ("scope", SCOPES),
         ("code_challenge_method", "S256"),
@@ -153,7 +160,7 @@ pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
             ("client_id", &pending.client),
             ("grant_type", "authorization_code"),
             ("code", code),
-            ("redirect_uri", &redirect_address()),
+            ("redirect_uri", &pending.redirect),
             ("code_verifier", &pending.verifier),
         ]),
     )
@@ -237,6 +244,7 @@ mod tests {
             state: "right".into(),
             verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into(),
             client: "0123456789abcdef0123456789abcdef".into(),
+            redirect: "https://example.org/callback".into(),
         }
     }
 
@@ -265,7 +273,7 @@ mod tests {
 
     #[test]
     fn the_address_never_contains_the_verifier() {
-        let address = authorize_address(&pending(), "https://example.org/callback");
+        let address = authorize_address(&pending());
         assert!(address.contains("code_challenge_method=S256"));
         assert!(address.contains("redirect_uri=https%3A%2F%2Fexample.org%2Fcallback"));
         assert!(!address.contains(&pending().verifier));

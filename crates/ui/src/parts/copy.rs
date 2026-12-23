@@ -38,7 +38,7 @@ pub fn SaveCopy(name: String, songs: usize) -> Element {
                         input {
                             required: true,
                             maxlength: "100",
-                            value: "{text}",
+                            initial_value: "{text}",
                             oninput: move |event| draft.set(Some(event.value())),
                         }
                     }
