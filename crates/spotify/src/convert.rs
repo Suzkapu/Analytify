@@ -1,7 +1,8 @@
 //! Spotify's answers and how they become our own types. Missing fields never fail a whole list.
 
 use analytify_core::{
-    Album, Art, Artist, ArtistRef, Date, Moment, Owner, Play, Playlist, PlaylistSong, Track,
+    Album, Art, Artist, ArtistRef, Date, Owner, Play, PlayLog, Playlist, PlaylistSong, SourceId,
+    Track, UNVERIFIED, is_verified,
 };
 use serde::Deserialize;
 use std::rc::Rc;
@@ -10,6 +11,7 @@ use std::rc::Rc;
 pub struct Page<T> {
     pub items: Vec<T>,
     pub next: Option<String>,
+    pub total: Option<usize>,
 }
 
 #[derive(Deserialize, Default)]
@@ -129,7 +131,9 @@ fn art(images: Option<Vec<Image>>, name: &str) -> Art {
 
 pub fn artist(json: ArtistJson) -> Artist {
     Artist {
-        id: json.id.unwrap_or_else(|| json.name.clone()),
+        id: json
+            .id
+            .unwrap_or_else(|| format!("{UNVERIFIED}{}", json.name)),
         art: art(json.images, &json.name),
         name: json.name,
         // Spotify no longer returns genres.
@@ -138,7 +142,28 @@ pub fn artist(json: ArtistJson) -> Artist {
     }
 }
 
+/// The ID of a song, whichever way Spotify wrote it this time. Local files have no ID and keep
+/// their address.
+fn song_id(json: &TrackJson) -> Option<String> {
+    let from_uri = |uri: &str| match uri.strip_prefix("spotify:track:") {
+        Some("") => None,
+        Some(id) => Some(id.to_string()),
+        None => Some(uri.to_string()),
+    };
+    let from_page = |url: &str| {
+        let path = url.strip_prefix("https://open.spotify.com/")?;
+        // A language can come first, as in `intl-de/track/…`.
+        let (_, rest) = path.split_once("track/")?;
+        let id = rest.split(['?', '/', '#']).next()?;
+        (!id.is_empty()).then(|| id.to_string())
+    };
+    let id = json.id.clone().filter(|id| !id.is_empty());
+    id.or_else(|| from_uri(json.uri.as_deref()?))
+        .or_else(|| from_page(json.external_urls.spotify.as_deref()?))
+}
+
 pub fn track(json: TrackJson) -> Track {
+    let id = song_id(&json);
     let artists: Vec<_> = json
         .artists
         .into_iter()
@@ -173,8 +198,7 @@ pub fn track(json: TrackJson) -> Track {
         },
     );
     Track {
-        // Local files have no ID, but every entry has an address.
-        id: json.id.or(json.uri).unwrap_or_else(|| json.name.clone()),
+        id: id.unwrap_or_else(|| format!("{UNVERIFIED}{}", json.name)),
         title: json.name,
         artists,
         album: Rc::new(album),
@@ -184,12 +208,32 @@ pub fn track(json: TrackJson) -> Track {
     }
 }
 
-pub fn play(json: PlayJson, local: impl Fn(&str) -> Option<Moment>) -> Option<Play> {
-    Some(Play {
-        at: local(&json.played_at)?,
-        track: Rc::new(track(json.track)),
-        id: json.played_at,
-    })
+pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
+    use analytify_platform as platform;
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+
+    // Allocate local IDs independently of the source timestamp and the delivery key.
+    let batch = URL_SAFE_NO_PAD.encode(&platform::random_bytes()[..16]);
+    let plays = items
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, json)| {
+            let id = format!("{batch}-{index}");
+            let mut song = track(json.track);
+            if !is_verified(&song.id) {
+                // A title alone cannot identify a recording across deliveries.
+                song.id = format!("{UNVERIFIED}{id}");
+            }
+            Some(Play {
+                source: SourceId::Spotify,
+                at: platform::local_moment(&json.played_at)?,
+                track: Rc::new(song),
+                id,
+            })
+        })
+        .collect();
+    // A window of recent plays does not establish uninterrupted coverage.
+    PlayLog::new(plays, Vec::new(), platform::now())
 }
 
 pub fn playlist(json: PlaylistJson, me: &str) -> Playlist {
@@ -280,14 +324,84 @@ mod tests {
     }
 
     #[test]
-    fn a_play_keeps_its_own_time_as_identity() {
+    fn two_plays_in_the_same_second_keep_distinct_instants() {
+        let at = |stamp| analytify_platform::local_moment(stamp).unwrap();
+        let first = at("2026-05-14T08:30:00.123Z");
+        let second = at("2026-05-14T08:30:00.124Z");
+        assert_eq!(first.clock(), second.clock());
+        assert!(first < second);
+    }
+
+    #[test]
+    fn a_song_keeps_its_id_however_spotify_writes_it() {
+        let id = |fields: &str| {
+            let json = format!(r#"{{"name": "Demo"{fields}}}"#);
+            track(serde_json::from_str(&json).unwrap()).id
+        };
+        let page = |url: &str| format!(r#", "external_urls": {{"spotify": "{url}"}}"#);
+        assert_eq!(id(r#", "id": "t1""#), "t1");
+        assert_eq!(id(r#", "uri": "spotify:track:t1""#), "t1");
+        assert_eq!(id(&page("https://open.spotify.com/track/t1")), "t1");
+        assert_eq!(
+            id(&page("https://open.spotify.com/intl-de/track/t1?si=x")),
+            "t1"
+        );
+        // Files on someone's computer only have their address.
+        assert_eq!(id(r#", "uri": "spotify:local:demo""#), "spotify:local:demo");
+        for other in [
+            "",
+            r#", "uri": "spotify:track:""#,
+            &page("https://open.spotify.com/album/t1"),
+        ] {
+            assert!(!analytify_core::is_verified(&id(other)), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_retry_preserves_other_times_and_other_songs() {
+        let item = |time: &str, id: &str| {
+            let json = format!(
+                r#"{{"played_at": "2026-05-14T08:30:00.{time}Z", "track": {{"id":"{id}","name":"Demo"}}}}"#
+            );
+            serde_json::from_str(&json).unwrap()
+        };
+        let log = play_log(vec![
+            item("124", "a"),
+            item("123", "a"),
+            item("123", "b"),
+            item("124", "a"),
+        ]);
+        assert_eq!(log.plays.len(), 3);
+        assert_ne!(log.plays[0].id, log.plays[1].id);
+        assert_eq!(log.plays[0].at.utc_ms - log.plays[1].at.utc_ms, 1);
+        assert_eq!(log.plays[2].track.id, "b");
+    }
+
+    #[test]
+    fn plays_without_an_id_keep_their_verified_link_and_never_merge_by_title() {
+        let item = |links: &str| {
+            let json = format!(
+                r#"{{"played_at":"2026-05-14T08:30:00Z","track":{{"name":"Demo","external_urls":{links}}}}}"#
+            );
+            serde_json::from_str(&json).unwrap()
+        };
+        let address = r#"{"spotify":"https://open.spotify.com/track/t1"}"#;
+        let log = play_log(vec![item(address), item(address), item("{}"), item("{}")]);
+        assert_eq!(log.plays.len(), 3);
+        let first = &log.plays[0].track;
+        assert_eq!(first.id, "t1");
+        let page = Some("https://open.spotify.com/track/t1");
+        assert_eq!(first.url.as_deref(), page);
+    }
+
+    #[test]
+    fn a_play_has_a_local_id_separate_from_its_source_timestamp() {
         let json = format!(r#"{{"played_at": "2026-05-14T08:30:00.123Z", "track": {TRACK}}}"#);
-        let play = play(
-            serde_json::from_str(&json).unwrap(),
-            analytify_platform::local_moment,
-        )
-        .unwrap();
-        assert_eq!(play.id, "2026-05-14T08:30:00.123Z");
-        assert_eq!(play.at.clock(), "08:30");
+        let log = play_log(vec![serde_json::from_str(&json).unwrap()]);
+        let play = &log.plays[0];
+        assert_ne!(play.id, "2026-05-14T08:30:00.123Z");
+        assert_eq!(play.at.utc_ms, 1_778_747_400_123);
+        assert_eq!(play.source, SourceId::Spotify);
+        assert!(log.coverage.is_empty());
     }
 }

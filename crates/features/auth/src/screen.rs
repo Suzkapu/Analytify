@@ -57,6 +57,8 @@ impl Problem {
 #[component]
 pub fn LoginScreen(
     problem: Option<Problem>,
+    /// The app contains a music service to sign in to.
+    connectable: bool,
     /// A client ID is saved, so setup can be skipped.
     returning: bool,
     onreconnect: EventHandler<()>,
@@ -81,7 +83,9 @@ pub fn LoginScreen(
                 if let Some(problem) = problem {
                     p { class: "problem", role: "alert", {problem.text(l)} }
                 }
-                if direct {
+                if !connectable {
+                    // The sample is the only way in, so it comes first.
+                } else if direct {
                     button { class: "primary", r#type: "button", onclick: move |_| onreconnect.call(()),
                         {l.t("Mit Spotify verbinden", "Connect Spotify")}
                     }
@@ -91,7 +95,10 @@ pub fn LoginScreen(
                         {l.t("Mit Spotify verbinden", "Connect Spotify")}
                     }
                 }
-                button { r#type: "button", onclick: move |_| onsample.call(()),
+                button {
+                    class: if !connectable { "primary" },
+                    r#type: "button",
+                    onclick: move |_| onsample.call(()),
                     {l.t("Mit Beispieldaten ausprobieren", "Try it with sample data")}
                 }
                 div { class: "login-links",

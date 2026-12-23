@@ -59,6 +59,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-collect"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-storage",
+]
+
+[[package]]
 name = "analytify-compare"
 version = "0.0.1"
 dependencies = [
@@ -87,6 +95,16 @@ dependencies = [
  "analytify-core",
  "analytify-ui",
  "dioxus",
+]
+
+[[package]]
+name = "analytify-legacy"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-storage",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -175,6 +193,23 @@ dependencies = [
  "analytify-core",
  "analytify-ui",
  "dioxus",
+]
+
+[[package]]
+name = "analytify-storage"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "analytify-structure"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]

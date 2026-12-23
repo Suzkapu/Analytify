@@ -1,0 +1,58 @@
+{
+  "format": "analytify-archive",
+  "version": 1,
+  "source": "spotify",
+  "account": "me",
+  "rankings": [
+    {
+      "list": "songs",
+      "period": "4-weeks",
+      "at": { "utc_ms": 1777788000000, "offset_minutes": 120, "precision": "day" },
+      "completeness": "unknown",
+      "basis": "reported",
+      "origin": "previous-app",
+      "entries": ["a", "b"]
+    },
+    {
+      "list": "artists",
+      "period": "1-year",
+      "at": { "utc_ms": 1777788000000, "offset_minutes": 120 },
+      "completeness": "complete",
+      "basis": "reported",
+      "entries": ["mira"]
+    }
+  ],
+  "plays": [
+    { "at": { "utc_ms": 1777788000000, "offset_minutes": 120 }, "song": "a", "origin": "server" },
+    { "at": { "utc_ms": 1777784400000, "offset_minutes": 120 }, "song": "b" }
+  ],
+  "coverage": [
+    {
+      "from": { "utc_ms": 1777780800000, "offset_minutes": 120 },
+      "to": { "utc_ms": 1777784400000, "offset_minutes": 120 },
+      "result": "gap"
+    },
+    {
+      "from": { "utc_ms": 1777784400000, "offset_minutes": 120 },
+      "to": { "utc_ms": 1777788000000, "offset_minutes": 120 },
+      "result": "recorded"
+    }
+  ],
+  "items": [
+    { "kind": "artist", "id": "mira", "name": "Mira Vale", "genres": null },
+    {
+      "kind": "song",
+      "id": "a",
+      "title": "Uferlicht",
+      "artists": [{ "id": "mira", "name": "Mira Vale" }],
+      "album": "n",
+      "seconds": 200,
+      "explicit": false,
+      "url": null,
+      "isrc": null
+    },
+    { "kind": "song", "id": "b", "title": "Halbmond", "artists": [], "seconds": 180 },
+    { "kind": "album", "id": "n", "title": "Nordwind", "artist": "Mira Vale", "released": "2024-02-29" }
+  ],
+  "deleted": [{ "record": "play/8000019dead00000/z", "at_ms": 1777788000000 }]
+}
