@@ -1,0 +1,273 @@
+use serde::{Deserialize, Serialize};
+use std::fmt::Write;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Palette {
+    #[default]
+    Spotify,
+    Evergreen,
+    Ember,
+    Ocean,
+    Iris,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Background {
+    Light,
+    Ash,
+    #[default]
+    Dark,
+    Onyx,
+}
+
+impl Palette {
+    pub const ALL: [Self; 5] = [
+        Self::Spotify,
+        Self::Evergreen,
+        Self::Ember,
+        Self::Ocean,
+        Self::Iris,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Spotify => "Spotify",
+            Self::Evergreen => "Evergreen",
+            Self::Ember => "Ember",
+            Self::Ocean => "Ocean",
+            Self::Iris => "Iris",
+        }
+    }
+
+    fn seed(self) -> Rgb {
+        Rgb::hex(match self {
+            Self::Spotify => 0x1ed760,
+            Self::Evergreen => 0x6bebbd,
+            Self::Ember => 0xffa276,
+            Self::Ocean => 0x7fcaff,
+            Self::Iris => 0xccadff,
+        })
+    }
+
+    pub fn swatch(self) -> String {
+        self.seed().css()
+    }
+}
+
+impl Background {
+    pub const ALL: [Self; 4] = [Self::Light, Self::Ash, Self::Dark, Self::Onyx];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Light => "Light",
+            Self::Ash => "Ash",
+            Self::Dark => "Dark",
+            Self::Onyx => "Onyx",
+        }
+    }
+
+    pub fn swatch(self) -> String {
+        self.neutrals()[0].css()
+    }
+
+    /// Page, surface, raised surface, divider, control border, text, quiet text.
+    fn neutrals(self) -> [Rgb; 7] {
+        match self {
+            Self::Light => [
+                0xf4f4f2, 0xffffff, 0xeaeae7, 0xd6d6d2, 0x7a7a76, 0x161616, 0x434343,
+            ],
+            Self::Ash => [
+                0x343434, 0x3d3d3d, 0x464646, 0x565656, 0xa4a4a4, 0xffffff, 0xe9e9e9,
+            ],
+            Self::Dark => [
+                0x151515, 0x1e1e1e, 0x292929, 0x383838, 0x838383, 0xfafafa, 0xc4c4c4,
+            ],
+            Self::Onyx => [
+                0x000000, 0x0e0e0e, 0x1a1a1a, 0x2b2b2b, 0x767676, 0xfafafa, 0xbcbcbc,
+            ],
+        }
+        .map(Rgb::hex)
+    }
+}
+
+/// Every colour of the interface. Screens only use these roles, never a fixed value.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Theme {
+    pub page: Rgb,
+    pub surface: Rgb,
+    pub raised: Rgb,
+    pub divider: Rgb,
+    pub border: Rgb,
+    pub text: Rgb,
+    pub quiet: Rgb,
+    /// Accent for text, icons, chart marks and focus.
+    pub accent: Rgb,
+    /// Selected surface with a little of the accent.
+    pub tint: Rgb,
+    /// Main action and the text on it.
+    pub fill: Rgb,
+    pub on_fill: Rgb,
+    light: bool,
+}
+
+const AAA: f32 = 7.0;
+
+impl Theme {
+    pub fn new(palette: Palette, background: Background) -> Self {
+        let [page, surface, raised, divider, border, text, quiet] = background.neutrals();
+        let light = background == Background::Light;
+        let seed = palette.seed();
+        let tint = surface.mix(seed, if light { 0.16 } else { 0.10 });
+        // Move the accent towards black or white until it is readable on every surface.
+        let end = Rgb::hex(if light { 0x000000 } else { 0xffffff });
+        let surfaces = [page, surface, raised, tint];
+        let accent = (0..=50)
+            .map(|step| seed.mix(end, step as f32 / 50.0))
+            .find(|color| surfaces.iter().all(|s| color.contrast(*s) >= AAA))
+            .unwrap_or(end);
+        let (fill, on_fill) = if light {
+            (accent, Rgb::hex(0xffffff))
+        } else {
+            (seed, Rgb::hex(0x06120b))
+        };
+        Self {
+            page,
+            surface,
+            raised,
+            divider,
+            border,
+            text,
+            quiet,
+            accent,
+            tint,
+            fill,
+            on_fill,
+            light,
+        }
+    }
+
+    /// The roles as CSS variables for the root element.
+    pub fn css(&self) -> String {
+        let mut out = format!(
+            "color-scheme:{};--shadow:{};--shine:{};",
+            if self.light { "light" } else { "dark" },
+            if self.light {
+                "rgb(0 0 0/.16)"
+            } else {
+                "rgb(0 0 0/.5)"
+            },
+            if self.light {
+                "rgb(255 255 255/.9)"
+            } else {
+                "rgb(255 255 255/.16)"
+            },
+        );
+        for (name, color) in [
+            ("page", self.page),
+            ("surface", self.surface),
+            ("raised", self.raised),
+            ("divider", self.divider),
+            ("border", self.border),
+            ("text", self.text),
+            ("quiet", self.quiet),
+            ("accent", self.accent),
+            ("tint", self.tint),
+            ("fill", self.fill),
+            ("on-fill", self.on_fill),
+        ] {
+            let _ = write!(out, "--{name}:{};", color.css());
+        }
+        out
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Rgb([f32; 3]);
+
+impl Rgb {
+    const fn hex(value: u32) -> Self {
+        Self([
+            (value >> 16 & 255) as f32,
+            (value >> 8 & 255) as f32,
+            (value & 255) as f32,
+        ])
+    }
+
+    fn mix(self, other: Self, amount: f32) -> Self {
+        let mut out = self.0;
+        for (a, b) in out.iter_mut().zip(other.0) {
+            *a = (*a + (b - *a) * amount).round();
+        }
+        Self(out)
+    }
+
+    fn css(self) -> String {
+        let [r, g, b] = self.0.map(|v| v as u8);
+        format!("#{r:02x}{g:02x}{b:02x}")
+    }
+
+    fn luminance(self) -> f32 {
+        let [r, g, b] = self.0.map(|v| {
+            let v = v / 255.0;
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    /// Contrast ratio as defined by WCAG.
+    pub fn contrast(self, other: Self) -> f32 {
+        let (a, b) = (self.luminance(), other.luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contrast_follows_wcag() {
+        let ratio = Rgb::hex(0x000000).contrast(Rgb::hex(0xffffff));
+        assert!((ratio - 21.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn all_twenty_combinations_are_readable() {
+        for palette in Palette::ALL {
+            for background in Background::ALL {
+                let t = Theme::new(palette, background);
+                let check = |name: &str, a: Rgb, b: Rgb, least: f32| {
+                    let ratio = a.contrast(b);
+                    assert!(
+                        ratio >= least,
+                        "{palette:?} {background:?} {name}: {ratio:.2}"
+                    );
+                };
+                for surface in [t.page, t.surface, t.raised, t.tint] {
+                    check("text", t.text, surface, 7.0);
+                    check("quiet text", t.quiet, surface, 7.0);
+                    check("accent", t.accent, surface, 7.0);
+                }
+                check("main action", t.on_fill, t.fill, 7.0);
+                for surface in [t.page, t.surface, t.raised] {
+                    check("control border", t.border, surface, 3.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_palette_borrows_the_green_of_another() {
+        for background in Background::ALL {
+            let green = Theme::new(Palette::Spotify, background);
+            let iris = Theme::new(Palette::Iris, background);
+            assert_ne!(green.accent, iris.accent);
+            assert_ne!(green.fill, iris.fill);
+            assert_ne!(green.tint, iris.tint);
+        }
+    }
+}

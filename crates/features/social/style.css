@@ -1,0 +1,10 @@
+.beside { display: grid; gap: 1.5rem; align-items: start; }
+@media (min-width: 67.5rem) { .beside { grid-template-columns: minmax(20rem, 2fr) 3fr; } }
+.decision { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .9rem 1rem; }
+.decision .cover, .rows.people .cover { width: 2.75rem; }
+.decision .grow { flex: 1 1 9rem; }
+.decision .grow > *, .entry > small { display: block; }
+.tiles.people .cover { width: 5rem; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; font-weight: 650; }
+summary { cursor: pointer; font-weight: 650; }

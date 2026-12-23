@@ -1,0 +1,27 @@
+//! The shared look of Analytify: colours, language, preferences and controls.
+//!
+//! Features build their screens from these parts, so a change here reaches every screen.
+
+mod context;
+mod events;
+mod language;
+mod parts;
+mod preferences;
+mod theme;
+
+pub use context::{Loaded, Status, Toast, Ui, provide_ui, use_lang, use_load, use_ui};
+pub use events::{Event, events};
+pub use language::Language;
+pub use parts::*;
+pub use preferences::{
+    CompareStart, Density, Feature, Glass, Layout, Preferences, SHORTCUTS, TextSize, Width, shift,
+};
+pub use theme::{Background, Palette, Rgb, Theme};
+
+/// Styles for everything in this crate.
+pub const STYLE: &str = concat!(
+    include_str!("../styles/base.css"),
+    include_str!("../styles/controls.css"),
+    include_str!("../styles/layers.css"),
+    include_str!("../styles/collection.css"),
+);

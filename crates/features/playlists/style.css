@@ -1,0 +1,23 @@
+.playlist-head > .cover { width: 5.5rem; }
+.contents .item.active::before { display: none; }
+.tiles.contents .item.active { grid-column: 1/-1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.tiles.contents .item.active > .cover { width: 6rem; }
+.rows .facts.expanded, .rows .item > div.expanded { padding-inline-start: 4.1rem; }
+.facts.expanded { max-width: 34rem; }
+.song-lines li, .play-times li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-top: 1px solid var(--divider); }
+.song-lines strong, .song-lines small { display: block; }
+.features-switch .switch-row { min-height: 2.75rem; }
+
+.numbers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1.25rem; }
+.numbers-grid > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.numbers-grid dt { color: var(--quiet); }
+.numbers-grid dd { font-size: 1.6em; font-weight: 700; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.pair { display: grid; gap: 1.5rem; }
+@media (min-width: 48rem) { .pair { grid-template-columns: 1fr 1fr; } }
+.bars { display: grid; gap: .75rem; }
+.count-bar { display: block; height: .5rem; margin-top: .3rem; border-radius: 1rem; background: var(--raised); overflow: hidden; }
+.count-bar > * { display: block; height: 100%; background: var(--accent); }
+.records { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
+.record { display: flex; align-items: center; gap: .9rem; padding: .75rem; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
+.record .cover { width: 4.25rem; }
+.record .grow > * { display: block; }

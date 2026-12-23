@@ -1,0 +1,16 @@
+[package]
+name = "analytify-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+analytify-core.workspace = true
+analytify-platform.workspace = true
+analytify-settings.workspace = true
+analytify-ui.workspace = true
+dioxus.workspace = true

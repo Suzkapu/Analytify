@@ -1,0 +1,226 @@
+use crate::{
+    pages::{Login, Route},
+    session::{Phase, Session},
+};
+use analytify_ui::{Feature, Icon, Language, Symbol, Ui, Width, Wordmark, use_lang, use_ui};
+use dioxus::prelude::*;
+
+fn icon(feature: Feature) -> Icon {
+    match feature {
+        Feature::Stats => Icon::Stats,
+        Feature::History => Icon::History,
+        Feature::Playlists => Icon::Playlists,
+        Feature::Compare => Icon::Compare,
+        Feature::Friends => Icon::Friends,
+        Feature::Sharing => Icon::Sharing,
+        Feature::League => Icon::League,
+    }
+}
+
+/// The feature an address belongs to.
+fn feature_of(path: &str) -> Option<Feature> {
+    let first = path.split(['?', '#']).next().unwrap_or_default();
+    Feature::ALL
+        .into_iter()
+        .find(|f| first == f.path() || first.starts_with(&format!("{}/", f.path())))
+}
+
+/// Navigation around every page that needs a source. Shows Login while nobody is signed in.
+#[component]
+pub fn Shell() -> Element {
+    let session = use_context::<Session>();
+    let ui = use_ui();
+    let l = ui.language();
+    let path = use_route::<Route>().to_string();
+    let mut menu = use_signal(|| false);
+    // Following a link closes the menu.
+    let address = path.clone();
+    use_effect(use_reactive!(|(address,)| {
+        let _ = address;
+        menu.set(false);
+    }));
+
+    let phase = (session.phase)();
+    if !matches!(phase, Phase::Sample | Phase::Spotify) {
+        return rsx! {
+            Locked { path }
+        };
+    }
+    let current = feature_of(&path);
+    let prefs = ui.prefs.read();
+    let can = ui.source.read().capabilities();
+    let tabs: Vec<_> = prefs
+        .ordered_tabs()
+        .into_iter()
+        .filter(|f| f.available(can))
+        .collect();
+    let (bar, more) = prefs.mobile_split(can);
+    let width = match current.map(|f| prefs.layout(f).width) {
+        Some(Width::Centred) => "centred",
+        Some(Width::Full) => "full",
+        _ => "",
+    };
+    let in_settings = path.starts_with("/settings");
+    let deeper = path.starts_with("/settings/")
+        || current.is_some_and(|f| path.split('?').next() != Some(f.path()));
+    let parent = current.map_or("/settings", Feature::path);
+
+    rsx! {
+        header { class: "top glass",
+            div { class: "top-start",
+                if deeper {
+                    Link { class: "button icon-button plain narrow-only", to: parent, "aria-label": l.t("Zurück", "Back"),
+                        Symbol { icon: Icon::Back }
+                    }
+                } else {
+                    button {
+                        class: "icon-button plain narrow-only",
+                        r#type: "button",
+                        "aria-label": l.t("Menü öffnen", "Open menu"),
+                        "aria-expanded": menu(),
+                        onclick: move |_| menu.set(true),
+                        Symbol { icon: Icon::Menu }
+                    }
+                }
+                Link { class: "home", to: "/stats", Wordmark {} }
+            }
+            nav { class: "tabs wide-only", "aria-label": l.t("Hauptnavigation", "Main navigation"),
+                for feature in tabs.iter().copied() {
+                    Destination { key: "{feature.path()}", feature, current: current == Some(feature) }
+                }
+            }
+            div { class: "top-end",
+                Link {
+                    class: "button icon-button plain",
+                    to: "/settings",
+                    "aria-label": l.t("Einstellungen", "Settings"),
+                    "aria-current": if in_settings { "page" },
+                    Symbol { icon: Icon::Settings }
+                }
+            }
+        }
+        if phase == Phase::Sample {
+            p { class: "sample-note",
+                span { {l.t("Beispieldaten, alles erfunden.", "Sample data, all invented.")} }
+                button { class: "plain", r#type: "button", onclick: move |_| session.sign_out(),
+                    {l.t("Beispiel verlassen", "Leave the sample")}
+                }
+            }
+        }
+        main {
+            class: "page {width}",
+            Outlet::<Route> {}
+            footer { class: "footer",
+                if phase == Phase::Spotify {
+                    span { "Powered by Spotify" }
+                }
+                Link { to: "/legal", {l.t("Rechtliches & Datenschutz", "Legal & Privacy")} }
+            }
+        }
+        nav { class: "bottom glass narrow-only", "aria-label": l.t("Hauptnavigation", "Main navigation"),
+            for feature in bar.iter().copied() {
+                Destination { key: "{feature.path()}", feature, current: current == Some(feature) }
+            }
+            if !more.is_empty() {
+                button {
+                    r#type: "button",
+                    class: "destination",
+                    "aria-current": if current.is_some_and(|f| more.contains(&f)) { "page" },
+                    "aria-expanded": menu(),
+                    onclick: move |_| menu.set(true),
+                    Symbol { icon: Icon::More }
+                    span { {l.t("Mehr", "More")} }
+                    Count { value: more.iter().map(|f| ui.waiting_in(*f)).sum() }
+                }
+            }
+        }
+        if menu() {
+            Menu { tabs, current, onclose: move |()| menu.set(false) }
+        }
+    }
+}
+
+/// Login in place of a page, which opens after signing in.
+#[component]
+fn Locked(path: String) -> Element {
+    let session = use_context::<Session>();
+    use_effect(move || session.remember(&path));
+    rsx! {
+        Login {}
+    }
+}
+
+#[component]
+fn Destination(feature: Feature, current: bool) -> Element {
+    let ui = use_ui();
+    let l = ui.language();
+    let waiting = ui.waiting_in(feature);
+    // The short name fits into the bars. The page itself shows the full one.
+    let name = match feature {
+        Feature::League => l.t("Liga", "League"),
+        _ => feature.name(l),
+    };
+    rsx! {
+        Link {
+            class: "destination",
+            to: feature.path(),
+            "aria-current": if current { "page" },
+            "aria-label": label(ui, feature, name),
+            Symbol { icon: icon(feature) }
+            span { "{name}" }
+            Count { value: waiting }
+        }
+    }
+}
+
+fn label(ui: Ui, feature: Feature, name: &str) -> String {
+    match (ui.waiting_in(feature), ui.language()) {
+        (0, _) => name.to_string(),
+        (n, Language::De) => format!("{name}, {n} offen"),
+        (n, Language::En) => format!("{name}, {n} waiting"),
+    }
+}
+
+#[component]
+fn Count(value: usize) -> Element {
+    if value == 0 {
+        return rsx! {};
+    }
+    rsx! {
+        span { class: "badge", "{value}" }
+    }
+}
+
+/// Every destination, reachable from the top left on narrow screens.
+#[component]
+fn Menu(tabs: Vec<Feature>, current: Option<Feature>, onclose: EventHandler<()>) -> Element {
+    let l = use_lang();
+    rsx! {
+        div { class: "menu",
+            analytify_ui::Dialog { title: l.t("Menü", "Menu"), onclose,
+                nav { "aria-label": l.t("Alle Bereiche", "All destinations"),
+                    for feature in tabs {
+                        Destination { key: "{feature.path()}", feature, current: current == Some(feature) }
+                    }
+                    Link { class: "destination", to: "/settings",
+                        Symbol { icon: Icon::Settings }
+                        span { {l.t("Einstellungen", "Settings")} }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deeper_pages_belong_to_their_feature() {
+        assert_eq!(feature_of("/playlists/night"), Some(Feature::Playlists));
+        assert_eq!(feature_of("/stats?open=track-1"), Some(Feature::Stats));
+        assert_eq!(feature_of("/statsx"), None);
+        assert_eq!(feature_of("/settings/appearance"), None);
+    }
+}
