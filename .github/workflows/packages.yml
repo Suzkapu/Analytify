@@ -86,7 +86,24 @@ jobs:
           name: web
           path: public
       - run: cargo build --locked --release --bin analytify --features bundle
+      - name: Assemble self-contained Linux AppImage
+        if: runner.os == 'Linux'
+        run: |
+          export ARCH=$(uname -m)
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage" -o target/appimagetool
+          curl -fsSL "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$ARCH" -o target/runtime
+          sha256sum -c "linux/$ARCH.sha256"
+          chmod +x target/appimagetool
+          mkdir -p target/AppDir/usr/bin
+          cp linux/Analytify.desktop target/AppDir/
+          cp public/symbol.svg target/AppDir/Analytify.svg
+          cp target/release/analytify target/AppDir/usr/bin/Analytify
+          ln -s usr/bin/Analytify target/AppDir/AppRun
+          chmod -R a+rX target/AppDir
+          cargo test --locked --test linux -- --ignored
+          target/appimagetool --appimage-extract-and-run --runtime-file target/runtime target/AppDir "Analytify-$VERSION-${{ matrix.platform }}.AppImage"
       - shell: bash
+        if: runner.os == 'Windows'
         run: cp target/release/analytify${{ matrix.ext }} Analytify-$VERSION-${{ matrix.platform }}${{ matrix.ext }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
