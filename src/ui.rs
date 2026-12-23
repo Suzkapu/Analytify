@@ -37,11 +37,13 @@ pub fn app() -> Element {
     let mut draft = use_signal(|| get("draft"));
     let mut copied = use_signal(|| "Copy");
     use_future(move || async move {
+        let options = web_sys::RegistrationOptions::new();
+        options.set_type("module");
         let _registration = web_sys::window()
             .unwrap()
             .navigator()
             .service_worker()
-            .register("/worker.js");
+            .register_with_options("/worker.js", &options);
         match verify().await {
             Ok(true) => page.set("stats"),
             Ok(false) => page.set("login"),

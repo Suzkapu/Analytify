@@ -11,7 +11,7 @@ dioxus = { version = "0.6.3", default-features = false, features = ["web","macro
 wasm-bindgen = "=0.2.105"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-web-sys = {version="0.3",features=["Window","Storage","History","Location","Navigator","ServiceWorkerContainer","Clipboard","Crypto","UrlSearchParams"]}
+web-sys = {version="0.3",features=["Window","Storage","History","Location","Navigator","ServiceWorkerContainer","RegistrationOptions","Clipboard","Crypto","UrlSearchParams"]}
 gloo-net = "0.6"
 sha2 = "0.10"
 base64 = "0.22"

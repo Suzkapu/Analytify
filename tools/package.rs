@@ -1,9 +1,8 @@
 mod startup;
 use std::{
     collections::hash_map::DefaultHasher,
-    fs::{self, OpenOptions},
+    fs,
     hash::{Hash, Hasher},
-    io::Write,
     path::Path,
     process::Command,
 };
@@ -20,6 +19,18 @@ fn generate(name: &str, target: &str, out: &str) {
         .status()
         .unwrap()
         .success());
+}
+fn copy_assets(source: &Path, destination: &Path) {
+    fs::create_dir_all(destination).unwrap();
+    for item in fs::read_dir(source).unwrap() {
+        let item = item.unwrap();
+        let dest = destination.join(item.file_name());
+        if item.file_type().unwrap().is_dir() {
+            copy_assets(&item.path(), &dest);
+        } else {
+            fs::copy(item.path(), dest).unwrap();
+        }
+    }
 }
 fn list(folder: &Path, files: &mut Vec<String>) {
     for file in fs::read_dir(folder).unwrap() {
@@ -39,16 +50,10 @@ fn list(folder: &Path, files: &mut Vec<String>) {
 }
 fn main() {
     fs::write("public/startup.svg", startup::draw()).unwrap();
-    generate("analytify", "web", "public/pkg");
-    // Generated bindings must start without inline scripts under the site's CSP.
-    writeln!(
-        OpenOptions::new()
-            .append(true)
-            .open("public/pkg/analytify.js")
-            .unwrap(),
-        "await __wbg_init();"
-    )
-    .unwrap();
+    // This bindgen target emits a self-starting ES module with standard fetch
+    // and WebAssembly APIs. No Deno executable is needed.
+    generate("analytify", "deno", "target/client");
+    copy_assets(Path::new("target/client"), Path::new("public/pkg"));
     let mut files: Vec<String> = [
         "index.html",
         "stats.css",
@@ -85,13 +90,15 @@ fn main() {
         .status()
         .unwrap()
         .success());
-    generate("offline", "no-modules", "target/worker");
-    // Worker registration must finish synchronously, before the install event.
-    let wasm = fs::read("target/worker/offline_bg.wasm").unwrap();
-    let glue = fs::read_to_string("target/worker/offline.js").unwrap();
-    fs::write(
-        "public/worker.js",
-        format!("{glue}\nwasm_bindgen.initSync({{module:new Uint8Array({wasm:?})}});"),
-    )
-    .unwrap();
+    // Service workers cannot await a fetch during module evaluation. Link the
+    // worker bytes at build time, retaining bindgen's synchronous entry point.
+    generate("offline", "module", "target/worker");
+    let bindings = fs::read_to_string("target/worker/offline.js").unwrap();
+    let body = bindings
+        .strip_prefix("import source wasmModule from \"./offline_bg.wasm\";")
+        .expect("wasm-bindgen changed its WebAssembly import");
+    let bytes = fs::read("target/worker/offline_bg.wasm").unwrap();
+    let linked =
+        format!("const wasmModule = new WebAssembly.Module(new Uint8Array({bytes:?}));{body}");
+    fs::write("public/worker.js", linked).unwrap();
 }

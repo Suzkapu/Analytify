@@ -44,3 +44,23 @@ fn cold_start_uses_vector_geometry_and_honors_reduced_motion() {
     assert!(!logo.contains(".mp4"));
     assert!(css.contains("prefers-reduced-motion"));
 }
+
+#[test]
+#[ignore = "requires packaged WebAssembly"]
+fn browser_entry_points_come_from_wasm_bindgen() {
+    // Compare the actual compiler outputs. Independent bindgen invocations
+    // can order their internal closure shims differently.
+    for file in ["analytify.js", "analytify_bg.wasm"] {
+        assert!(
+            fs::read(format!("public/pkg/{file}")).unwrap()
+                == fs::read(format!("target/client/{file}")).unwrap()
+        );
+    }
+    let generated = fs::read_to_string("target/worker/offline.js").unwrap();
+    let deployed = fs::read_to_string("public/worker.js").unwrap();
+    let (data, body) = deployed.split_once(';').unwrap();
+    assert!(body == generated.split_once(';').unwrap().1);
+    let array = &data[data.find('[').unwrap()..=data.rfind(']').unwrap()];
+    let wasm: Vec<u8> = serde_json::from_str(array).unwrap();
+    assert!(wasm == fs::read("target/worker/offline_bg.wasm").unwrap());
+}
