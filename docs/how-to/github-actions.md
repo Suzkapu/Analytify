@@ -8,7 +8,7 @@
 | Quality | Every push, Mondays | Licences and known security problems, spelling and links, and whether a test notices when a rule is broken |
 | App packages | Pushes with code changes | Linux and Android apps. Publishes them from `main`. |
 | Test strength | Saturdays | Breaks every rule in the project once and lists what no test noticed. Only a report. |
-| Publish website | Pushes to `main` | Runs Checks and publishes the website |
+| Publish website | Pushes to `main` | Runs Checks and Quality, then publishes the website |
 
 GitHub only runs the weekly ones, the updates from Dependabot and manual starts once the files are on `main`. Pull requests from forks start nothing. Read the change first, then bring it into a branch of this repository.
 

@@ -31,3 +31,16 @@ fn the_quality_gate_waits_for_every_check() {
     let text = fs::read_to_string(workflows().join("quality.yml")).unwrap();
     assert_eq!(jobs_missing_from_gate(&text, "gate"), Vec::<String>::new());
 }
+
+#[test]
+fn the_website_waits_for_every_check() {
+    let text = fs::read_to_string(workflows().join("deploy.yml")).unwrap();
+    assert_eq!(
+        jobs_missing_from_gate(&text, "publish"),
+        Vec::<String>::new()
+    );
+    assert!(
+        text.contains("uses: ./.github/workflows/quality.yml"),
+        "Quality does not run before publishing"
+    );
+}

@@ -16,7 +16,13 @@ version = 2
 yanked = "deny"
 # Libraries nobody maintains any more only count if we chose them ourselves.
 unmaintained = "workspace"
+# A library that can corrupt memory counts wherever it hides.
+unsound = "all"
 ignore = [
+    # These three come with Dioxus for the Linux app. Dioxus 0.7 does not accept the fixed versions, so look again with every Dioxus update.
+    { id = "RUSTSEC-2024-0429", reason = "glib before 0.20: only a function that none of our libraries call." },
+    { id = "RUSTSEC-2026-0097", reason = "rand 0.7: only used while building the app, not part of it." },
+    { id = "RUSTSEC-2026-0717", reason = "tao before 0.37.2: the Linux app can crash at the start if there is no display." },
     { id = "RUSTSEC-2026-0543", reason = "chrono has no known hole, but nobody maintains it any more. It reads the local time in the Linux and Android apps. Replacing it needs approval for another library." },
 ]
 
