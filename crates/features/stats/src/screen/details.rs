@@ -160,7 +160,7 @@ fn headline(
         .and_then(|before| movements(now, before))
         .map(|changes| changes[rank - 1])
     {
-        None => match l {
+        None | Some(Movement::Unknown) => match l {
             Language::De => format!("Platz {rank}"),
             Language::En => format!("Number {rank}"),
         },

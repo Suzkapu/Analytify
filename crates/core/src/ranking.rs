@@ -54,12 +54,14 @@ pub struct Ranking<T> {
 }
 
 impl<T> Ranking<T> {
+    /// The places in both lists mean the same.
     pub fn comparable(&self, other: &Self) -> bool {
+        self.source == other.source && self.period == other.period && self.basis == other.basis
+    }
+
+    /// Whether an item that is not in the list really had no place in it.
+    pub fn proves_absence(&self) -> bool {
         self.completeness == Completeness::Complete
-            && other.completeness == Completeness::Complete
-            && self.source == other.source
-            && self.period == other.period
-            && self.basis == other.basis
     }
 }
 
@@ -74,10 +76,18 @@ impl<T: Ranked> Ranking<T> {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Movement {
-    Up { from: usize, by: usize },
-    Down { from: usize, by: usize },
+    Up {
+        from: usize,
+        by: usize,
+    },
+    Down {
+        from: usize,
+        by: usize,
+    },
     Same,
     New,
+    /// Not in the earlier list, but that list may have been cut short.
+    Unknown,
 }
 
 /// Compares every entry of `now` with an earlier list.
@@ -98,7 +108,8 @@ pub fn movements<T: Ranked>(now: &Ranking<T>, earlier: &Ranking<T>) -> Option<Ve
             .map(|(i, entry)| {
                 let rank = i + 1;
                 match before.get(entry.key()) {
-                    None => Movement::New,
+                    None if earlier.proves_absence() => Movement::New,
+                    None => Movement::Unknown,
                     Some(&from) if from > rank => Movement::Up {
                         from,
                         by: from - rank,
@@ -169,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn comparisons_require_two_complete_lists_with_the_same_source_period_and_basis() {
+    fn comparisons_require_the_same_source_period_and_basis() {
         let now = list(&["a"]);
         let mut earlier = list(&["b"]);
         earlier.basis = Basis::Calculated;
@@ -181,10 +192,18 @@ mod tests {
         earlier.period = Period::OneYear;
         assert!(movements(&now, &earlier).is_none());
         earlier.period = now.period;
+        assert!(movements(&now, &earlier).is_some());
+    }
+
+    #[test]
+    fn only_a_complete_earlier_list_proves_that_something_is_new() {
+        let now = list(&["b", "x"]);
+        let mut earlier = list(&["a", "b"]);
+        let up = Movement::Up { from: 2, by: 1 };
+        assert_eq!(movements(&now, &earlier).unwrap(), [up, Movement::New]);
         for state in [Completeness::Partial, Completeness::Unknown] {
             earlier.completeness = state;
-            assert!(movements(&now, &earlier).is_none());
-            assert!(movements(&earlier, &now).is_none());
+            assert_eq!(movements(&now, &earlier).unwrap(), [up, Movement::Unknown]);
         }
     }
 

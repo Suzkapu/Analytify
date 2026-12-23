@@ -216,6 +216,9 @@ fn dropped_out(
     now: &Ranking<Entry>,
     query: &str,
 ) -> Vec<(Entry, Date, usize)> {
+    if !now.proves_absence() {
+        return Vec::new();
+    }
     let mut seen: HashSet<&str> = now.entries.iter().map(|e| e.key()).collect();
     let mut found = Vec::new();
     for ranking in rankings.iter().rev().filter(|r| now.comparable(r)) {

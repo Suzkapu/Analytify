@@ -279,6 +279,15 @@ pub fn MovementBadge(movement: Movement) -> Element {
             )
             .to_string(),
         ),
+        Movement::Unknown => (
+            "same",
+            "?".into(),
+            l.t(
+                "Nicht in der früheren Liste, die aber unvollständig sein kann",
+                "Not in the earlier list, which may be incomplete",
+            )
+            .to_string(),
+        ),
     };
     rsx! {
         span { class: "movement {class}", title: "{text}",
