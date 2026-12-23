@@ -1,10 +1,16 @@
-//! The Analytify website. Connects the features with a data source and the navigation.
+//! Analytify for the web, desktop and Android. Connects the features with a data source and the
+//! navigation. Everything is shared, only `native.rs` differs for apps with their own window.
 
 mod app;
+#[cfg(feature = "native")]
+mod native;
 mod pages;
 mod session;
 mod shell;
 
 fn main() {
+    #[cfg(feature = "native")]
+    native::launch();
+    #[cfg(not(feature = "native"))]
     dioxus::launch(app::App);
 }

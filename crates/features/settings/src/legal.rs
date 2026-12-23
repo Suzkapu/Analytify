@@ -77,15 +77,15 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "Was bleibt auf meinem Gerät?",
                     &[
-                        "Deine Einstellungen, die Client-ID und die Zustimmung zu den Bedingungen bleiben im Speicher deines Browsers, bis du sie löschst.",
-                        "Die Anmeldung bei Spotify liegt nur in diesem Tab und endet mit ihm. Songs, Rankings und Verlauf werden angezeigt, aber nicht gespeichert.",
+                        "Deine Einstellungen, die Client-ID und die Zustimmung zu den Bedingungen bleiben auf diesem Gerät, bis du sie löschst.",
+                        "Auf der Website endet die Anmeldung bei Spotify mit dem Tab, am Computer mit der App. In der Android-App bleibt sie, bis du dich abmeldest. Songs, Rankings und Verlauf werden angezeigt, aber nicht gespeichert.",
                         "Beim Laden der Website sieht der Server deine IP-Adresse, wie bei jeder Website. Was davon protokolliert wird, muss der Betreiber hier noch angeben.",
                     ],
                 ),
                 (
                     "Was erfährt Spotify?",
                     &[
-                        "Dein Browser spricht direkt mit Spotify. Du meldest dich dort an und erlaubst Analytify, Top Songs, zuletzt gehörte Songs, Playlists und Lieblingssongs zu lesen. Schreiben darf Analytify nichts.",
+                        "Dein Gerät spricht direkt mit Spotify. Du meldest dich dort an und erlaubst Analytify, Top Songs, zuletzt gehörte Songs, Playlists und Lieblingssongs zu lesen. Schreiben darf Analytify nichts.",
                         "Beim Abmelden löscht Analytify den Zugang von diesem Gerät. Die Erlaubnis selbst kannst du in deinem Spotify-Konto unter „Apps verwalten“ entziehen.",
                     ],
                 ),
@@ -131,15 +131,15 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "What stays on my device?",
                     &[
-                        "Your settings, the client ID and your acceptance of the terms stay in your browser’s storage until you delete them.",
-                        "The Spotify sign-in only lives in this tab and ends with it. Songs, rankings and history are shown but not saved.",
+                        "Your settings, the client ID and your acceptance of the terms stay on this device until you delete them.",
+                        "On the website the Spotify sign-in ends with the tab, on a computer with the app. In the Android app it stays until you sign out. Songs, rankings and history are shown but not saved.",
                         "The server sees your IP address when the website loads, as with any website. The operator still has to state here what is logged.",
                     ],
                 ),
                 (
                     "What does Spotify receive?",
                     &[
-                        "Your browser talks to Spotify directly. You sign in there and allow Analytify to read top songs, recently played songs, playlists and liked songs. Analytify can’t write anything.",
+                        "Your device talks to Spotify directly. You sign in there and allow Analytify to read top songs, recently played songs, playlists and liked songs. Analytify can’t write anything.",
                         "Signing out deletes the access from this device. You can withdraw the permission itself in your Spotify account under “Manage apps”.",
                     ],
                 ),

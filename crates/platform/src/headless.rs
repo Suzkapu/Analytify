@@ -43,7 +43,6 @@ pub fn path_and_query() -> (String, String) {
     ("/".into(), String::new())
 }
 pub fn replace_path(_: &str) {}
-pub fn open_here(_: &str) {}
 pub fn set_title(_: &str) {}
 pub fn device_language() -> String {
     "en".into()
@@ -52,3 +51,21 @@ pub fn prefers_dark() -> bool {
     true
 }
 pub fn on_dark_change(_: impl FnMut(bool) + 'static) {}
+pub fn leave_app() {}
+
+pub struct WayBack;
+
+impl WayBack {
+    pub fn registered(path: &str) -> String {
+        format!("{}{path}", origin())
+    }
+    pub async fn prepare(_: &'static str) -> Option<Self> {
+        None
+    }
+    pub fn address(&self) -> String {
+        origin()
+    }
+    pub async fn visit(self, _: &str, _: &str) -> Option<String> {
+        None
+    }
+}

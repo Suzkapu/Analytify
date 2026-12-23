@@ -34,6 +34,8 @@ pub struct SpotifyAnswer(pub Option<String>);
 #[derive(Clone, Copy, PartialEq)]
 pub struct Session {
     pub phase: Signal<Phase>,
+    /// The client ID to sign in with, once someone asked for it.
+    connecting: Signal<Option<String>>,
     ui: Ui,
     stats: StatsState,
     history: HistoryState,
@@ -52,6 +54,7 @@ impl Session {
         let admin = use_context();
         let session = use_context_provider(|| Self {
             phase: Signal::new(Phase::Checking),
+            connecting: Signal::new(None),
             ui,
             stats,
             history,
@@ -62,6 +65,13 @@ impl Session {
             admin,
         });
         use_effect(move || session.count_waiting());
+        // Runs here and not in the button, because the page with the button may be gone by the time
+        // the browser comes back.
+        use_effect(move || {
+            if let Some(client) = (session.connecting)() {
+                spawn(session.visit_spotify(client));
+            }
+        });
         let SpotifyAnswer(answer) = use_context();
         use_future(move || session.restore(answer.clone()));
         session
@@ -144,8 +154,15 @@ impl Session {
 
     /// Leaves for Spotify.
     pub fn connect(mut self, client_id: &str) {
-        if let Err(error) = spotify::sign_in(client_id) {
-            self.phase.set(Phase::SignedOut(Some(problem(error))));
+        self.connecting.set(Some(client_id.into()));
+    }
+
+    async fn visit_spotify(mut self, client: String) {
+        match spotify::sign_in(&client).await {
+            Ok(Some(answer)) => self.restore(Some(answer)).await,
+            // Nothing came back. The person can simply try again.
+            Ok(None) => {}
+            Err(error) => self.phase.set(Phase::SignedOut(Some(problem(error)))),
         }
     }
 

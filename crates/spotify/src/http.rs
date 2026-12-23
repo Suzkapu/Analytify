@@ -2,7 +2,7 @@ use analytify_core::SourceError;
 use serde::de::DeserializeOwned;
 
 /// Turns a status code into something a screen can explain.
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 fn error_for(status: u16) -> SourceError {
     match status {
         400 | 401 => SourceError::Reconnect,
@@ -48,11 +48,49 @@ mod web {
 #[cfg(target_arch = "wasm32")]
 pub use web::{get, post_form};
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod native {
+    use super::*;
+    use reqwest::{Client, RequestBuilder};
+    use std::{sync::OnceLock, time::Duration};
+
+    fn client() -> &'static Client {
+        static CLIENT: OnceLock<Client> = OnceLock::new();
+        CLIENT.get_or_init(|| {
+            Client::builder()
+                .https_only(true)
+                .timeout(Duration::from_secs(20))
+                .build()
+                .expect("the certificates are part of the app")
+        })
+    }
+
+    async fn read<T: DeserializeOwned>(request: RequestBuilder) -> Result<T, SourceError> {
+        let response = request.send().await.map_err(|_| SourceError::Offline)?;
+        if !response.status().is_success() {
+            return Err(error_for(response.status().as_u16()));
+        }
+        let body = response.bytes().await.map_err(|_| SourceError::Offline)?;
+        serde_json::from_slice(&body).map_err(|_| SourceError::Offline)
+    }
+
+    pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
+        read(client().get(url).bearer_auth(token)).await
+    }
+
+    pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
+        let kind = "application/x-www-form-urlencoded";
+        read(client().post(url).header("Content-Type", kind).body(body)).await
+    }
+}
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+pub use native::{get, post_form};
+
+#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
 pub async fn get<T: DeserializeOwned>(_: &str, _: &str) -> Result<T, SourceError> {
     Err(SourceError::Offline)
 }
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
 pub async fn post_form<T: DeserializeOwned>(_: &str, _: String) -> Result<T, SourceError> {
     Err(SourceError::Offline)
 }

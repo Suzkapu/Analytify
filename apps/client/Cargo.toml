@@ -29,3 +29,8 @@ serde_json.workspace = true
 # Chosen by `dx build --web`. Without it `cargo test` runs the logic on any computer.
 default = []
 web = ["dioxus/web"]
+# Linux, Windows and macOS.
+desktop = ["dioxus/desktop", "native"]
+# Android.
+mobile = ["dioxus/mobile", "native"]
+native = ["analytify-platform/native", "analytify-spotify/native"]

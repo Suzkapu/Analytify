@@ -1,0 +1,208 @@
+use super::*;
+use jni::objects::{JObject, JString, JValue};
+use jni::{JNIEnv, JavaVM};
+use std::time::Duration;
+
+pub const KEEPS_SESSION: bool = true;
+
+/// Android opens this app for addresses that start like this, see `AndroidManifest.xml`.
+const SCHEME: &str = "net.dynv6.analytify:/";
+const PATIENCE: Duration = Duration::from_secs(15 * 60);
+
+/// Runs `work` with the open screen of the app. `None` if Android reports an error.
+fn with_screen<T>(work: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<T>) -> Option<T> {
+    let context = ndk_context::android_context();
+    // SAFETY: the window library sets both pointers before our code starts and keeps them valid
+    // for as long as the app runs. The object is only borrowed and never released here.
+    #[allow(unsafe_code)]
+    let (vm, screen) = unsafe {
+        (
+            JavaVM::from_raw(context.vm().cast()).ok()?,
+            JObject::from_raw(context.context().cast()),
+        )
+    };
+    let mut env = vm.attach_current_thread().ok()?;
+    let result = work(&mut env, &screen);
+    if result.is_err() {
+        let _ = env.exception_clear();
+    }
+    result.ok()
+}
+
+pub fn folder() -> Option<PathBuf> {
+    with_screen(|env, screen| {
+        let folder = env
+            .call_method(screen, "getFilesDir", "()Ljava/io/File;", &[])?
+            .l()?;
+        let path: JString = env
+            .call_method(folder, "getPath", "()Ljava/lang/String;", &[])?
+            .l()?
+            .into();
+        let path: String = env.get_string(&path)?.into();
+        Ok(PathBuf::from(path))
+    })
+}
+
+pub async fn copy_text(text: &str) -> bool {
+    with_screen(|env, screen| {
+        let name = env.new_string("clipboard")?;
+        let clipboard = env
+            .call_method(
+                screen,
+                "getSystemService",
+                "(Ljava/lang/String;)Ljava/lang/Object;",
+                &[JValue::Object(&name)],
+            )?
+            .l()?;
+        let (label, text) = (env.new_string("Analytify")?, env.new_string(text)?);
+        let clip = env
+            .call_static_method(
+                "android/content/ClipData",
+                "newPlainText",
+                "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;",
+                &[JValue::Object(&label), JValue::Object(&text)],
+            )?
+            .l()?;
+        env.call_method(
+            clipboard,
+            "setPrimaryClip",
+            "(Landroid/content/ClipData;)V",
+            &[JValue::Object(&clip)],
+        )?;
+        Ok(())
+    })
+    .is_some()
+}
+
+/// Opens the share menu of Android. It does not tell whether something was chosen.
+pub async fn share_link(title: &str, url: &str) -> Handover {
+    let opened = with_screen(|env, screen| {
+        let action = env.new_string("android.intent.action.SEND")?;
+        let intent = env.new_object(
+            "android/content/Intent",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&action)],
+        )?;
+        let kind = env.new_string("text/plain")?;
+        env.call_method(
+            &intent,
+            "setType",
+            "(Ljava/lang/String;)Landroid/content/Intent;",
+            &[JValue::Object(&kind)],
+        )?;
+        for (key, value) in [
+            ("android.intent.extra.SUBJECT", title),
+            ("android.intent.extra.TEXT", url),
+        ] {
+            let (key, value) = (env.new_string(key)?, env.new_string(value)?);
+            env.call_method(
+                &intent,
+                "putExtra",
+                "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                &[JValue::Object(&key), JValue::Object(&value)],
+            )?;
+        }
+        let title = env.new_string(title)?;
+        let menu = env
+            .call_static_method(
+                "android/content/Intent",
+                "createChooser",
+                "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+                &[JValue::Object(&intent), JValue::Object(&title)],
+            )?
+            .l()?;
+        env.call_method(
+            screen,
+            "startActivity",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&menu)],
+        )?;
+        Ok(())
+    });
+    match opened {
+        Some(()) => Handover::Shared,
+        None => Handover::Failed,
+    }
+}
+
+/// Puts the app in the background, as the back button does in other apps.
+pub fn leave_app() {
+    with_screen(|env, screen| {
+        env.call_method(screen, "moveTaskToBack", "(Z)Z", &[JValue::Bool(1)])?;
+        Ok(())
+    });
+}
+
+/// The address another app opened Analytify with, for example the browser after the sign-in.
+/// Each one is handed out once.
+fn opened_with() -> Option<String> {
+    with_screen(|env, screen| {
+        let intent = env
+            .call_method(screen, "getIntent", "()Landroid/content/Intent;", &[])?
+            .l()?;
+        if intent.is_null() {
+            return Ok(None);
+        }
+        let address: JString = env
+            .call_method(&intent, "getDataString", "()Ljava/lang/String;", &[])?
+            .l()?
+            .into();
+        if address.is_null() {
+            return Ok(None);
+        }
+        let address: String = env.get_string(&address)?.into();
+        let empty = env.new_object("android/content/Intent", "()V", &[])?;
+        env.call_method(
+            screen,
+            "setIntent",
+            "(Landroid/content/Intent;)V",
+            &[JValue::Object(&empty)],
+        )?;
+        Ok(Some(address))
+    })
+    .flatten()
+}
+
+/// Android may have ended the app while the browser was open. Then the answer arrives here.
+pub fn path_and_query() -> (String, String) {
+    let address = opened_with().unwrap_or_default();
+    let address = address.strip_prefix(SCHEME).unwrap_or("/");
+    let (path, query) = address.split_once('?').unwrap_or((address, ""));
+    (path.into(), query.into())
+}
+
+/// Comes back from another website through an address that only this app opens.
+pub struct WayBack {
+    path: &'static str,
+}
+
+impl WayBack {
+    /// The address to register at the other website.
+    pub fn registered(path: &str) -> String {
+        format!("{SCHEME}{path}")
+    }
+
+    pub async fn prepare(path: &'static str) -> Option<Self> {
+        Some(Self { path })
+    }
+
+    pub fn address(&self) -> String {
+        Self::registered(self.path)
+    }
+
+    /// Opens the browser and returns the query it comes back with. Answers without `proof`
+    /// come from somewhere else and are ignored.
+    pub async fn visit(self, url: &str, proof: &str) -> Option<String> {
+        webbrowser::open(url).ok()?;
+        let wait = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                let (path, query) = path_and_query();
+                if path == self.path && query.split('&').any(|part| part == proof) {
+                    return query;
+                }
+            }
+        };
+        tokio::time::timeout(PATIENCE, wait).await.ok()
+    }
+}

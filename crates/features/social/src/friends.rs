@@ -343,7 +343,7 @@ fn Question(
             Dialog { title: about(l, &person, "melden", "Report", ""), onclose,
                 label { class: "field",
                     {l.t("Was ist passiert?", "What happened?")}
-                    textarea { rows: "4", maxlength: "1000", value: "{text}", oninput: move |e| text.set(e.value()) }
+                    textarea { rows: "4", maxlength: "1000", initial_value: "{text}", oninput: move |e| text.set(e.value()) }
                     small {
                         {l.t(
                             "Das lesen nur die Leute, die Analytify betreiben. Die gemeldete Person erfährt es nicht.",
