@@ -98,6 +98,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-legacy"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-storage",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "analytify-platform"
 version = "0.0.1"
 dependencies = [
