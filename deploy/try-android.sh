@@ -48,6 +48,22 @@ find_text() {
   echo "Not on the screen: $1" >&2
   return 1
 }
+# Holds a finger on a text field and chooses Paste in the menu of Android. The menu is a window of
+# its own, so all windows are read.
+paste_into() {
+  adb shell input swipe $1 $1 1000
+  for _ in $(seq 8); do
+    timeout 20 adb shell uiautomator dump --windows /sdcard/menu.xml > /dev/null 2>&1 || true
+    where=$(adb shell cat /sdcard/menu.xml | tr '>' '\n' | grep -F 'text="Paste"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 || true)
+    if [ -n "$where" ]; then
+      adb shell input tap $(echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+      return
+    fi
+    sleep 1
+  done
+  echo "Holding a text field does not offer Paste" >&2
+  return 1
+}
 report() {
   picture last
   echo "Texts on the screen:"
@@ -68,6 +84,22 @@ adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 sample=$(find_text "Try it with sample data")
 picture login
 
+# Text from another app can be pasted. The return address is a text that the app itself copies.
+adb shell input tap $(find_text "Connect Spotify")
+adb shell input tap $(find_text '="Copy')
+find_text "Copied"
+# Android covers a corner of the screen for a moment to show what was copied.
+sleep 8
+paste_into "$(find_text "32 characters from the dashboard")"
+sleep 1
+adb shell uiautomator dump /sdcard/screen.xml
+picture pasted
+# Once as the address to copy and once in the field for the client ID.
+test "$(adb shell cat /sdcard/screen.xml | grep -oF 'text="net.dynv6.analytify:/' | wc -l)" = 2
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+sample=$(find_text "Try it with sample data")
+
 # An answer that belongs to no sign-in is refused, whether the app runs or was ended.
 open_address 'net.dynv6.analytify://callback?code=x&state=forged'
 find_text "Try it with sample data"
@@ -80,6 +112,11 @@ sample=$(find_text "Try it with sample data")
 adb shell input tap $sample
 find_text "Aurora, Slowly"
 picture stats
+
+# The search is another kind of field. It only offers to clear a text that has arrived in the app.
+paste_into "$(find_text "Search songs or artists")"
+adb shell input tap $(find_text "Clear search")
+find_text "Aurora, Slowly"
 
 # Back goes one page back, and the choice survives a restart.
 adb shell input tap $(find_text "History")
