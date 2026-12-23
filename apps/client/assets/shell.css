@@ -15,7 +15,8 @@
 .bottom .destination span:not(.badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bottom .destination .icon { width: 1.55rem; height: 1.55rem; }
 .bottom .destination[aria-current] { background: var(--tint); }
-.bottom .badge { position: absolute; top: .2rem; left: min(50% + .5rem, 100% - 1.35rem); }
+.bottom:has(.badge) .destination { padding-top: 1.45rem; }
+.bottom .badge { position: absolute; top: 0; left: min(50% + .5rem, 100% - 1.35rem); }
 
 .menu nav { display: grid; }
 .menu .destination { justify-content: flex-start; gap: .9rem; min-height: 3.25rem; padding-inline: .75rem; border-radius: 1rem; color: var(--text); }
