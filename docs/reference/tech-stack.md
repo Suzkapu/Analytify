@@ -17,10 +17,10 @@ These need approval with the pull request that adds them.
 | Library | Used for |
 | --- | --- |
 | `dioxus` | Interface, routing and web build |
-| `serde`, `serde_json` | Reading Spotify answers and saved preferences |
+| `serde`, `serde_json` | Reading Spotify answers, saved preferences, rankings, plays and exports |
 | `gloo-net` | Requests from the browser |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
-| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE) |
+| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files |
 | `qrcodegen` | QR code for invitations |
 | `reqwest` | Requests from the Linux and Android apps |
 | `tokio` | Waiting for the browser to come back in the apps |
@@ -46,4 +46,4 @@ The charts are drawn with RSX and CSS and need no library.
 - **GitHub Actions:** run tests and build public-project releases.
 - **Testing:** use `cargo test` and `dioxus-test` for some GUI tests. The browser automation and accessibility testing tools are not chosen yet.
 
-Notification providers and libraries still need to be evaluated. No specific chart, QR code, HTTP client, or storage library has been selected.
+Notification providers and libraries still need to be evaluated. Rankings and plays are kept without a database library, see [how data is kept](../explanation/architecture.md#how-data-is-kept).
