@@ -1,5 +1,8 @@
 /* Page heading */
-.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.page-head { display: flex; align-items: center; gap: .75rem 1rem; }
+.page-head .actions { flex: none; }
+.page-head.playlist-head { flex-wrap: wrap; }
+.playlist-head .actions { flex: 0 1 auto; }
 .page-head h1 + small { display: block; margin-top: .35rem; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .toolbar .search { flex: 1 1 15rem; }
@@ -21,17 +24,24 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 .item.active { background: var(--tint); }
 
 .tiles { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); }
-.tiles .item { display: flex; flex-direction: column; gap: .75rem; padding: .75rem; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
+.tiles .item { display: flex; flex-direction: column; gap: .75rem; padding: .75rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 .tiles .item.active { background: var(--tint); }
-.tiles .cover { width: 100%; }
+/* The picture reaches the edge of its card. */
+.tiles .item > .cover:not(.round) { width: calc(100% + 1.5rem); margin: -.75rem -.75rem 0; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) .3rem .3rem; }
+.tiles .cover.round { width: 100%; }
 .tiles .item > .entry { padding-inline: .25rem; flex: 1; align-content: start; }
 .tiles .aside { padding-inline: .25rem; }
 
-.rows { border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
-.rows .item { display: flex; align-items: center; gap: .85rem; padding: .55rem .9rem; border-bottom: 1px solid var(--divider); }
+.rows { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
+.rows .item { display: flex; align-items: center; gap: .85rem; padding: .55rem 0; margin-inline: 1rem; border-bottom: 1px solid var(--divider); }
+/* An arrow at the end of every row that opens something. */
+.rows .item:has(> button.entry, > a.entry)::after { content: ""; order: 1; flex: none; width: .5rem; height: .5rem; margin-inline: .2rem .35rem; border: solid; border-width: 2px 2px 0 0; rotate: 45deg; opacity: .85; }
+.rows .item:has(> [aria-expanded=true])::after { rotate: 135deg; }
+.expanded { order: 2; }
 .rows .item:last-child { border-bottom: 0; }
-.rows .item:first-child { border-radius: var(--radius) var(--radius) 0 0; }
-.rows .item:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.rows .item.active { margin-inline: .35rem; padding-inline: .65rem; border-radius: .9rem; }
+.panel > .rows { border: 0; background: none; }
+.panel > .rows > .item { margin-inline: 0; }
 .rows .cover { width: 3.25rem; border-radius: .55rem; }
 .rows .cover.round { border-radius: 50%; }
 .rows .entry { flex: 1 1 0; }
@@ -46,8 +56,8 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 }
 
 /* Movement */
-.movement { font-weight: 700; font-size: .875em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--quiet); }
-.movement.up, .movement.new { color: var(--accent); }
+.movement { padding: .25rem .6rem; border-radius: 1rem; background: var(--raised); font-weight: 700; font-size: .875em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--quiet); }
+.movement.up, .movement.new { color: var(--accent); background: var(--tint); }
 .flame { display: inline-flex; color: var(--accent); }
 .flame .icon { width: 1.1em; height: 1.1em; }
 @media (prefers-reduced-motion: no-preference) { .app:not(.less-motion) .flame { animation: flicker 2.4s ease-in-out 3; transform-origin: 50% 90%; } }
@@ -63,6 +73,14 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 .calendar-grid button { padding: 0; min-height: 2.6rem; border-radius: .8rem; border: 1px solid transparent; background: var(--raised); font-variant-numeric: tabular-nums; }
 .calendar-grid button:disabled { background: none; font-weight: 400; }
 .calendar-grid button[aria-pressed=true] { background: var(--fill); color: var(--on-fill); }
+.week-strip { padding: .35rem clamp(0rem, 4vw - .8rem, .75rem) .75rem; }
+.week-strip .calendar-head .anchor > button { border-color: transparent; background: none; font-size: 1.1em; }
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.week-day { flex-direction: column; gap: .1rem; min-height: 3.75rem; padding: 0; border-color: transparent; border-radius: 1rem; background: none; font-variant-numeric: tabular-nums; }
+.week-day .weekday { font-weight: 500; }
+.week-day > :last-child { display: grid; place-items: center; width: min(100%, 3.25rem); min-height: 1.9rem; border-radius: 1rem; }
+.week-day:disabled { border-color: transparent; font-weight: 400; }
+.week-day[aria-pressed=true] > :last-child { background: var(--fill); color: var(--on-fill); }
 .rank-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .rank-chart text { fill: var(--quiet); font-size: 15px; font-variant-numeric: tabular-nums; }
 .rank-chart .grid { stroke: var(--divider); }

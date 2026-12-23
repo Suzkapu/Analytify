@@ -168,7 +168,7 @@ fn liked_songs_stand_alone_above_the_filter() {
 fn library_bar_names_filter_count_and_order() {
     let bar = open("/playlists");
     let bar = bar.one(".library-bar");
-    assert_eq!(bar.text(), "Alle Playlists 9 Playlists Eigene Reihenfolge");
+    assert_eq!(bar.text(), "Alle Playlists 9 Playlists Eigene");
 }
 
 #[test]

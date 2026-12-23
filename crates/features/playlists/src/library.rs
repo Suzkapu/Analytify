@@ -58,7 +58,7 @@ impl Arrangement {
     /// Short enough for the button that opens the menu.
     pub fn short(self, l: Language) -> &'static str {
         match (self.sort, self.descending) {
-            (Sort::Custom, _) => l.t("Eigene Reihenfolge", "Custom order"),
+            (Sort::Custom, _) => l.t("Eigene", "Custom"),
             (Sort::Name, false) => "A–Z",
             (Sort::Name, true) => "Z–A",
             (Sort::Count, true) => l.t("Meiste Songs", "Most songs"),
@@ -170,13 +170,7 @@ mod tests {
         let names: Vec<_> = Arrangement::ALL.map(|a| a.short(Language::De)).to_vec();
         assert_eq!(
             names,
-            [
-                "Eigene Reihenfolge",
-                "A–Z",
-                "Z–A",
-                "Meiste Songs",
-                "Wenigste Songs"
-            ]
+            ["Eigene", "A–Z", "Z–A", "Meiste Songs", "Wenigste Songs"]
         );
         assert_eq!(Arrangement::default(), Arrangement::ALL[0]);
     }

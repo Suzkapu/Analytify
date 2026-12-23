@@ -17,8 +17,9 @@ fn ownership(o: Ownership, l: Language) -> &'static str {
 /// The full name inside the menu.
 fn arrangement_name(a: Arrangement, l: Language) -> String {
     match a.sort {
+        Sort::Custom => l.t("Eigene Reihenfolge", "Custom order").to_string(),
         Sort::Name => format!("Name {}", a.short(l)),
-        _ => a.short(l).to_string(),
+        Sort::Count => a.short(l).to_string(),
     }
 }
 

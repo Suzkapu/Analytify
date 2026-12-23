@@ -3,9 +3,14 @@
 html { font-size: 100%; -webkit-text-size-adjust: 100%; background: #1c1c1c; }
 body { margin: 0; }
 .app {
+  display: flow-root;
   --radius: 1.25rem;
   --gap: 1rem;
   --bar: 4.25rem;
+  /* One material for every card and panel, lit from the top left. */
+  --edge: color-mix(in srgb, var(--border) 30%, var(--divider));
+  --panel: linear-gradient(150deg, var(--raised), var(--surface) 55%);
+  --control: linear-gradient(180deg, var(--raised), var(--surface));
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
@@ -33,6 +38,8 @@ button:disabled { cursor: default; }
 .icon { width: 1.35em; height: 1.35em; flex: none; display: block; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .grow { flex: 1 1 auto; min-width: 0; }
+strong { font-weight: 650; }
+.quiet { color: var(--quiet); }
 .note { color: var(--quiet); font-size: .875em; }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-content: start; }
 .stack.tight { gap: .5rem; }
@@ -41,10 +48,11 @@ button:disabled { cursor: default; }
 .numbers { font-variant-numeric: tabular-nums; }
 
 /* A few slow accent dots behind everything. */
-.dots { position: fixed; inset: -4rem; z-index: -1; pointer-events: none; opacity: .5;
+.dots { position: fixed; inset: -4rem; z-index: -1; pointer-events: none; opacity: .6;
   background:
     radial-gradient(circle at 18% 22%, var(--accent) 0 1.5px, transparent 2.5px) 0 0/ 23rem 19rem,
-    radial-gradient(circle at 71% 64%, var(--accent) 0 1px, transparent 2px) 0 0/ 17rem 27rem; }
+    radial-gradient(circle at 71% 64%, var(--accent) 0 1px, transparent 2px) 0 0/ 17rem 27rem,
+    radial-gradient(circle at 44% 81%, var(--accent) 0 2px, transparent 3px) 0 0/ 41rem 33rem; }
 .dots + .dots { opacity: .28; rotate: 24deg; scale: 1.4; }
 @media (prefers-reduced-motion: no-preference) {
   .app:not(.less-motion) .dots { animation: drift 40s ease-in-out infinite alternate; }
@@ -55,8 +63,8 @@ button:disabled { cursor: default; }
 /* One glass layer per group of controls. */
 .glass, .layer, .toast {
   --glass: 78%;
-  background: color-mix(in srgb, var(--surface) var(--glass), transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--divider));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--raised) var(--glass), transparent), color-mix(in srgb, var(--surface) var(--glass), transparent) 60%);
+  border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--edge));
   box-shadow: inset 0 1px 0 var(--shine), 0 .75rem 2.25rem var(--shadow);
   backdrop-filter: blur(18px) saturate(1.3);
 }
