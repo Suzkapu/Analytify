@@ -1,5 +1,5 @@
 use crate::{League, LeagueState, Member, league::LIMITS, screen::name};
-use analytify_ui::{Confirm, Dialog, InviteLink, use_ui};
+use analytify_ui::{Confirm, Dialog, InviteLink, Language, use_ui};
 use dioxus::prelude::*;
 use std::rc::Rc;
 
@@ -121,7 +121,10 @@ pub fn Manage(league: League, invite_link: String, onclose: EventHandler<()>) ->
                 l.t("Schließen", "Close league"),
             ),
             Asking::Remove(member) => (
-                format!("{} {}", who(*member), l.t("entfernen?", "– remove?")),
+                match l {
+                    Language::De => format!("{} entfernen?", who(*member)),
+                    Language::En => format!("Remove {}?", who(*member)),
+                },
                 l.t(
                     "Laufende Picks dieser Person sammeln keine Punkte mehr.",
                     "This person’s running picks stop collecting points.",

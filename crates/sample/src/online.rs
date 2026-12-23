@@ -286,7 +286,8 @@ mod tests {
         // Some song can still be picked, otherwise the form would be a dead end.
         let sample = SampleSource::default();
         let tracks = &sample.catalogue.tracks;
-        assert!(tracks.iter().any(|t| league.check(&t.id, today).is_ok()));
+        let allowed = tracks.iter().filter(|t| league.check(&t.id, today).is_ok());
+        assert!(allowed.count() > 20);
     }
 
     #[test]

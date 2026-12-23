@@ -34,7 +34,7 @@ button:disabled { cursor: default; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .grow { flex: 1 1 auto; min-width: 0; }
 .note { color: var(--quiet); font-size: .875em; }
-.stack { display: grid; gap: var(--gap); align-content: start; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-content: start; }
 .stack.tight { gap: .5rem; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .line.between { justify-content: space-between; }
@@ -65,3 +65,4 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-transparency: reduce) {
   .app :is(.glass, .layer, .toast) { --glass: 100%; backdrop-filter: none; }
 }
+h1, h2, h3 { hyphens: auto; overflow-wrap: anywhere; }

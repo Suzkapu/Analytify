@@ -26,6 +26,10 @@ pub enum Phase {
     Spotify,
 }
 
+/// What Spotify sent back with this page load.
+#[derive(Clone)]
+pub struct SpotifyAnswer(pub Option<String>);
+
 /// Who is signed in and which source the screens read from.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Session {
@@ -58,16 +62,18 @@ impl Session {
             admin,
         });
         use_effect(move || session.count_waiting());
-        use_future(move || session.restore());
+        let SpotifyAnswer(answer) = use_context();
+        use_future(move || session.restore(answer.clone()));
         session
     }
 
-    async fn restore(mut self) {
-        if spotify::is_callback() {
-            match spotify::finish_sign_in().await {
+    async fn restore(mut self, answer: Option<String>) {
+        if let Some(answer) = answer {
+            match spotify::finish_sign_in(&answer).await {
                 Ok(()) => {
                     self.open(Phase::Spotify);
                     let destination = platform::read(Store::Tab, DESTINATION);
+                    platform::remove(Store::Tab, DESTINATION);
                     navigator().replace(destination.unwrap_or("/stats".into()));
                 }
                 Err(error) => {
@@ -75,7 +81,6 @@ impl Session {
                     navigator().replace("/");
                 }
             }
-            platform::remove(Store::Tab, DESTINATION);
         } else if spotify::has_session() {
             self.open(Phase::Spotify);
         } else if platform::read(Store::Tab, SAMPLE).is_some() {
@@ -126,15 +131,19 @@ impl Session {
 
     pub fn open_sample(self) {
         let _ = platform::write(Store::Tab, SAMPLE, "1");
+        platform::remove(Store::Tab, DESTINATION);
         self.open(Phase::Sample);
     }
 
-    /// Leaves for Spotify and remembers where the user wanted to go.
-    pub fn connect(mut self, client_id: &str) {
-        let (path, _) = platform::path_and_query();
-        if !matches!(path.as_str(), "/" | "/setup") {
-            let _ = platform::write(Store::Tab, DESTINATION, &path);
+    /// Keeps the page a signed-out visitor asked for, so that signing in leads back to it.
+    pub fn remember(self, path: &str) {
+        if matches!((self.phase)(), Phase::SignedOut(_)) {
+            let _ = platform::write(Store::Tab, DESTINATION, path);
         }
+    }
+
+    /// Leaves for Spotify.
+    pub fn connect(mut self, client_id: &str) {
         if let Err(error) = spotify::sign_in(client_id) {
             self.phase.set(Phase::SignedOut(Some(problem(error))));
         }

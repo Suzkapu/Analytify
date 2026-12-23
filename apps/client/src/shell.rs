@@ -43,7 +43,7 @@ pub fn Shell() -> Element {
     let phase = (session.phase)();
     if !matches!(phase, Phase::Sample | Phase::Spotify) {
         return rsx! {
-            Login {}
+            Locked { path }
         };
     }
     let current = feature_of(&path);
@@ -137,6 +137,16 @@ pub fn Shell() -> Element {
         if menu() {
             Menu { tabs, current, onclose: move |()| menu.set(false) }
         }
+    }
+}
+
+/// Login in place of a page, which opens after signing in.
+#[component]
+fn Locked(path: String) -> Element {
+    let session = use_context::<Session>();
+    use_effect(move || session.remember(&path));
+    rsx! {
+        Login {}
     }
 }
 

@@ -261,6 +261,14 @@ fn FriendActions(person: Person, onask: EventHandler<Asking>) -> Element {
     }
 }
 
+/// `Lena blockieren?` in German, `Block Lena?` in English.
+fn about(l: Language, person: &Person, de: &str, en: &str, end: &str) -> String {
+    match l {
+        Language::De => format!("{} {de}", person.name),
+        Language::En => format!("{en} {}{end}", person.name),
+    }
+}
+
 #[component]
 fn Question(
     question: Asking,
@@ -275,7 +283,7 @@ fn Question(
     match question {
         Asking::Block(person) => rsx! {
             Confirm {
-                title: format!("{} {}", person.name, l.t("blockieren?", "– block?")),
+                title: about(l, &person, "blockieren?", "Block", "?"),
                 text: l.t(
                     "Ihr könnt euch nicht mehr schreiben oder einladen. Alle Freigaben zwischen euch enden sofort.",
                     "You can no longer contact or invite each other. Every share between you ends now.",
@@ -287,7 +295,7 @@ fn Question(
         },
         Asking::Unblock(person) => rsx! {
             Confirm {
-                title: format!("{} {}", person.name, l.t("freigeben?", "– unblock?")),
+                title: about(l, &person, "freigeben?", "Unblock", "?"),
                 text: l.t(
                     "Anfragen sind dann wieder möglich. Freundschaft und alte Freigaben kommen nicht zurück.",
                     "Requests are possible again. The friendship and old shares do not come back.",
@@ -300,7 +308,7 @@ fn Question(
         Asking::Remove(person) => {
             let shares = social.read().shares_with(&person.id);
             rsx! {
-                Dialog { title: format!("{} {}", person.name, l.t("entfernen?", "– remove?")), onclose,
+                Dialog { title: about(l, &person, "entfernen?", "Remove", "?"), onclose,
                     if shares > 0 {
                         p {
                             {l.t("Zwischen euch gibt es noch: ", "Still between you: ")}
@@ -332,7 +340,7 @@ fn Question(
             }
         }
         Asking::Report(person) => rsx! {
-            Dialog { title: format!("{} {}", person.name, l.t("melden", "– report")), onclose,
+            Dialog { title: about(l, &person, "melden", "Report", ""), onclose,
                 label { class: "field",
                     {l.t("Was ist passiert?", "What happened?")}
                     textarea { rows: "4", maxlength: "1000", value: "{text}", oninput: move |e| text.set(e.value()) }

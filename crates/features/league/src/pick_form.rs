@@ -51,12 +51,14 @@ pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Eleme
     let mut chosen = use_signal(|| None::<Rc<Track>>);
     let songs = state.songs.read();
     let text = query();
-    let found: Vec<_> = songs
+    let mut found: Vec<_> = songs
         .iter()
         .filter(|t| !text.trim().is_empty() && matches(&text, &[&t.title, &t.artist_names()]))
-        .take(RESULTS)
         .cloned()
         .collect();
+    // Songs that can be picked come first, otherwise finding one takes many tries.
+    found.sort_by_cached_key(|t| league.check(&t.id, today).is_err());
+    found.truncate(RESULTS);
     let id = league.id.clone();
     rsx! {
         Dialog { title: l.t("Song für diese Woche", "Song for this week"), onclose,
@@ -146,6 +148,9 @@ pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Eleme
                                 },
                                 strong { "{track.title}" }
                                 small { {track.artist_names()} }
+                            }
+                            if league.check(&track.id, today).is_ok() {
+                                small { class: "accent", {l.t("passt", "allowed")} }
                             }
                         }
                     }

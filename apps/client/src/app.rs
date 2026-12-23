@@ -1,4 +1,7 @@
-use crate::{pages::Route, session::Session};
+use crate::{
+    pages::Route,
+    session::{Session, SpotifyAnswer},
+};
 use analytify_compare::CompareState;
 use analytify_core::Source;
 use analytify_history::HistoryState;
@@ -8,6 +11,7 @@ use analytify_playlists::PlaylistsState;
 use analytify_sample::SampleSource;
 use analytify_settings::AdminState;
 use analytify_social::SocialState;
+use analytify_spotify as spotify;
 use analytify_stats::StatsState;
 use analytify_ui::{Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui};
 use dioxus::prelude::*;
@@ -82,6 +86,7 @@ pub fn App() -> Element {
 /// Holds the state of all features, so that leaving a screen never loses a choice.
 #[component]
 fn Features() -> Element {
+    use_context_provider(|| SpotifyAnswer(spotify::take_answer()));
     StatsState::provide();
     HistoryState::provide();
     PlaylistsState::provide();

@@ -71,7 +71,7 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 .rank-chart .marked { stroke: var(--text); stroke-width: 3; }
 
 /* Widths chosen per feature */
-.page { width: min(100% - 2rem, 74rem); margin-inline: auto; padding: 1.25rem 0 calc(var(--bar) + 4rem); display: grid; gap: 1.1rem; align-content: start; }
+.page { width: min(100% - 2rem, 74rem); margin-inline: auto; padding: 1.25rem 0 calc(var(--bar) + 4rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-content: start; }
 .page > * { min-width: 0; }
 .page.centred { max-width: 46rem; }
 .page.centred:has(.split.open) { max-width: 74rem; }

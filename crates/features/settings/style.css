@@ -14,9 +14,9 @@
   .setting-groups { grid-template-columns: 1fr 1fr; }
   .setting-groups section:last-child { grid-column: 1/-1; }
 }
-.settings { display: grid; gap: 2rem; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
 .setting-list { display: none; }
-.setting-page { display: grid; gap: 1.1rem; min-width: 0; align-content: start; }
+.setting-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; min-width: 0; align-content: start; }
 @media (min-width: 67.5rem) {
   .settings { grid-template-columns: 17rem minmax(0, 44rem); }
   .setting-list { display: grid; gap: .15rem; align-content: start; position: sticky; top: calc(var(--bar) + 2rem); align-self: start; }

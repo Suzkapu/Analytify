@@ -26,7 +26,7 @@ analytify-stats = { path = "crates/features/stats" }
 
 # External crates. Every new entry needs approval, see docs/reference/tech-stack.md.
 base64 = "0.22"
-dioxus = { version = "0.7.9", default-features = false, features = ["macro", "html", "signals", "hooks", "router", "document"] }
+dioxus = { version = "0.7.9", default-features = false, features = ["macro", "html", "signals", "hooks", "router", "document", "mounted"] }
 gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
 js-sys = "0.3"
 qrcodegen = "1.8"

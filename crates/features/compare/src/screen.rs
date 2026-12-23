@@ -333,24 +333,6 @@ fn Build(combined: Memo<Combined>, names: [String; 2]) -> Element {
     let entries = combined.read().select(region());
     let total = entries.len();
     rsx! {
-        div { class: "build-bar glass",
-            strong { "{l.songs(draft.len())} {l.t(\"ausgewählt\", \"selected\")}" }
-            div { class: "actions",
-                button { r#type: "button", onclick: move |_| state.draft.set(None),
-                    {l.t("Abbrechen", "Cancel")}
-                }
-                button {
-                    class: "primary",
-                    r#type: "button",
-                    onclick: move |_| {
-                        let draft = state.draft.take();
-                        state.manual.set(draft);
-                        state.shown.set(STEP);
-                    },
-                    {l.t("Übernehmen", "Apply")}
-                }
-            }
-        }
         Segmented {
             label: l.t("Songs zeigen", "Show songs"),
             options: Region::ALL
@@ -386,6 +368,24 @@ fn Build(combined: Memo<Combined>, names: [String; 2]) -> Element {
             shown: (state.shown)().min(total),
             total,
             onmore: move |()| state.shown += STEP,
+        }
+        div { class: "build-bar glass",
+            strong { "{l.songs(draft.len())} {l.t(\"ausgewählt\", \"selected\")}" }
+            div { class: "actions",
+                button { r#type: "button", onclick: move |_| state.draft.set(None),
+                    {l.t("Abbrechen", "Cancel")}
+                }
+                button {
+                    class: "primary",
+                    r#type: "button",
+                    onclick: move |_| {
+                        let draft = state.draft.take();
+                        state.manual.set(draft);
+                        state.shown.set(STEP);
+                    },
+                    {l.t("Übernehmen", "Apply")}
+                }
+            }
         }
     }
 }

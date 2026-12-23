@@ -318,6 +318,10 @@ fn ShareForm() -> Element {
             }
             fieldset {
                 legend { {l.t("Was?", "What?")} }
+                Check { checked: stats, onclick: move |()| choose(Item::Stats(Period::FourWeeks)),
+                    {l.t("Meine Stats", "My stats")}
+                    small { {l.t("Gespeicherte Rankings, nie der Verlauf", "Saved rankings, never the history")} }
+                }
                 if let Some(Item::Stats(period)) = &draft.item {
                     Segmented {
                         label: l.t("Zeitraum", "Period"),
@@ -325,10 +329,6 @@ fn ShareForm() -> Element {
                         value: *period,
                         onchange: move |period| choose(Item::Stats(period)),
                     }
-                }
-                Check { checked: stats, onclick: move |()| choose(Item::Stats(Period::FourWeeks)),
-                    {l.t("Meine Stats", "My stats")}
-                    small { {l.t("Gespeicherte Rankings, nie der Verlauf", "Saved rankings, never the history")} }
                 }
                 LoadState { of: library }
                 for playlist in own {

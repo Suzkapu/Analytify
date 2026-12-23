@@ -71,7 +71,7 @@ pub fn LoginScreen(
         document::Title { "Analytify" }
         main { class: "login",
             div { class: "login-card",
-                Wordmark {}
+                h1 { Wordmark {} }
                 p {
                     {l.t(
                         "Finde heraus, was du gerade wirklich hörst.",

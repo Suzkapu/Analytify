@@ -90,8 +90,16 @@ pub fn has_session() -> bool {
     load::<Session>(SESSION).is_some()
 }
 
-pub fn is_callback() -> bool {
-    platform::path_and_query().0 == CALLBACK
+/// The answer in the address if this page load is the return from Spotify.
+///
+/// Read it before the router starts, because the router drops what it does not know. The one-time
+/// code leaves the address right away and never reaches the browser history.
+pub fn take_answer() -> Option<String> {
+    let (path, query) = platform::path_and_query();
+    (path == CALLBACK).then(|| {
+        platform::replace_path(CALLBACK);
+        query
+    })
 }
 
 /// Leaves for Spotify's own sign-in page.
@@ -133,14 +141,12 @@ fn accepted_code<'a>(pending: &PendingSignIn, query: &'a str) -> Option<&'a str>
         .flatten()
 }
 
-/// Finishes the sign-in on the return address and removes the one-time code from it.
-pub async fn finish_sign_in() -> Result<(), AuthError> {
-    let (_, query) = platform::path_and_query();
-    platform::replace_path("/");
+/// Finishes the sign-in with the answer from the return address.
+pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
     let pending: Option<PendingSignIn> = load(PENDING);
     platform::remove(Store::Tab, PENDING);
     let pending = pending.ok_or(AuthError::Cancelled)?;
-    let code = accepted_code(&pending, &query).ok_or(AuthError::Cancelled)?;
+    let code = accepted_code(&pending, answer).ok_or(AuthError::Cancelled)?;
     let answer: TokenAnswer = post_form(
         TOKEN,
         form(&[

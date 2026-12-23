@@ -9,7 +9,7 @@
 }
 .mark { display: inline-block; width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--accent); background: var(--accent); }
 .mark.second { background: none; }
-.song-sources { display: flex; flex-wrap: wrap; gap: .1rem .8rem; }
+small.song-sources { display: flex; flex-wrap: wrap; gap: .1rem .8rem; }
 
 .venn { display: grid; gap: 1rem; align-items: center; }
 .venn svg { width: min(100%, 24rem); margin-inline: auto; }

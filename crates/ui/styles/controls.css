@@ -15,7 +15,7 @@ button.primary:disabled { background: var(--raised); color: var(--quiet); box-sh
 .plain { background: none; border-color: transparent; }
 .accent { color: var(--accent); }
 .icon-button { padding: 0; width: 2.75rem; position: relative; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.actions { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .actions.end { justify-content: flex-end; }
 .text-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
 .badge {
@@ -42,9 +42,9 @@ button.primary:disabled { background: var(--raised); color: var(--quiet); box-sh
 .chip .icon { width: 1rem; height: 1rem; }
 .steps { display: inline-flex; }
 
-.field { display: grid; gap: .4rem; font-weight: 600; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; font-weight: 600; }
 .field > small { font-weight: 400; }
-input:not([type=checkbox]), textarea { width: 100%; min-height: 2.9rem; padding: .55rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); }
+input:not([type=checkbox]), textarea { width: 100%; min-width: 0; min-height: 2.9rem; padding: .55rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); }
 input::placeholder { color: var(--quiet); opacity: 1; }
 input[aria-invalid=true] { border-width: 2px; border-color: var(--accent); }
 select { appearance: none; padding-inline-end: 2.2rem;
@@ -62,7 +62,7 @@ select option { background: var(--surface); color: var(--text); }
 .wordmark svg { display: block; width: 100%; height: auto; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1.25rem; }
 .facts dt { color: var(--quiet); }
-.facts dd { font-weight: 600; text-align: end; }
+.facts dd { font-weight: 600; text-align: end; min-width: 0; overflow-wrap: anywhere; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: start; color: var(--quiet); font-weight: 500; font-size: .875em; }
 th, td { padding: .5rem .25rem; border-bottom: 1px solid var(--divider); }
