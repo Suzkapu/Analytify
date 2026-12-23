@@ -106,7 +106,7 @@ jobs:
           path: public
       - run: |
           rustup target add aarch64-linux-android
-          sdkmanager 'build-tools;35.0.0' 'platforms;android-35' 'ndk;27.2.12479018'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0' 'platforms;android-35' 'ndk;27.2.12479018'
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang" >> "$GITHUB_ENV"
       - name: Build ARM64 package
@@ -139,6 +139,7 @@ jobs:
     concurrency: obtainium-prerelease
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"'
       - name: Sign and verify exact preview package
         env:
           STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
