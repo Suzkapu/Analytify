@@ -1,0 +1,10 @@
+[package]
+name = "analytify-rules"
+description = "Rules for the GitHub workflows, checked by cargo test"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

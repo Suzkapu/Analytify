@@ -1,0 +1,94 @@
+name: Quality
+
+# Runs next to "Checks" and looks at what the compiler and the unit tests can't see.
+# Pull requests from forks start nothing here. A maintainer first brings them into a branch.
+on:
+  push:
+  schedule:
+    # New security warnings also appear while nobody pushes. Runs on main.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  dependencies:
+    name: Licences and security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash tools/install-checks.sh cargo-deny
+      - run: cargo deny --locked check
+
+  text:
+    name: Spelling and links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash tools/install-checks.sh typos lychee
+      - run: typos
+      - name: Links inside the repository
+        if: always()
+        run: lychee --offline --include-fragments --no-progress './**/*.md' './.agents/**/*.md' './.github/**/*.md'
+
+  foundation:
+    name: Every rule tested (${{ matrix.package }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Everything else builds on these. Breaking any rule in them must fail a test.
+        package: [analytify-core, analytify-rules]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash tools/install-checks.sh cargo-mutants
+      - run: cargo mutants --package "$PACKAGE" --jobs 2
+        env:
+          PACKAGE: ${{ matrix.package }}
+
+  changes:
+    name: Changed rules tested
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: bash tools/install-checks.sh cargo-mutants
+      - name: Break each changed rule and expect a failing test
+        run: |
+          git diff --merge-base origin/development HEAD > "$RUNNER_TEMP/changes.diff"
+          if [ -s "$RUNNER_TEMP/changes.diff" ]; then
+            cargo mutants --in-diff "$RUNNER_TEMP/changes.diff" --jobs 2
+          else
+            echo "Nothing differs from development."
+          fi
+
+  gate:
+    name: Quality gate
+    needs: [dependencies, text, foundation, changes]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every check has to succeed, a skipped one does not count
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do test "$result" = success; done

@@ -16,8 +16,11 @@ jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
+  quality:
+    uses: ./.github/workflows/quality.yml
+
   publish:
-    needs: checks
+    needs: [checks, quality]
     if: github.ref == 'refs/heads/main'
     environment: production
     runs-on: ubuntu-24.04
