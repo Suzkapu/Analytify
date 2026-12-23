@@ -52,7 +52,7 @@ This plan applies as long as Analytify keeps collecting from Spotify. The old se
 1. `crates/legacy/export.sql` reads the old tables and `analytify-legacy` turns them into one archive per account. Both can run as often as needed. Days that can still change wait for the next run.
 2. The new collector runs next to the old one. Overlapping plays count once, because their keys are the same.
 3. Compare both for at least two weeks. The new one must not miss a play or a day that the old one has.
-4. Stop the old service, import a last time after the end of that day, and only then plan what happens to the old database.
+4. Stop every copy of the old collector: the service `analytify-sync` and the older version that a scheduled job starts. They share one job list, so stopping only one leaves the other collecting. Check that no new rows arrive, import a last time after the end of that day, and only then plan what happens to the old database.
 
 ## How a feature works
 
