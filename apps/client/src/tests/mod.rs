@@ -1,0 +1,362 @@
+//! The screens next to the sketches on the Figma page “01 · Sketches”. Where a sketch and
+//! `docs/explanation/design.md` differ, these tests follow the document.
+
+mod page;
+
+use analytify_ui::{Density, Preferences};
+use page::{open, open_signed_out, open_with};
+
+const PAGES: [&str; 7] = [
+    "/stats",
+    "/history",
+    "/playlists",
+    "/friends",
+    "/sharing",
+    "/compare",
+    "/league",
+];
+
+fn compact(prefs: &mut Preferences) {
+    prefs.density = Density::Compact;
+}
+
+// Shell
+
+#[test]
+fn desktop_tabs_have_full_names_and_no_icons() {
+    let page = open("/stats");
+    assert_eq!(
+        page.texts(".tabs .destination"),
+        [
+            "Stats",
+            "Verlauf",
+            "Playlists",
+            "Freunde 1",
+            "Freigaben 1",
+            "Vergleich",
+            "Song League 1"
+        ]
+    );
+    assert!(page.all(".tabs svg").is_empty());
+}
+
+#[test]
+fn phone_bar_keeps_its_icons() {
+    let page = open("/stats");
+    assert_eq!(
+        page.texts(".bottom .destination"),
+        ["Stats", "Verlauf", "Playlists", "Freunde 1", "Mehr 2"]
+    );
+    assert_eq!(page.all(".bottom .destination .icon").len(), 5);
+}
+
+#[test]
+fn settings_open_with_a_gear_and_not_with_the_sliders_of_administration() {
+    let page = open("/settings");
+    let gear = page.one(".top-end path").get("d").to_string();
+    let tiles = page.all(".setting-tile");
+    let admin = tiles.last().expect("administration");
+    assert!(admin.text().starts_with("Admin-Einstellungen"));
+    assert_ne!(admin.all("path")[0].get("d"), gear);
+}
+
+#[test]
+fn headings_name_the_page_in_full() {
+    assert_eq!(open("/history").one("h1").text(), "Hörverlauf");
+    assert_eq!(open("/compare").one("h1").text(), "Playlists vergleichen");
+}
+
+#[test]
+fn heading_actions_are_round_and_end_with_view_and_bell() {
+    for path in PAGES {
+        let page = open(path);
+        let actions = page.all(".page-head .actions button");
+        for action in &actions {
+            assert!(action.get("class").contains("icon-button"), "{path}");
+            assert!(!action.get("aria-label").is_empty(), "{path}");
+        }
+        let labels: Vec<_> = actions.iter().map(|a| a.get("aria-label")).collect();
+        let [.., view, bell] = labels[..] else {
+            panic!("{path}: {labels:?}")
+        };
+        assert_eq!(view, "Ansicht", "{path}");
+        assert!(bell.starts_with("Hinweise für"), "{path}");
+    }
+}
+
+// 01 Login
+
+#[test]
+fn login_offers_connect_then_appearance() {
+    let page = open_signed_out("/");
+    let card = page.one(".login-card");
+    assert!(
+        card.text()
+            .contains("Entdecke deine Top-Songs, deinen Hörverlauf und deine Playlists.")
+    );
+    assert_eq!(card.texts(".button.primary"), ["Mit Spotify verbinden"]);
+    assert_eq!(card.texts("button.look"), ["Darstellung"]);
+    assert_eq!(card.all(".look svg").len(), 1);
+    assert_eq!(
+        card.texts(".login-links .quiet"),
+        [
+            "Mit Beispieldaten ausprobieren",
+            "Rechtliches & Datenschutz"
+        ]
+    );
+}
+
+// 02 and 14 Stats
+
+#[test]
+fn stats_starts_without_a_selection() {
+    let page = open("/stats");
+    assert!(page.all(".details").is_empty());
+    assert!(page.all(".item.active").is_empty());
+}
+
+#[test]
+fn stats_reads_category_then_dates_then_search_then_ranking() {
+    let page = open("/stats");
+    let order = [
+        page.place(".segmented.wide"),
+        page.place(".choices"),
+        page.place(".search"),
+        page.place(".ranking"),
+    ];
+    assert!(order.is_sorted(), "{order:?}");
+    assert_eq!(page.texts(".choices button"), ["14. Mai", "Vergleich"]);
+}
+
+#[test]
+fn song_details_put_the_graph_on_a_card() {
+    let page = open("/stats?open=track-1");
+    assert_eq!(page.one(".details h2").text(), "Ausgewählter Song");
+    let card = page.one(".details .chart-card");
+    assert_eq!(card.one("h3").text(), "Rangverlauf");
+    assert_eq!(card.all(".rank-chart").len(), 1);
+}
+
+// 03 History
+
+#[test]
+fn history_shows_the_week_above_search_and_plays() {
+    let page = open("/history");
+    let week = page.one(".week-strip");
+    assert_eq!(week.all(".week-day").len(), 7);
+    let latest = week.all(".week-day")[3];
+    assert_eq!(latest.text(), "Do 14");
+    let order = [
+        page.place(".week-strip"),
+        page.place(".search"),
+        page.place(".plays"),
+    ];
+    assert!(order.is_sorted(), "{order:?}");
+}
+
+// 04, 11, 15 and 16 Playlists
+
+#[test]
+fn liked_songs_stand_alone_above_the_filter() {
+    let page = open("/playlists");
+    assert!(page.one(".liked").text().starts_with("Lieblingssongs"));
+    assert!(page.place(".liked") < page.place(".library-bar"));
+    assert!(!page.one(".collection").text().contains("Lieblingssongs"));
+}
+
+#[test]
+fn library_bar_names_filter_count_and_order() {
+    let bar = open("/playlists");
+    let bar = bar.one(".library-bar");
+    assert_eq!(bar.text(), "Alle Playlists 9 Playlists Eigene Reihenfolge");
+}
+
+#[test]
+fn compact_playlists_are_rows_in_one_panel() {
+    let page = open_with("/playlists", compact);
+    assert_eq!(page.all(".collection.rows").len(), 1);
+    assert_eq!(page.all(".collection.rows .item").len(), 9);
+}
+
+// 05 Friends
+
+#[test]
+fn add_friend_stands_beside_the_contact_count() {
+    let page = open("/friends");
+    let head = page.one(".contacts .panel-head");
+    assert_eq!(head.one("h2").text(), "Freunde 4");
+    assert_eq!(head.texts("button"), ["Freund hinzufügen"]);
+}
+
+#[test]
+fn a_request_and_sent_invitations_share_one_panel() {
+    let page = open("/friends");
+    let panel = page.one(".requests");
+    assert_eq!(panel.one("h2").text(), "Offene Anfrage 1");
+    assert_eq!(panel.texts(".reply button"), ["Annehmen", "Ablehnen"]);
+    assert!(
+        panel
+            .one("details summary")
+            .text()
+            .starts_with("Gesendete Einladungen")
+    );
+    assert!(page.place(".requests") < page.place(".contacts"));
+}
+
+#[test]
+fn people_are_shown_with_their_initial() {
+    let page = open("/friends");
+    assert_eq!(page.texts(".contacts .face"), ["A", "J", "L", "T"]);
+}
+
+// 06 Sharing
+
+#[test]
+fn sharing_starts_with_its_two_actions_and_open_requests_first() {
+    let page = open("/sharing");
+    assert_eq!(page.texts(".share-actions button"), ["Teilen", "Anfragen"]);
+    let pending = page.one(".pending");
+    assert_eq!(pending.one("h2").text(), "Ausstehend 2");
+    assert!(page.place(".share-actions") < page.place(".pending"));
+    assert!(page.place(".pending") < page.place(".pair"));
+}
+
+// 07 Compare
+
+#[test]
+fn compare_switches_between_alone_and_with_others_below_the_heading() {
+    let page = open("/compare");
+    assert_eq!(page.texts(".line-tabs button"), ["Alleine", "Mit anderen"]);
+    assert!(page.place(".page-head") < page.place(".line-tabs"));
+    assert!(page.all(".page-head .line-tabs").is_empty());
+}
+
+// 08 Song League
+
+#[test]
+fn league_reads_week_recommendations_standings_then_other_leagues() {
+    let page = open("/league");
+    let order = [
+        page.place(".week-head"),
+        page.place(".recommendations"),
+        page.place(".standings"),
+        page.place(".more-leagues"),
+    ];
+    assert!(order.is_sorted(), "{order:?}");
+    assert_eq!(
+        page.one(".week-head h2").text(),
+        "Freitagsrunde · Diese Woche"
+    );
+    assert!(
+        page.one(".week-head")
+            .text()
+            .contains("Neue Runde Fr, 00:00")
+    );
+}
+
+#[test]
+fn podium_puts_the_winner_in_the_middle_with_a_step_each() {
+    let page = open("/league");
+    let steps = page.all(".podium li");
+    let classes: Vec<_> = steps.iter().map(|s| s.get("class")).collect();
+    assert_eq!(classes, ["place-1", "place-2", "place-3"]);
+    assert!(steps.iter().all(|s| s.all(".step").len() == 1));
+    assert_eq!(
+        page.one(".standings .panel-head button").text(),
+        "Alle Plätze"
+    );
+}
+
+#[test]
+fn an_invitation_waits_with_the_other_leagues() {
+    let page = open("/league");
+    let more = page.one(".more-leagues");
+    assert_eq!(more.one("h2").text(), "Weitere Ligen");
+    assert!(more.one(".invitation summary").text().contains("Bürofunk"));
+    assert_eq!(more.all(".invitation summary .badge").len(), 1);
+}
+
+// 09 and 12 Settings
+
+#[test]
+fn settings_tiles_carry_the_short_names_of_the_sketch() {
+    let page = open("/settings");
+    assert_eq!(
+        page.texts(".setting-groups h2"),
+        [
+            "Auf diesem Gerät",
+            "Konto & Dienste",
+            "Information & Verwaltung"
+        ]
+    );
+    assert_eq!(
+        page.texts(".setting-tile strong"),
+        [
+            "Darstellung",
+            "Barrierefreiheit",
+            "Konto & Verbindungen",
+            "Sync & Erfassung",
+            "Benachrichtigungen",
+            "Datenschutz & Daten",
+            "Rechtliches",
+            "Admin-Einstellungen"
+        ]
+    );
+    // The symbol of the category and the arrow.
+    assert!(
+        page.all(".setting-tile")
+            .iter()
+            .all(|t| t.all("svg").len() == 2)
+    );
+}
+
+#[test]
+fn compact_settings_are_rows_in_the_same_order() {
+    let normal = open("/settings");
+    let compact = open_with("/settings", compact);
+    assert_eq!(compact.all(".setting-tiles.rows").len(), 3);
+    assert_eq!(
+        compact.texts(".setting-tile strong"),
+        normal.texts(".setting-tile strong")
+    );
+    assert!(normal.all(".setting-tiles.rows").is_empty());
+}
+
+// 10, 13 and 17 Legal
+
+#[test]
+fn legal_topics_use_the_same_tiles_with_and_without_signing_in() {
+    for page in [
+        open_signed_out("/legal"),
+        open("/legal"),
+        open("/settings/legal"),
+    ] {
+        assert_eq!(
+            page.texts(".setting-groups h2"),
+            ["Daten & Rechte", "Über Analytify"]
+        );
+        assert_eq!(page.all(".setting-tile").len(), 7);
+        assert!(page.all(".questions").is_empty());
+    }
+}
+
+#[test]
+fn a_legal_topic_opens_in_the_list_with_its_neighbours() {
+    for path in ["/legal?topic=spotify", "/settings/legal?topic=spotify"] {
+        let page = open(path);
+        let questions = page.all(".questions details");
+        assert_eq!(questions.len(), 4, "{path}");
+        let opened: Vec<_> = questions
+            .iter()
+            .filter(|q| q.get("open") == "true")
+            .map(|q| q.one("summary").text())
+            .collect();
+        assert_eq!(opened, ["Was erfährt Spotify?"], "{path}");
+    }
+}
+
+#[test]
+fn an_unknown_legal_topic_shows_the_overview() {
+    let page = open("/legal?topic=nothing");
+    assert_eq!(page.all(".setting-tile").len(), 7);
+}

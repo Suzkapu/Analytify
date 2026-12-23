@@ -1,6 +1,8 @@
 use super::{StatsState, entry::Entry};
 use analytify_core::{Date, Movement, Period, Ranking, movements};
-use analytify_ui::{ChartPoint, Cover, Language, LoadState, RankChart, use_load, use_ui};
+use analytify_ui::{
+    ChartPoint, Cover, Language, LoadState, MovementBadge, RankChart, use_load, use_ui,
+};
 use dioxus::prelude::*;
 
 /// One song or artist: how it moved, its rank over time and when it was played.
@@ -45,6 +47,9 @@ pub fn Details(
         .into_iter()
         .flatten()
         .collect();
+    let moved = rank
+        .zip(before.as_ref())
+        .map(|(rank, before)| movements(&now, before)[rank - 1]);
     let sentence = headline(l, rank, &now, before.as_ref());
 
     let data = plays.data.read();
@@ -76,7 +81,15 @@ pub fn Details(
             }
         }
         if points.len() > 1 {
-            RankChart { points: points.clone(), marked }
+            section { class: "chart-card",
+                div { class: "line between",
+                    h3 { {l.t("Rangverlauf", "Rank over time")} }
+                    if let Some(movement) = moved {
+                        MovementBadge { movement }
+                    }
+                }
+                RankChart { points: points.clone(), marked }
+            }
         }
         dl { class: "facts",
             if let Some(album) = &entry.album {

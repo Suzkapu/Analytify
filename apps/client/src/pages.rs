@@ -26,8 +26,8 @@ pub enum Route {
         Setup {},
         #[route("/callback")]
         Callback {},
-        #[route("/legal")]
-        Legal {},
+        #[route("/legal?:topic")]
+        Legal { topic: String },
         #[layout(Shell)]
             #[route("/stats?:open")]
             Stats { open: String },
@@ -47,8 +47,8 @@ pub enum Route {
             League {},
             #[route("/settings")]
             SettingsHome {},
-            #[route("/settings/:category")]
-            Settings { category: String },
+            #[route("/settings/:category?:topic")]
+            Settings { category: String, topic: String },
             #[route("/:..path")]
             Missing { path: Vec<String> },
 }
@@ -134,7 +134,7 @@ fn Setup() -> Element {
 }
 
 #[component]
-fn Legal() -> Element {
+fn Legal(topic: String) -> Element {
     let l = use_lang();
     let leave = move || {
         if navigator().can_go_back() {
@@ -150,7 +150,7 @@ fn Legal() -> Element {
                 {l.t("Zurück", "Back")}
             }
         }
-        main { class: "page centred", LegalScreen {} }
+        main { class: "page centred", LegalScreen { topic } }
     }
 }
 
@@ -294,10 +294,10 @@ fn SettingsHome() -> Element {
 }
 
 #[component]
-fn Settings(category: String) -> Element {
+fn Settings(category: String, topic: String) -> Element {
     let session = use_context::<Session>();
     rsx! {
-        SettingsScreen { category, connection: session.connection() }
+        SettingsScreen { category, topic, connection: session.connection() }
     }
 }
 

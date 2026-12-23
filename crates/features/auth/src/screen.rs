@@ -74,8 +74,8 @@ pub fn LoginScreen(
                 h1 { Wordmark {} }
                 p {
                     {l.t(
-                        "Finde heraus, was du gerade wirklich hörst.",
-                        "Find out what you have really been listening to.",
+                        "Entdecke deine Top-Songs, deinen Hörverlauf und deine Playlists.",
+                        "Explore your top songs, listening history and playlists.",
                     )}
                 }
                 if let Some(problem) = problem {
@@ -83,22 +83,25 @@ pub fn LoginScreen(
                 }
                 if direct {
                     button { class: "primary", r#type: "button", onclick: move |_| onreconnect.call(()),
+                        Symbol { icon: Icon::ArrowOut }
                         {l.t("Mit Spotify verbinden", "Connect Spotify")}
                     }
                     Link { class: "button", to: "/setup", {l.t("Verbindung ändern", "Change connection")} }
                 } else {
                     Link { class: "button primary", to: "/setup",
+                        Symbol { icon: Icon::ArrowOut }
                         {l.t("Mit Spotify verbinden", "Connect Spotify")}
                     }
                 }
-                button { r#type: "button", onclick: move |_| onsample.call(()),
-                    {l.t("Mit Beispieldaten ausprobieren", "Try it with sample data")}
+                button { class: "look", r#type: "button", onclick: move |_| appearance.set(true),
+                    Symbol { icon: Icon::Palette }
+                    {l.t("Darstellung", "Appearance")}
                 }
                 div { class: "login-links",
-                    button { class: "plain", r#type: "button", onclick: move |_| appearance.set(true),
-                        {l.t("Darstellung", "Appearance")}
+                    button { class: "plain quiet", r#type: "button", onclick: move |_| onsample.call(()),
+                        {l.t("Mit Beispieldaten ausprobieren", "Try it with sample data")}
                     }
-                    Link { class: "text-link", to: "/legal", {l.t("Rechtliches & Datenschutz", "Legal & Privacy")} }
+                    Link { class: "text-link quiet", to: "/legal", {l.t("Rechtliches & Datenschutz", "Legal & Privacy")} }
                 }
             }
         }

@@ -102,7 +102,7 @@ pub fn RankingView(
         }
         Split {
             open: details.is_some(),
-            title: if artists { l.t("Artist", "Artist") } else { l.t("Song", "Song") },
+            title: if artists { l.t("Ausgewählter Artist", "Selected artist") } else { l.t("Ausgewählter Song", "Selected song") },
             onclose: move |()| onselect.call(None),
             list: rsx! {
                 if visible.is_empty() {

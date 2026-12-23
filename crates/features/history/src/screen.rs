@@ -1,8 +1,8 @@
 use crate::days;
 use analytify_core::{Date, PlayLog};
 use analytify_ui::{
-    Calendar, Chip, Collection, Cover, Feature, Icon, LoadState, Notice, PageHead, Popover, Row,
-    SearchField, ShowMore, Split, Symbol, use_load, use_ui,
+    Chip, Collection, Cover, Feature, LoadState, Notice, PageHead, RefreshButton, Row, SearchField,
+    ShowMore, Split, WeekStrip, use_load, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -37,7 +37,6 @@ pub fn HistoryScreen(selected: Option<String>, onselect: EventHandler<Option<Str
     let ui = use_ui();
     let l = ui.language();
     let mut state = use_context::<HistoryState>();
-    let mut calendar = use_signal(|| false);
     let log = use_load(|| (), |source, ()| source.plays());
     let data = log.data.read();
     let note = data.as_ref().map(|log| {
@@ -51,48 +50,34 @@ pub fn HistoryScreen(selected: Option<String>, onselect: EventHandler<Option<Str
 
     rsx! {
         PageHead { feature: Feature::History, note: note.unwrap_or_default(),
-            button { r#type: "button", onclick: move |_| log.retry(),
-                Symbol { icon: Icon::Refresh }
-                {l.t("Aktualisieren", "Refresh")}
-            }
+            RefreshButton { onclick: move |()| log.retry() }
         }
         if let Some(log) = data.as_ref() {
-            div { class: "toolbar",
-                Popover {
-                    class: "start",
-                    title: l.t("Zu einem Tag springen", "Go to a day"),
-                    icon: Icon::Calendar,
-                    text: (state.day)().map_or(l.t("Alle Tage", "All days").to_string(), |d| l.day(d)),
-                    open: calendar,
-                    Calendar {
-                        available: recorded_days(log),
-                        selected: (state.day)(),
-                        onselect: move |day| {
-                            state.day.set(Some(day));
-                            calendar.set(false);
-                        },
-                    }
-                    p { class: "note",
-                        {l.t(
-                            "Wählbar sind Tage mit Plays und bekannte Lücken.",
-                            "You can pick days with plays and known gaps.",
-                        )}
-                    }
+            WeekStrip {
+                title: l.t("Zu einem Tag springen", "Go to a day"),
+                available: recorded_days(log),
+                selected: (state.day)(),
+                onselect: move |day| state.day.set(day),
+                p { class: "note",
+                    {l.t(
+                        "Wählbar sind Tage mit Plays und bekannte Lücken.",
+                        "You can pick days with plays and known gaps.",
+                    )}
                 }
+            }
+            SearchField {
+                label: l.t("Song oder Artist suchen", "Search songs or artists"),
+                value: (state.query)(),
+                oninput: move |text| {
+                    state.query.set(text);
+                    state.shown.set(STEP);
+                },
                 if let Some(day) = (state.day)() {
                     Chip {
                         text: l.day(day),
                         remove: l.t("Filter entfernen", "Remove filter"),
                         onremove: move |()| state.day.set(None),
                     }
-                }
-                SearchField {
-                    label: l.t("Song oder Artist suchen", "Search songs or artists"),
-                    value: (state.query)(),
-                    oninput: move |text| {
-                        state.query.set(text);
-                        state.shown.set(STEP);
-                    },
                 }
             }
         }

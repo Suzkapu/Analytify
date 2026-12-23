@@ -7,6 +7,8 @@ mod native;
 mod pages;
 mod session;
 mod shell;
+#[cfg(test)]
+mod tests;
 
 fn main() {
     #[cfg(feature = "native")]

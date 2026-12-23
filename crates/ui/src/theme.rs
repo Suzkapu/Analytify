@@ -80,7 +80,7 @@ impl Background {
                 0x343434, 0x3d3d3d, 0x464646, 0x565656, 0xa4a4a4, 0xffffff, 0xe9e9e9,
             ],
             Self::Dark => [
-                0x151515, 0x1e1e1e, 0x292929, 0x383838, 0x838383, 0xfafafa, 0xc4c4c4,
+                0x1c1c1c, 0x262626, 0x2d2d2d, 0x3d3d3d, 0x838383, 0xfafafa, 0xc4c4c4,
             ],
             Self::Onyx => [
                 0x000000, 0x0e0e0e, 0x1a1a1a, 0x2b2b2b, 0x767676, 0xfafafa, 0xbcbcbc,
@@ -117,7 +117,7 @@ impl Theme {
         let [page, surface, raised, divider, border, text, quiet] = background.neutrals();
         let light = background == Background::Light;
         let seed = palette.seed();
-        let tint = surface.mix(seed, if light { 0.16 } else { 0.10 });
+        let tint = surface.mix(seed, if light { 0.16 } else { 0.06 });
         // Move the accent towards black or white until it is readable on every surface.
         let end = Rgb::hex(if light { 0x000000 } else { 0xffffff });
         let surfaces = [page, surface, raised, tint];
@@ -258,6 +258,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Measured in the sketches: the page, a panel on it and the brand green on both.
+    #[test]
+    fn the_starting_look_matches_the_sketches() {
+        let t = Theme::new(Palette::default(), Background::default());
+        assert_eq!(t.page.css(), "#1c1c1c");
+        assert_eq!(t.surface.css(), "#262626");
+        assert_eq!(t.accent.css(), "#1ed760");
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use crate::{Direction, Item, Person, Share, SocialState, Status, Step, friends::Face};
 use analytify_core::{Date, Owner, Period, Playlist};
 use analytify_ui::{
-    Check, Confirm, Cover, Dialog, Feature, Icon, Language, LoadState, Notice, PageHead, Segmented,
-    Symbol, use_load, use_ui,
+    Check, Confirm, Cover, Dialog, Feature, Icon, Language, LoadState, Notice, PageHead, PanelHead,
+    Segmented, Symbol, use_load, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -28,19 +28,21 @@ pub fn SharingScreen() -> Element {
         (Direction::Theirs, l.t("Mit mir geteilt", "Shared with me")),
     ];
     rsx! {
-        PageHead { feature: Feature::Sharing,
+        PageHead { feature: Feature::Sharing }
+        div { class: "share-actions",
             button {
-                class: "primary",
                 r#type: "button",
                 disabled: !has_friends,
                 onclick: move |_| state.sharing.set(Some(Default::default())),
+                Symbol { icon: Icon::Plus }
                 {l.t("Teilen", "Share")}
             }
             button {
                 r#type: "button",
                 disabled: !has_friends,
                 onclick: move |_| state.requesting.set(Some(Default::default())),
-                {l.t("Stats anfragen", "Request stats")}
+                Symbol { icon: Icon::Send }
+                {l.t("Anfragen", "Request")}
             }
         }
         if !has_friends {
@@ -50,10 +52,10 @@ pub fn SharingScreen() -> Element {
             }
         }
         if pending > 0 {
-            section { class: "stack tight",
-                h2 { {l.t("Offen", "Pending")} small { " ({pending})" } }
+            section { class: "panel pending",
+                PanelHead { title: l.t("Ausstehend", "Pending"), count: pending }
                 for share in decisions {
-                    div { key: "{share.id}", class: "panel decision",
+                    div { key: "{share.id}", class: "decision",
                         Face { person: share.person.clone() }
                         span { class: "grow",
                             strong { {question(&share, l)} }
@@ -75,7 +77,7 @@ pub fn SharingScreen() -> Element {
                     }
                 }
                 for share in waiting {
-                    div { key: "{share.id}", class: "panel decision",
+                    div { key: "{share.id}", class: "decision",
                         Face { person: share.person.clone() }
                         span { class: "grow",
                             strong { {item_name(&share.item, l)} }
@@ -97,8 +99,8 @@ pub fn SharingScreen() -> Element {
         }
         div { class: "pair",
             for (direction , title) in groups {
-                section { key: "{title}", class: "stack tight",
-                    h2 { "{title}" }
+                section { key: "{title}", class: "panel",
+                    PanelHead { title }
                     if !active.iter().any(|s| s.direction == direction) {
                         p { class: "quiet", {l.t("Nichts aktiv.", "Nothing active.")} }
                     } else {

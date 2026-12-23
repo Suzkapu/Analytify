@@ -20,9 +20,9 @@ impl Feature {
         Self::Stats,
         Self::History,
         Self::Playlists,
-        Self::Compare,
         Self::Friends,
         Self::Sharing,
+        Self::Compare,
         Self::League,
     ];
 
@@ -35,6 +35,15 @@ impl Feature {
             Self::Friends => l.t("Freunde", "Friends"),
             Self::Sharing => l.t("Freigaben", "Sharing"),
             Self::League => "Song League",
+        }
+    }
+
+    /// The heading of the page. The navigation uses the shorter name.
+    pub fn title(self, l: Language) -> &'static str {
+        match self {
+            Self::History => l.t("Hörverlauf", "Listening history"),
+            Self::Compare => l.t("Playlists vergleichen", "Compare playlists"),
+            _ => self.name(l),
         }
     }
 
