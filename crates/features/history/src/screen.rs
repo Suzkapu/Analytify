@@ -1,4 +1,4 @@
-use crate::days;
+use crate::{days, days::recorded_days};
 use analytify_core::{Date, PlayLog};
 use analytify_ui::{
     Calendar, Chip, Collection, Cover, Feature, Icon, LoadState, Notice, PageHead, Popover, Row,
@@ -113,18 +113,6 @@ pub fn HistoryScreen(selected: Option<String>, onselect: EventHandler<Option<Str
             }
         }
     }
-}
-
-fn recorded_days(log: &PlayLog) -> Vec<Date> {
-    let mut days: Vec<_> = log
-        .plays
-        .iter()
-        .map(|p| p.at.date)
-        .chain(log.gap_days())
-        .collect();
-    days.sort_unstable();
-    days.dedup();
-    days
 }
 
 #[component]

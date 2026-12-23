@@ -39,6 +39,19 @@ pub fn days(log: &PlayLog, query: &str, only: Option<Date>) -> Vec<Day> {
     out
 }
 
+/// Days with something to show, a play or a gap. Oldest first.
+pub(crate) fn recorded_days(log: &PlayLog) -> Vec<Date> {
+    let mut days: Vec<_> = log
+        .plays
+        .iter()
+        .map(|p| p.at.date)
+        .chain(log.gap_days())
+        .collect();
+    days.sort_unstable();
+    days.dedup();
+    days
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,6 +103,13 @@ mod tests {
             }],
             updated: Moment::new(Date::new(2026, 5, 14), 10, 0),
         }
+    }
+
+    #[test]
+    fn a_day_can_be_picked_if_it_has_plays_or_a_gap() {
+        let days = recorded_days(&log());
+        let days: Vec<_> = days.iter().map(|date| date.day()).collect();
+        assert_eq!(days, [11, 12, 14]);
     }
 
     #[test]
