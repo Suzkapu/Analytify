@@ -1,12 +1,12 @@
 use crate::{
     features::{STYLES, States},
     pages::Route,
+    provider,
     session::{Session, SpotifyAnswer},
 };
 use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
-use analytify_spotify as spotify;
 use analytify_ui::{Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui};
 use dioxus::prelude::*;
 
@@ -70,7 +70,7 @@ pub fn App() -> Element {
 /// Holds the state of all features, so that leaving a screen never loses a choice.
 #[component]
 fn Features() -> Element {
-    use_context_provider(|| SpotifyAnswer(spotify::take_answer()));
+    use_context_provider(|| SpotifyAnswer(provider::take_answer()));
     States::provide();
     rsx! {
         Router::<Route> {}

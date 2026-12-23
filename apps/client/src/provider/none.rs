@@ -1,0 +1,34 @@
+//! The app without a music service.
+
+use analytify_auth::Problem;
+use analytify_core::Source;
+
+pub const AVAILABLE: bool = false;
+
+pub fn source() -> Option<Source> {
+    None
+}
+pub fn take_answer() -> Option<String> {
+    None
+}
+pub fn has_session() -> bool {
+    false
+}
+pub fn saved_client_id() -> Option<String> {
+    None
+}
+pub fn redirect_address() -> String {
+    String::new()
+}
+pub fn draft() -> String {
+    String::new()
+}
+pub fn save_draft(_: &str) {}
+pub async fn sign_in(_: &str) -> Result<Option<String>, Problem> {
+    Ok(None)
+}
+pub async fn finish_sign_in(_: &str) -> Result<(), Problem> {
+    Err(Problem::Cancelled)
+}
+pub fn sign_out() {}
+pub fn forget_connection() {}

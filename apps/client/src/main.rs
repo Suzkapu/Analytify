@@ -6,6 +6,7 @@ mod features;
 #[cfg(feature = "native")]
 mod native;
 mod pages;
+mod provider;
 mod session;
 mod shell;
 

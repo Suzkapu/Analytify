@@ -39,9 +39,15 @@ An `Archive` is one account in one JSON file. It is the export, the way to anoth
 
 Saving is not switched on in the app yet. That needs the browser engine, new privacy text and a new agreement.
 
+## Work without Spotify
+
+The app must be complete without Spotify. Only `apps/client/src/provider/spotify.rs` knows `crates/spotify`. Built with `--no-default-features`, the app does not contain the crate at all, and a check builds it that way. To remove Spotify for good, delete that file, the `spotify` feature and the crate.
+
+Each source has its own area in the library and its own `Capabilities`. Analysis, friends and games are separate switches, because providers allow different things. Data of one source never fills a page of another.
+
 ## Replace the old collector
 
-The old service keeps running and keeps writing to the old tables until the new one has proven itself. Nothing in the old database is changed.
+This plan applies as long as Analytify keeps collecting from Spotify. The old service keeps running and keeps writing to the old tables until the new one has proven itself. Nothing in the old database is changed.
 
 1. `crates/legacy/export.sql` reads the old tables and `analytify-legacy` turns them into one archive per account. Both can run as often as needed. Days that can still change wait for the next run.
 2. The new collector runs next to the old one. Overlapping plays count once, because their keys are the same.

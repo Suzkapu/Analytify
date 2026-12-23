@@ -1,10 +1,9 @@
-use crate::features::States;
+use crate::{features::States, provider};
 use analytify_auth::Problem;
-use analytify_core::{Source, SourceError};
+use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
 use analytify_settings::Connection;
-use analytify_spotify::{self as spotify, AuthError, SpotifySource};
 use analytify_ui::{Ui, use_ui};
 use dioxus::prelude::*;
 
@@ -62,19 +61,19 @@ impl Session {
 
     async fn restore(mut self, answer: Option<String>) {
         if let Some(answer) = answer {
-            match spotify::finish_sign_in(&answer).await {
+            match provider::finish_sign_in(&answer).await {
                 Ok(()) => {
                     self.open(Phase::Spotify);
                     let destination = platform::read(Store::Tab, DESTINATION);
                     platform::remove(Store::Tab, DESTINATION);
                     navigator().replace(destination.unwrap_or("/stats".into()));
                 }
-                Err(error) => {
-                    self.phase.set(Phase::SignedOut(Some(problem(error))));
+                Err(problem) => {
+                    self.phase.set(Phase::SignedOut(Some(problem)));
                     navigator().replace("/");
                 }
             }
-        } else if spotify::has_session() {
+        } else if provider::has_session() {
             self.open(Phase::Spotify);
         } else if platform::read(Store::Tab, SAMPLE).is_some() {
             self.open(Phase::Sample);
@@ -90,10 +89,9 @@ impl Session {
             self.states.show_sample(self.ui.language());
         }
         self.ui.toast.set(None);
-        self.ui.source.set(match phase {
-            Phase::Spotify => Source::new(SpotifySource),
-            _ => Source::new(SampleSource::default()),
-        });
+        let live = provider::source().filter(|_| phase == Phase::Spotify);
+        let source = live.unwrap_or_else(|| Source::new(SampleSource::default()));
+        self.ui.source.set(source);
         self.phase.set(phase);
     }
 
@@ -116,16 +114,16 @@ impl Session {
     }
 
     async fn visit_spotify(mut self, client: String) {
-        match spotify::sign_in(&client).await {
+        match provider::sign_in(&client).await {
             Ok(Some(answer)) => self.restore(Some(answer)).await,
             // Nothing came back. The person can simply try again.
             Ok(None) => {}
-            Err(error) => self.phase.set(Phase::SignedOut(Some(problem(error)))),
+            Err(problem) => self.phase.set(Phase::SignedOut(Some(problem))),
         }
     }
 
     pub fn sign_out(self) {
-        spotify::sign_out();
+        provider::sign_out();
         platform::remove(Store::Tab, SAMPLE);
         self.open(Phase::SignedOut(None));
         navigator().push("/");
@@ -133,24 +131,12 @@ impl Session {
 
     pub fn connection(self) -> Connection {
         Connection {
-            client_id: spotify::saved_client_id().filter(|_| (self.phase)() == Phase::Spotify),
+            client_id: provider::saved_client_id().filter(|_| (self.phase)() == Phase::Spotify),
             sign_out: EventHandler::new(move |()| self.sign_out()),
             forget: EventHandler::new(move |()| {
-                spotify::forget_connection();
+                provider::forget_connection();
                 self.sign_out();
             }),
         }
-    }
-}
-
-fn problem(error: AuthError) -> Problem {
-    match error {
-        AuthError::InvalidId => Problem::InvalidId,
-        AuthError::Storage => Problem::Storage,
-        AuthError::Cancelled => Problem::Cancelled,
-        AuthError::Source(SourceError::Reconnect) => Problem::Expired,
-        AuthError::Source(SourceError::Busy) => Problem::Busy,
-        AuthError::Source(SourceError::Denied | SourceError::Unsupported) => Problem::Denied,
-        AuthError::Source(SourceError::Offline) => Problem::Offline,
     }
 }
