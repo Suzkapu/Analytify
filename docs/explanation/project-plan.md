@@ -91,7 +91,7 @@ The optional account can exist with both switches off. Linking a device does not
 | Collection | Account, source, purpose, scheduled window and grant revision | Retain only required job state and separately authorised credentials. Cancel future work on withdrawal. |
 | League | Membership, league time zone, round and pick. Record the source of each credited result. | Keep the favourite private to the member. Preserve scores according to the [league rules](../reference/song-league.md) and permitted retention. |
 
-Before saving any real category, specify legal basis, permitted duration, deletion, backup expiry and offline behaviour. If persistence permission is unresolved, keep that path disabled. A retention table without actual approved durations is insufficient for release.
+Before saving any real category, specify legal basis, permitted duration, deletion, backup expiry and offline behaviour. If persistence permission is unresolved, keep that path disabled. A retention table without actual approved durations is insufficient for release. The [data model](../reference/data-model.md) lists the fields for rankings and plays.
 
 ## From a click to a saved result
 

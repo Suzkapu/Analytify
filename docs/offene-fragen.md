@@ -79,7 +79,7 @@ Grundlage sind [Backend](explanation/backend.md), [Schnittstellen](reference/api
 - [ ] **SYNC-05** Wie lange soll ein Gerät offline bleiben können, bevor es beim Wiederverbinden einen vollständigen Abgleich braucht? Wie retten wir noch nicht übertragene Änderungen?
 - [ ] **SYNC-06** Zu welcher Tageszeit läuft die tägliche Erfassung? Wie oft müssen wir den Hörverlauf nachladen, damit auch bei häufigem Hören möglichst keine Lücken entstehen?
 - [ ] **SYNC-07** Wie lange bleiben automatisch erfasste Ergebnisse auf dem Server, wenn jemand Erfassung nutzt und Sync deaktiviert lässt? Was passiert nach Abholung oder Abschaltung?
-- [ ] **SYNC-08** Welche Daten aus dem alten Projekt sollen zusätzlich zu Stats und Hörverlauf übernommen werden? Kontozuordnungen, Playlists, Freigaben und Einstellungen einzeln entscheiden.
+- [x] **SYNC-08** Welche Daten aus dem alten Projekt sollen zusätzlich zu Stats und Hörverlauf übernommen werden? Kontozuordnungen, Playlists, Freigaben und Einstellungen einzeln entscheiden. **Entschieden:** nur die nötige Kontozuordnung, siehe [Import](reference/data-model.md#import-from-the-previous-app).
 - [ ] **SYNC-09 · Prüfen** Welche Altbestände existieren ausschließlich im Browser oder auf früheren Geräten? Wie belegen wir Vollständigkeit, Eigentümer, Reihenfolge und den Erhalt mehrfacher Plays nach der Migration?
 - [ ] **SYNC-10** Welches Exportformat brauchen Nutzer für einen unabhängigen lokalen Umzug? Soll ein Export auch wieder importiert werden können?
 - [ ] **SYNC-11** Soll eine selbst gehostete Instanz später direkt in der App auswählbar sein? Wie sichtbar muss der aktuell verbundene Server beim Login und vor Uploads sein?

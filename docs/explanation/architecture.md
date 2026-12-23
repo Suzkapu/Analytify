@@ -11,7 +11,7 @@ Plan for one Cargo workspace with two entry points. The client should work on it
 | `crates/core` | Shared types and Rust traits for reading data, storing it and requesting system services. |
 | `crates/ui` | Shared Dioxus components, theme roles, accessibility and common loading and error states. |
 | `crates/spotify` | Spotify authorisation, scopes, pagination, rate limits and conversion to app types. |
-| `crates/storage` | Local database, migrations, sync checkpoints and account separation. |
+| `crates/storage` | Local database, migrations, sync checkpoints and account separation. See the [data model](../reference/data-model.md). |
 | `crates/platform` | Browser and operating system adapters for login callbacks, credentials, sharing and notifications. |
 | `crates/features/` | Start with auth, stats and history. Add playlists, friends, sharing, compare, league and admin as they become relevant. |
 
