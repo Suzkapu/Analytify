@@ -77,8 +77,9 @@ impl Category {
         }
     }
 
-    /// The current value where there is one, otherwise a short description.
-    fn summary(self, prefs: &Preferences, connection: &Connection, l: Language) -> String {
+    /// The current value where there is one, otherwise a short description. `account` names the
+    /// connected service.
+    fn summary(self, prefs: &Preferences, account: &str, l: Language) -> String {
         match self {
             Self::Appearance => {
                 format!("{}, {}", prefs.palette.name(), prefs.background.name())
@@ -93,7 +94,7 @@ impl Category {
                     l.t("Angepasst", "Customised").to_string()
                 }
             }
-            Self::Account => connection.name(l).to_string(),
+            Self::Account => account.to_string(),
             Self::Sync => l.t("Aus", "Off").to_string(),
             Self::Notifications => l
                 .t("Auf diesem Gerät aus", "Off on this device")
@@ -168,7 +169,7 @@ pub fn SettingsScreen(
                                     to: format!("/settings/{}", item.slug()),
                                     icon: item.icon(),
                                     name: item.name(l),
-                                    text: item.summary(&prefs, &connection, l),
+                                    text: item.summary(&prefs, connection.name(l), l),
                                 })
                                 .collect::<Vec<_>>(),
                         }
@@ -224,6 +225,53 @@ pub fn Section(title: String, #[props(default)] scope: String, children: Element
                 }
             }
             {children}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_have_the_short_names_of_the_design() {
+        assert_eq!(
+            Category::ALL.map(|c| c.name(Language::En)),
+            [
+                "Appearance",
+                "Accessibility",
+                "Account & connections",
+                "Sync & automatic collection",
+                "Notifications",
+                "Privacy & data",
+                "Legal & Privacy",
+                "Admin settings",
+            ]
+        );
+    }
+
+    #[test]
+    fn tiles_show_the_current_value() {
+        let summary = |c: Category, prefs: &Preferences| c.summary(prefs, "Spotify", Language::En);
+        let prefs = Preferences::default();
+        assert_eq!(summary(Category::Appearance, &prefs), "Spotify, Dark");
+        assert_eq!(summary(Category::Account, &prefs), "Spotify");
+        assert_eq!(summary(Category::Sync, &prefs), "Off");
+        assert_eq!(summary(Category::Accessibility, &prefs), "System defaults");
+    }
+
+    #[test]
+    fn any_change_to_accessibility_is_noticed() {
+        let changes: [fn(&mut Preferences); 3] = [
+            |p| p.less_motion = true,
+            |p| p.glass = Glass::Off,
+            |p| p.text_size = TextSize::Large,
+        ];
+        for change in changes {
+            let mut prefs = Preferences::default();
+            change(&mut prefs);
+            let text = Category::Accessibility.summary(&prefs, "Spotify", Language::En);
+            assert_eq!(text, "Customised");
         }
     }
 }
