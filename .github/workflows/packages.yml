@@ -1,0 +1,123 @@
+name: App packages
+
+on:
+  push:
+    paths-ignore: ["docs/**", "*.md"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the finished packages as a preview release (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DX_VERSION: 0.7.12
+  DX_SHA256: 3b69ca89fee16282f3486a87e5f0fa6e2eb3e44f4fc72f0ac38dae5b86a20dcb
+  VERSION: 0.0.${{ github.run_number }}
+
+jobs:
+  linux:
+    name: Linux
+    # The oldest supported system, so that the packages also start on older distributions.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libxdo-dev xvfb xdotool imagemagick dbus-x11 file
+      - run: bash deploy/install-dx.sh
+      - run: bash deploy/linux.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux
+          path: out
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+          # Only for the test in the emulator, not published.
+          - abi: x86_64
+            target: x86_64-linux-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash deploy/install-dx.sh
+      - run: bash deploy/android.sh
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Try it in the emulator
+        if: matrix.abi == 'x86_64'
+        run: bash deploy/try-android.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: android-${{ matrix.abi }}
+          path: out
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish preview
+    needs: [linux, android]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: linux
+          path: out
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: android-arm64-v8a
+          path: out
+      - name: Sign the Android app
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$STORE" ]; then
+            echo "::error::The signing key is missing in the repository secrets. Nothing was published."
+            exit 1
+          fi
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key.jks"' EXIT
+          printf '%s' "$STORE" | base64 --decode > "$RUNNER_TEMP/key.jks"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/3* | sort -V | tail -1)
+          for apk in out/*-unsigned.apk; do
+            signed=${apk%-unsigned.apk}.apk
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/key.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$signed" "$apk"
+            "$tools/apksigner" verify --print-certs "$signed"
+            rm "$apk"
+          done
+          rm -f out/*.idsig out/*.png
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd out
+          sha256sum Analytify* > SHA256SUMS
+          gh release create "v$VERSION" Analytify* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "Preview for Android (ARM64) and Linux (x86-64). In Obtainium add this repository and include prereleases."
