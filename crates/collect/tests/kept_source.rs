@@ -267,9 +267,17 @@ fn saved_data_stays_readable_offline() {
             Some(error)
         );
     }
+    let artists = || wait(source.top_artists(Period::SixMonths, day(3)));
+    live.0.borrow_mut().error = None;
+    live.0.borrow_mut().now = at(3, 21);
+    artists().unwrap();
+    live.0.borrow_mut().error = Some(SourceError::Offline);
+    assert_eq!(artists().unwrap().entries[0].name, "Mira Vale");
+
     // Signing in again is something only the person can do, so this is never hidden.
     live.0.borrow_mut().error = Some(SourceError::Reconnect);
     assert_eq!(songs(&source, day(3)), Err(SourceError::Reconnect));
+    assert_eq!(artists().err(), Some(SourceError::Reconnect));
     assert_eq!(wait(source.plays()).err(), Some(SourceError::Reconnect));
 }
 

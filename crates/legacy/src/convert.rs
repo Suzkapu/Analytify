@@ -30,6 +30,9 @@ pub struct Report {
     pub close: usize,
 }
 
+/// Two plays of one song this close together, in milliseconds, are worth a look.
+const CLOSE: i64 = 2000;
+
 /// A list and the day it belonged to.
 type Place = (String, String, Date);
 
@@ -150,7 +153,7 @@ impl Person {
         let mut last: HashMap<&str, i64> = HashMap::new();
         for (utc_ms, song, offset_minutes) in &self.plays {
             let before = last.insert(song, *utc_ms);
-            self.report.close += usize::from(before.is_some_and(|b| utc_ms - b < 2000));
+            self.report.close += usize::from(before.is_some_and(|b| utc_ms - b < CLOSE));
             archive.plays.push(PlayRecord {
                 at: Stamp {
                     utc_ms: *utc_ms,

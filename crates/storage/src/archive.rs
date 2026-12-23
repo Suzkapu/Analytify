@@ -207,6 +207,7 @@ impl Library {
             }
         }
 
+        // An archive can be old, so it completes names but does not replace them.
         // Only descriptions that something refers to, and the albums behind the songs.
         let albums: HashSet<_> = archive
             .items
@@ -221,7 +222,7 @@ impl Library {
             used.contains(&(item.kind(), item.id()))
                 || (item.kind() == "album" && albums.contains(item.id()))
         });
-        changes.extend(self.describe(wanted.cloned().collect()).await?);
+        changes.extend(self.describe(wanted.cloned().collect(), false).await?);
 
         if self.allows_plays() {
             let known = self.saved_coverage().await?;

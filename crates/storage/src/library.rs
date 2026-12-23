@@ -158,7 +158,12 @@ impl Library {
     }
 
     /// Adds new descriptions and completes the ones that are already there.
-    pub(crate) async fn describe(&self, items: Vec<Item>) -> Result<Vec<Change>, StoreError> {
+    /// `current` says whether these are newer than the saved ones.
+    pub(crate) async fn describe(
+        &self,
+        items: Vec<Item>,
+        current: bool,
+    ) -> Result<Vec<Change>, StoreError> {
         let mut wanted: BTreeMap<String, Item> = BTreeMap::new();
         for item in items {
             let key = key::item(item.kind(), item.id());
@@ -173,7 +178,8 @@ impl Library {
         let mut changes = Vec::new();
         for ((key, item), saved) in wanted.into_iter().zip(saved) {
             let item = match &saved {
-                Some(text) => item.over(from_text(&key, text)?),
+                Some(text) if current => item.over(from_text(&key, text)?),
+                Some(text) => from_text::<Item>(&key, text)?.over(item),
                 None => item,
             };
             let text = to_text(&item);
@@ -255,7 +261,7 @@ impl Library {
             debug_assert_eq!(last.basis, new.basis);
             return Ok(Kept::Already);
         }
-        let mut changes = self.describe(items).await?;
+        let mut changes = self.describe(items, true).await?;
         changes.push(Change::Put(key, to_text(&new)));
         self.commit(changes).await?;
         Ok(Kept::Saved)
@@ -428,7 +434,7 @@ impl Library {
                 changes.push(Change::Put(key, to_text(&record)));
             }
         }
-        changes.extend(self.describe(items).await?);
+        changes.extend(self.describe(items, true).await?);
         let known = self.saved_coverage().await?;
         let mut all = known.clone();
         all.extend(log.coverage.iter().map(|range| CoverageRecord {

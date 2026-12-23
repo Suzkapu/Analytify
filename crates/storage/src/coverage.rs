@@ -13,9 +13,7 @@ fn joined(mut ranges: Vec<CoverageRecord>) -> Vec<CoverageRecord> {
     for range in ranges {
         match out.last_mut() {
             Some(last) if range.from.utc_ms <= last.to.utc_ms => {
-                if range.to.utc_ms > last.to.utc_ms {
-                    last.to = range.to;
-                }
+                last.to = std::cmp::max_by_key(range.to, last.to, |end| end.utc_ms);
             }
             _ => out.push(range),
         }

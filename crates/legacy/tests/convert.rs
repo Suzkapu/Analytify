@@ -116,12 +116,13 @@ fn an_empty_day_is_filled_from_the_older_table() {
         snapshot("2026-05-03", &[]),
         history(3, 18, 30, &["b"]),
         snapshot("2026-05-04", &[]),
+        snapshot("2026-05-05", &[]),
     ]);
     assert_eq!(
         days(&archive),
         [day("2026-05-03", Precision::Exact, &["b"])]
     );
-    assert_eq!((report.filled, report.empty), (1, 1));
+    assert_eq!((report.filled, report.empty), (1, 2));
 }
 
 #[test]
@@ -154,6 +155,47 @@ fn a_list_with_missing_places_is_reported_and_not_guessed() {
     let (archive, report) = run(&[hole, twice]);
     assert!(archive.rankings.is_empty());
     assert_eq!(report.broken, 2);
+}
+
+#[test]
+fn every_period_and_both_lists_arrive() {
+    let rows = [
+        snapshot("2026-05-03", &["a"]),
+        snapshot("2026-05-03", &["a"]).replace("short_term", "medium_term"),
+        snapshot("2026-05-03", &["mira"])
+            .replace("songs", "artists")
+            .replace("short_term", "long_term"),
+        // Another profile of the same person has the same list.
+        snapshot("2026-05-03", &["a"]),
+    ];
+    let (archive, report) = run(&rows);
+    let found = archive.rankings.iter();
+    let found: Vec<_> = found
+        .map(|r| (r.list.as_str(), r.period.as_str()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("artists", "1-year"),
+            ("songs", "4-weeks"),
+            ("songs", "6-months")
+        ]
+    );
+    assert_eq!((report.rankings, report.differing, report.empty), (3, 0, 0));
+}
+
+#[test]
+fn an_older_list_with_holes_is_broken_too() {
+    let hole = history(3, 18, 30, &["a", "b"]).replace("[2,", "[4,");
+    let again = history(4, 18, 30, &["a", "b"]).replace("[1,", "[0,");
+    assert_eq!(run(&[hole, again]).1.broken, 2);
+}
+
+#[test]
+fn close_means_less_than_two_seconds() {
+    let at = |ms: i64| play("a", 1_777_788_000_000 + ms);
+    assert_eq!(run(&[at(0), at(1999)]).1.close, 1);
+    assert_eq!(run(&[at(0), at(2000)]).1.close, 0);
 }
 
 #[test]

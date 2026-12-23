@@ -81,6 +81,11 @@ fn replay(bytes: &[u8]) -> Result<(memory::Map, u64), StoreError> {
     Ok((map, length))
 }
 
+/// Whether at least half of a file that is worth the effort can be outdated.
+fn is_wasteful(length: u64, compact: u64) -> bool {
+    length > CLEAN_UP_FROM.max(compact * 2)
+}
+
 /// Makes the name of a new or replaced file survive a power cut as well.
 fn sync_folder(path: &Path) {
     #[cfg(unix)]
@@ -144,7 +149,7 @@ impl State {
         }
         self.length += line.len() as u64;
         memory::apply(&mut self.map, changes);
-        if self.length > CLEAN_UP_FROM.max(self.compact * 2) {
+        if is_wasteful(self.length, self.compact) {
             // The data is safe either way. A failed clean-up is simply tried again later.
             let _ = self.clean_up();
         }
@@ -269,6 +274,15 @@ mod tests {
         let error = FileEngine::open(place.file()).err();
         assert_eq!(error, Some(StoreError::Damaged("line 1".into())));
         assert_eq!(fs::read(place.file()).unwrap(), bytes);
+    }
+
+    #[test]
+    fn cleaning_up_waits_until_it_is_worth_it() {
+        let (small, large) = (CLEAN_UP_FROM / 4, CLEAN_UP_FROM * 4);
+        assert!(!is_wasteful(CLEAN_UP_FROM, small));
+        assert!(is_wasteful(CLEAN_UP_FROM + 1, small));
+        assert!(!is_wasteful(large * 2, large));
+        assert!(is_wasteful(large * 2 + 1, large));
     }
 
     #[test]

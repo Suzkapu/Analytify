@@ -285,6 +285,8 @@ fn removed_records_stay_removed() {
 
     let id = wait(library.plays(at(4, 0))).unwrap().plays[0].id.clone();
     wait(library.remove_play(&id, at(4, 0))).unwrap();
+    let left = wait(library.plays(at(4, 0))).unwrap().plays;
+    assert_eq!((left.len(), left[0].track.id.as_str()), (1, "a"));
     let day = Date::new(2026, 5, 3);
     wait(library.remove_day(List::Songs, Period::FourWeeks, day, at(4, 0))).unwrap();
 
@@ -310,7 +312,13 @@ fn removals_reach_other_devices_and_touch_nothing_else() {
     let day = Date::new(2026, 5, 3);
     wait(here.remove_day(List::Songs, Period::FourWeeks, day, at(4, 0))).unwrap();
     let mut archive = wait(here.export()).unwrap();
-    for bad in ["item/song/b", "coverage", "", "ranking/"] {
+    for bad in [
+        "item/song/b",
+        "coverage/play",
+        "",
+        "ranking/",
+        "x/2026-05-04/y/z",
+    ] {
         archive.deleted.push(DeletionRecord {
             record: bad.into(),
             at_ms: 0,
@@ -319,6 +327,7 @@ fn removals_reach_other_devices_and_touch_nothing_else() {
     wait(there.import(archive)).unwrap();
     assert!(songs_of(&there, 3).is_empty());
     assert_eq!(songs_of(&there, 4), ["b"]);
+    assert_eq!(wait(there.export()).unwrap().deleted.len(), 1);
     let left = wait(there.songs(Period::FourWeeks, Date::new(2026, 5, 4))).unwrap();
     assert_eq!(left.unwrap().entries[0].title, "Song b");
 }
@@ -355,7 +364,9 @@ fn an_export_moves_everything_and_can_be_imported_twice() {
     let covered = range(at(3, 0), at(3, 10), CoverageResult::Recorded);
     let log = PlayLog::new(vec![play("c", at(3, 8))], vec![covered], at(3, 10));
     wait(here.keep_plays(&log, Origin::Server)).unwrap();
-    let text = wait(here.export()).unwrap().to_text();
+    let exported = wait(here.export()).unwrap();
+    assert_eq!(exported.coverage.len(), 1);
+    let text = exported.to_text();
 
     let there = library();
     let first = wait(there.import(Archive::parse(&text).unwrap())).unwrap();
@@ -364,6 +375,92 @@ fn an_export_moves_everything_and_can_be_imported_twice() {
     let second = wait(there.import(Archive::parse(&text).unwrap())).unwrap();
     assert_eq!((second.rankings, second.plays, second.already), (0, 0, 2));
     assert_eq!(wait(there.export()).unwrap().to_text(), text);
+}
+
+#[test]
+fn an_import_completes_descriptions_but_never_brings_old_names_back() {
+    let (old, here) = (library(), library());
+    keep(&old, &ranking(at(1, 8), &["a"]));
+    let mut archive = wait(old.export()).unwrap();
+    for item in &mut archive.items {
+        if let Item::Song(song) = item {
+            song.title = "Old name".into();
+            song.isrc = Some("XX1".into());
+        }
+    }
+    archive.items.push(Item::Album(AlbumRecord {
+        id: "nobody-needs-this".into(),
+        ..Default::default()
+    }));
+    keep(&here, &ranking(at(3, 8), &["a"]));
+    let before = wait(here.export()).unwrap().items.len();
+    wait(here.import(archive)).unwrap();
+    let songs = wait(here.export()).unwrap().items;
+    assert_eq!(songs.len(), before);
+    let song = songs.iter().find_map(|item| match item {
+        Item::Song(song) => Some((song.title.as_str(), song.isrc.as_deref())),
+        _ => None,
+    });
+    assert_eq!(song, Some(("Song a", Some("XX1"))));
+}
+
+#[test]
+fn a_new_name_replaces_the_old_one_everywhere() {
+    let library = library();
+    let mut old = ranking(at(1, 8), &["a"]);
+    Rc::make_mut(&mut old.entries[0]).title = "Old name".into();
+    keep(&library, &old);
+    keep(&library, &ranking(at(3, 8), &["a"]));
+    let first = wait(library.songs(Period::FourWeeks, Date::new(2026, 5, 1))).unwrap();
+    assert_eq!(first.unwrap().entries[0].title, "Song a");
+}
+
+#[test]
+fn the_first_record_notes_the_format() {
+    let engine = Rc::new(MemoryEngine::default());
+    let library = library_on(&engine, "me", ALLOWED);
+    let format = || wait(engine.read(vec!["format".into()])).unwrap();
+    assert_eq!(format(), [None]);
+    keep(&library, &ranking(at(3, 8), &["a"]));
+    assert_eq!(format(), [Some("1".into())]);
+}
+
+#[test]
+fn a_lost_description_does_not_hide_the_list() {
+    let engine = Rc::new(MemoryEngine::default());
+    let library = library_on(&engine, "me", ALLOWED);
+    keep(&library, &ranking(at(3, 8), &["a", "b"]));
+    let artist = Artist {
+        id: "mira".into(),
+        name: "Mira Vale".into(),
+        genres: None,
+        art: Art::default(),
+        url: None,
+    };
+    let artists = Ranking {
+        period: Period::FourWeeks,
+        captured: at(3, 8),
+        source: SourceId::Spotify,
+        completeness: Completeness::Complete,
+        basis: Basis::Reported,
+        entries: vec![Rc::new(artist)],
+    };
+    wait(library.keep_artists(&artists, Origin::Device)).unwrap();
+    let keys = wait(engine.keys(String::new())).unwrap();
+    let lost = keys.into_iter().filter(|key| key.contains("/item/"));
+    wait(engine.commit(lost.map(Change::Remove).collect())).unwrap();
+
+    let day = Date::new(2026, 5, 3);
+    let songs = wait(library.songs(Period::FourWeeks, day))
+        .unwrap()
+        .unwrap();
+    let shown: Vec<_> = songs.entries.iter().map(|t| (&*t.id, &*t.title)).collect();
+    assert_eq!(shown, [("a", "a"), ("b", "b")]);
+    let artists = wait(library.artists(Period::FourWeeks, day))
+        .unwrap()
+        .unwrap();
+    let artist = &artists.entries[0];
+    assert_eq!((&*artist.id, &*artist.name), ("mira", "mira"));
 }
 
 #[test]

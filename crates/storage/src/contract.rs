@@ -77,3 +77,32 @@ pub async fn check(engine: &dyn Engine) -> Result<(), StoreError> {
     assert_eq!(engine.keys(String::new()).await?.len(), 6);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{MemoryEngine, Task};
+
+    /// Confirms everything and keeps nothing.
+    struct Forgetful(MemoryEngine);
+    impl Engine for Forgetful {
+        fn read(&self, keys: Vec<String>) -> Task<'_, Vec<Option<String>>> {
+            self.0.read(keys)
+        }
+        fn keys(&self, prefix: String) -> Task<'_, Vec<String>> {
+            self.0.keys(prefix)
+        }
+        fn scan(&self, prefix: String) -> Task<'_, Vec<(String, String)>> {
+            self.0.scan(prefix)
+        }
+        fn commit(&self, _: Vec<Change>) -> Task<'_, ()> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "left")]
+    fn the_checks_notice_an_engine_that_loses_data() {
+        let _ = now(check(&Forgetful(MemoryEngine::default())));
+    }
+}

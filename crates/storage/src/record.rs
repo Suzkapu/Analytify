@@ -371,24 +371,44 @@ mod tests {
         assert_eq!(song.isrc.as_deref(), Some("ATX012600001"));
         assert_eq!(song.album.as_deref(), Some("a1"));
 
-        let artist = |genres: Option<Vec<String>>, picture: Option<&str>| {
-            Item::Artist(ArtistRecord {
-                genres,
-                picture: picture.map(Into::into),
-                ..Default::default()
-            })
+        // Everything the older one knows stays if the newer one has nothing to say.
+        let known = || Some("known".to_string());
+        let album = AlbumRecord {
+            released: known(),
+            total: Some(8),
+            picture: known(),
+            url: known(),
+            ..Default::default()
         };
-        let both = artist(Some(vec![]), None).over(artist(Some(vec!["pop".into()]), Some("p")));
-        assert_eq!(both, artist(Some(vec![]), Some("p")));
-
-        let album = |total, released: Option<&str>| {
-            Item::Album(AlbumRecord {
-                total,
-                released: released.map(Into::into),
-                ..Default::default()
-            })
+        let artist = ArtistRecord {
+            genres: Some(vec!["pop".into()]),
+            picture: known(),
+            url: known(),
+            ..Default::default()
         };
-        let both = album(Some(9), None).over(album(Some(8), Some("2024-01-01")));
-        assert_eq!(both, album(Some(9), Some("2024-01-01")));
+        let song = SongRecord {
+            album: known(),
+            url: known(),
+            isrc: known(),
+            ..Default::default()
+        };
+        for (old, empty) in [
+            (Item::Album(album), Item::Album(Default::default())),
+            (Item::Artist(artist), Item::Artist(Default::default())),
+            (Item::Song(song), Item::Song(Default::default())),
+        ] {
+            assert_eq!(empty.clone().over(old.clone()), old);
+            assert_eq!(old.clone().over(empty), old);
+        }
+        // An empty list of genres is an answer.
+        let none = Item::Artist(ArtistRecord {
+            genres: Some(vec![]),
+            ..Default::default()
+        });
+        let some = Item::Artist(ArtistRecord {
+            genres: Some(vec!["pop".into()]),
+            ..Default::default()
+        });
+        assert_eq!(none.clone().over(some), none);
     }
 }
