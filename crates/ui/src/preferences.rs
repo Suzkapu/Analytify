@@ -1,0 +1,411 @@
+use crate::{Background, Language, Palette};
+use analytify_core::Capabilities;
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use std::collections::BTreeMap;
+
+/// A destination in the navigation. The names are saved, so never rename one.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Serialize, Deserialize)]
+pub enum Feature {
+    Stats,
+    History,
+    Playlists,
+    Compare,
+    Friends,
+    Sharing,
+    League,
+}
+
+impl Feature {
+    pub const ALL: [Self; 7] = [
+        Self::Stats,
+        Self::History,
+        Self::Playlists,
+        Self::Compare,
+        Self::Friends,
+        Self::Sharing,
+        Self::League,
+    ];
+
+    pub fn name(self, l: Language) -> &'static str {
+        match self {
+            Self::Stats => "Stats",
+            Self::History => l.t("Verlauf", "History"),
+            Self::Playlists => "Playlists",
+            Self::Compare => l.t("Vergleich", "Compare"),
+            Self::Friends => l.t("Freunde", "Friends"),
+            Self::Sharing => l.t("Freigaben", "Sharing"),
+            Self::League => "Song League",
+        }
+    }
+
+    pub fn path(self) -> &'static str {
+        match self {
+            Self::Stats => "/stats",
+            Self::History => "/history",
+            Self::Playlists => "/playlists",
+            Self::Compare => "/compare",
+            Self::Friends => "/friends",
+            Self::Sharing => "/sharing",
+            Self::League => "/league",
+        }
+    }
+
+    /// Destinations the source can't fill are not shown at all.
+    pub fn available(self, can: Capabilities) -> bool {
+        match self {
+            Self::Stats => true,
+            Self::History => can.history,
+            Self::Playlists => can.playlists,
+            Self::Compare => can.playlists && can.analysis,
+            Self::Friends | Self::Sharing | Self::League => can.online,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Density {
+    #[default]
+    Normal,
+    Compact,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Width {
+    #[default]
+    Auto,
+    Centred,
+    Full,
+    TwoColumns,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum Glass {
+    #[default]
+    Full,
+    Soft,
+    Off,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum TextSize {
+    #[default]
+    Normal,
+    Large,
+    Larger,
+}
+
+/// Which earlier ranking Stats opens with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum CompareStart {
+    #[default]
+    Off,
+    Previous,
+    WeekEarlier,
+    MonthEarlier,
+}
+
+/// The layout choice for one feature. `density: None` follows the device default.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Layout {
+    #[serde(deserialize_with = "known_or_default")]
+    pub density: Option<Density>,
+    #[serde(deserialize_with = "known_or_default")]
+    pub width: Width,
+}
+
+/// Everything one device remembers about how Analytify looks and behaves.
+/// Missing or unknown values fall back to the default, so older and newer versions can read it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    /// `None` follows the device.
+    #[serde(deserialize_with = "known_or_default")]
+    pub language: Option<Language>,
+    #[serde(deserialize_with = "known_or_default")]
+    pub palette: Palette,
+    #[serde(deserialize_with = "known_or_default")]
+    pub background: Background,
+    /// Switch between the two backgrounds below together with the system.
+    pub follow_system: bool,
+    #[serde(deserialize_with = "known_or_default")]
+    pub day_background: Background,
+    #[serde(deserialize_with = "known_or_default")]
+    pub night_background: Background,
+    #[serde(deserialize_with = "known_or_default")]
+    pub density: Density,
+    #[serde(deserialize_with = "known_layouts")]
+    pub layouts: BTreeMap<Feature, Layout>,
+    /// Order of the tabs on wide screens.
+    #[serde(deserialize_with = "known_items")]
+    pub tabs: Vec<Feature>,
+    /// The four places before “More” on narrow screens.
+    #[serde(deserialize_with = "known_items")]
+    pub shortcuts: Vec<Feature>,
+    #[serde(deserialize_with = "known_or_default")]
+    pub compare_start: CompareStart,
+    #[serde(deserialize_with = "known_or_default")]
+    pub glass: Glass,
+    #[serde(deserialize_with = "known_or_default")]
+    pub text_size: TextSize,
+    pub less_motion: bool,
+    pub dots: bool,
+    /// Features whose alerts are muted on this device.
+    #[serde(deserialize_with = "known_items")]
+    pub muted: Vec<Feature>,
+    /// Single events that are switched off, by stable name.
+    pub silent_events: Vec<String>,
+    /// The league that opens first.
+    pub favourite_league: Option<String>,
+    /// Manual order of the playlist library, as playlist IDs.
+    pub playlist_order: Vec<String>,
+}
+
+pub const SHORTCUTS: usize = 4;
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            language: None,
+            palette: Palette::Spotify,
+            background: Background::Dark,
+            follow_system: false,
+            day_background: Background::Light,
+            night_background: Background::Dark,
+            density: Density::Normal,
+            layouts: BTreeMap::new(),
+            tabs: Feature::ALL.to_vec(),
+            shortcuts: vec![
+                Feature::Stats,
+                Feature::History,
+                Feature::Playlists,
+                Feature::Friends,
+            ],
+            compare_start: CompareStart::Off,
+            glass: Glass::Full,
+            text_size: TextSize::Normal,
+            less_motion: false,
+            dots: true,
+            muted: Vec::new(),
+            silent_events: Vec::new(),
+            favourite_league: None,
+            playlist_order: Vec::new(),
+        }
+    }
+}
+
+impl Preferences {
+    /// Reads saved preferences. Anything unreadable becomes the default.
+    pub fn parse(text: &str) -> Self {
+        serde_json::from_str(text).unwrap_or_default()
+    }
+
+    pub fn to_text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+
+    pub fn layout(&self, feature: Feature) -> Layout {
+        self.layouts.get(&feature).copied().unwrap_or_default()
+    }
+
+    pub fn density_of(&self, feature: Feature) -> Density {
+        self.layout(feature).density.unwrap_or(self.density)
+    }
+
+    pub fn active_background(&self, system_is_dark: bool) -> Background {
+        match (self.follow_system, system_is_dark) {
+            (false, _) => self.background,
+            (true, true) => self.night_background,
+            (true, false) => self.day_background,
+        }
+    }
+
+    /// Tabs in the chosen order. A feature that is new since the last save goes to the end.
+    pub fn ordered_tabs(&self) -> Vec<Feature> {
+        complete(&self.tabs)
+    }
+
+    /// Splits the destinations into the bottom bar and the rest under “More”.
+    pub fn mobile_split(&self, can: Capabilities) -> (Vec<Feature>, Vec<Feature>) {
+        let all: Vec<_> = complete(&self.shortcuts)
+            .into_iter()
+            .filter(|f| f.available(can))
+            .collect();
+        // Without a rest there is no need for “More”, so its place is free.
+        let places = if all.len() <= SHORTCUTS + 1 {
+            all.len()
+        } else {
+            SHORTCUTS
+        };
+        let (bar, more) = all.split_at(places);
+        (bar.to_vec(), more.to_vec())
+    }
+
+    pub fn is_muted(&self, feature: Feature) -> bool {
+        self.muted.contains(&feature)
+    }
+
+    /// Muting keeps the single event choices, so turning alerts back on restores them.
+    pub fn set_muted(&mut self, feature: Feature, muted: bool) {
+        self.muted.retain(|f| *f != feature);
+        if muted {
+            self.muted.push(feature);
+        }
+    }
+
+    pub fn event_on(&self, event: &str) -> bool {
+        !self.silent_events.iter().any(|e| e == event)
+    }
+
+    pub fn set_event(&mut self, event: &str, on: bool) {
+        self.silent_events.retain(|e| e != event);
+        if !on {
+            self.silent_events.push(event.into());
+        }
+    }
+}
+
+/// Moves one entry by one place. Does nothing at the ends.
+pub fn shift<T>(list: &mut [T], index: usize, down: bool) {
+    let target = if down {
+        index + 1
+    } else {
+        index.wrapping_sub(1)
+    };
+    if index < list.len() && target < list.len() {
+        list.swap(index, target);
+    }
+}
+
+fn complete(saved: &[Feature]) -> Vec<Feature> {
+    let mut out: Vec<Feature> = Vec::new();
+    for feature in saved.iter().chain(&Feature::ALL) {
+        if !out.contains(feature) {
+            out.push(*feature);
+        }
+    }
+    out
+}
+
+fn known<T: DeserializeOwned>(value: serde_json::Value) -> Option<T> {
+    serde_json::from_value(value).ok()
+}
+
+fn known_or_default<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(
+    input: D,
+) -> Result<T, D::Error> {
+    Ok(known(serde_json::Value::deserialize(input)?).unwrap_or_default())
+}
+
+fn known_items<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<Feature>, D::Error> {
+    let items = Vec::<serde_json::Value>::deserialize(input)?;
+    Ok(items.into_iter().filter_map(known).collect())
+}
+
+fn known_layouts<'de, D: Deserializer<'de>>(
+    input: D,
+) -> Result<BTreeMap<Feature, Layout>, D::Error> {
+    let items = BTreeMap::<String, serde_json::Value>::deserialize(input)?;
+    Ok(items
+        .into_iter()
+        .filter_map(|(key, value)| Some((known(key.into())?, known(value)?)))
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EVERYTHING: Capabilities = Capabilities {
+        history: true,
+        playlists: true,
+        saved_rankings: true,
+        analysis: true,
+        online: true,
+    };
+
+    #[test]
+    fn saved_preferences_come_back_unchanged() {
+        let mut prefs = Preferences {
+            palette: Palette::Iris,
+            language: Some(Language::De),
+            ..Default::default()
+        };
+        let layout = Layout {
+            density: Some(Density::Compact),
+            width: Width::TwoColumns,
+        };
+        prefs.layouts.insert(Feature::Friends, layout);
+        assert_eq!(Preferences::parse(&prefs.to_text()), prefs);
+    }
+
+    #[test]
+    fn unknown_values_do_not_lose_the_rest() {
+        let prefs = Preferences::parse(
+            r#"{"palette":"Ocean","background":"Neon","tabs":["League","Podcasts"],"layouts":{"Podcasts":{},"Stats":{"width":"Full"}},"later":1}"#,
+        );
+        assert_eq!(prefs.palette, Palette::Ocean);
+        assert_eq!(prefs.background, Background::Dark);
+        assert_eq!(prefs.layout(Feature::Stats).width, Width::Full);
+        assert_eq!(prefs.ordered_tabs()[..2], [Feature::League, Feature::Stats]);
+        assert_eq!(prefs.ordered_tabs().len(), Feature::ALL.len());
+        assert_eq!(Preferences::parse("broken"), Preferences::default());
+    }
+
+    #[test]
+    fn a_feature_choice_survives_changes_to_the_default() {
+        let mut prefs = Preferences::default();
+        let layout = Layout {
+            density: Some(Density::Compact),
+            ..Default::default()
+        };
+        prefs.layouts.insert(Feature::Friends, layout);
+        for density in [Density::Compact, Density::Normal] {
+            prefs.density = density;
+            assert_eq!(prefs.density_of(Feature::Friends), Density::Compact);
+            assert_eq!(prefs.density_of(Feature::Stats), density);
+        }
+    }
+
+    #[test]
+    fn every_destination_is_reachable_on_a_phone() {
+        let mut prefs = Preferences {
+            shortcuts: vec![Feature::League, Feature::Stats],
+            ..Default::default()
+        };
+        let (bar, more) = prefs.mobile_split(EVERYTHING);
+        assert_eq!(bar[..2], [Feature::League, Feature::Stats]);
+        assert_eq!((bar.len(), more.len()), (4, 3));
+
+        prefs.shortcuts = Preferences::default().shortcuts;
+        let small = Capabilities {
+            history: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            prefs.mobile_split(small),
+            (vec![Feature::Stats, Feature::History], vec![])
+        );
+    }
+
+    #[test]
+    fn muting_keeps_the_event_choices() {
+        let mut prefs = Preferences::default();
+        prefs.set_event("friends.accepted", false);
+        prefs.set_muted(Feature::Friends, true);
+        prefs.set_muted(Feature::Friends, false);
+        assert!(!prefs.event_on("friends.accepted"));
+        assert!(prefs.event_on("friends.request"));
+        assert!(!prefs.is_muted(Feature::Friends));
+    }
+
+    #[test]
+    fn shifting_stops_at_the_ends() {
+        let mut list = [1, 2, 3];
+        shift(&mut list, 0, false);
+        shift(&mut list, 2, true);
+        assert_eq!(list, [1, 2, 3]);
+        shift(&mut list, 0, true);
+        assert_eq!(list, [2, 1, 3]);
+    }
+}

@@ -1,0 +1,274 @@
+//! Sign-in with PKCE. The app never sees a password and never asks for a client secret.
+
+use crate::http::{form, get, post_form, query_value};
+use analytify_core::SourceError;
+use analytify_platform as platform;
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use platform::Store;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use sha2::{Digest, Sha256};
+
+const TOKEN: &str = "https://accounts.spotify.com/api/token";
+const SCOPES: &str =
+    "user-top-read user-read-recently-played playlist-read-private user-library-read";
+const CALLBACK: &str = "/callback";
+
+const CLIENT: &str = "spotify.client";
+const DRAFT: &str = "spotify.draft";
+const PENDING: &str = "spotify.pending";
+const SESSION: &str = "spotify.session";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AuthError {
+    /// The ID does not look like one from the dashboard.
+    InvalidId,
+    /// The browser blocks storage, so the sign-in could not be continued after the return.
+    Storage,
+    /// The user cancelled, or the return does not belong to a sign-in started in this tab.
+    Cancelled,
+    Source(SourceError),
+}
+
+/// The client ID while it is being typed. Survives leaving the page for the dashboard.
+pub type Draft = String;
+
+/// What has to match when Spotify sends the user back.
+#[derive(Serialize, Deserialize)]
+struct PendingSignIn {
+    state: String,
+    verifier: String,
+    client: String,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct Session {
+    client: String,
+    access: String,
+    refresh: String,
+    /// Milliseconds since 1970.
+    expires: f64,
+}
+
+#[derive(Deserialize)]
+struct TokenAnswer {
+    access_token: String,
+    expires_in: f64,
+    refresh_token: Option<String>,
+}
+
+fn load<T: DeserializeOwned>(key: &str) -> Option<T> {
+    serde_json::from_str(&platform::read(Store::Tab, key)?).ok()
+}
+
+fn save<T: Serialize>(key: &str, value: &T) -> Result<(), AuthError> {
+    let text = serde_json::to_string(value).map_err(|_| AuthError::Storage)?;
+    platform::write(Store::Tab, key, &text).map_err(|_| AuthError::Storage)
+}
+
+pub fn is_client_id(text: &str) -> bool {
+    text.len() == 32 && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The address that has to be registered in the Spotify dashboard.
+pub fn redirect_address() -> String {
+    format!("{}{CALLBACK}", platform::origin())
+}
+
+pub fn saved_client_id() -> Option<String> {
+    platform::read(Store::Device, CLIENT)
+}
+
+pub fn draft() -> Draft {
+    platform::read(Store::Tab, DRAFT).unwrap_or_default()
+}
+
+pub fn save_draft(text: &str) {
+    let _ = platform::write(Store::Tab, DRAFT, text);
+}
+
+pub fn has_session() -> bool {
+    load::<Session>(SESSION).is_some()
+}
+
+pub fn is_callback() -> bool {
+    platform::path_and_query().0 == CALLBACK
+}
+
+/// Leaves for Spotify's own sign-in page.
+pub fn sign_in(client: &str) -> Result<(), AuthError> {
+    if !is_client_id(client) {
+        return Err(AuthError::InvalidId);
+    }
+    let pending = PendingSignIn {
+        state: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
+        verifier: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
+        client: client.into(),
+    };
+    save(PENDING, &pending)?;
+    platform::open_here(&authorize_address(&pending, &redirect_address()));
+    Ok(())
+}
+
+fn authorize_address(pending: &PendingSignIn, redirect: &str) -> String {
+    let query = form(&[
+        ("client_id", &pending.client),
+        ("response_type", "code"),
+        ("redirect_uri", redirect),
+        ("state", &pending.state),
+        ("scope", SCOPES),
+        ("code_challenge_method", "S256"),
+        ("code_challenge", &challenge(&pending.verifier)),
+    ]);
+    format!("https://accounts.spotify.com/authorize?{query}")
+}
+
+fn challenge(verifier: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier))
+}
+
+/// The code from the return address, if it belongs to the sign-in that this tab started.
+fn accepted_code<'a>(pending: &PendingSignIn, query: &'a str) -> Option<&'a str> {
+    (query_value(query, "state") == Some(&pending.state))
+        .then(|| query_value(query, "code"))
+        .flatten()
+}
+
+/// Finishes the sign-in on the return address and removes the one-time code from it.
+pub async fn finish_sign_in() -> Result<(), AuthError> {
+    let (_, query) = platform::path_and_query();
+    platform::replace_path("/");
+    let pending: Option<PendingSignIn> = load(PENDING);
+    platform::remove(Store::Tab, PENDING);
+    let pending = pending.ok_or(AuthError::Cancelled)?;
+    let code = accepted_code(&pending, &query).ok_or(AuthError::Cancelled)?;
+    let answer: TokenAnswer = post_form(
+        TOKEN,
+        form(&[
+            ("client_id", &pending.client),
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", &redirect_address()),
+            ("code_verifier", &pending.verifier),
+        ]),
+    )
+    .await
+    .map_err(AuthError::Source)?;
+    let session = Session {
+        client: pending.client.clone(),
+        access: answer.access_token,
+        refresh: answer.refresh_token.unwrap_or_default(),
+        expires: platform::millis() + answer.expires_in * 1000.0,
+    };
+    // A working sign-in proves the ID, so it can be kept for next time.
+    verify(&session.access).await.map_err(AuthError::Source)?;
+    save(SESSION, &session)?;
+    platform::remove(Store::Tab, DRAFT);
+    platform::write(Store::Device, CLIENT, &pending.client).map_err(|_| AuthError::Storage)
+}
+
+async fn verify(token: &str) -> Result<(), SourceError> {
+    #[derive(Deserialize)]
+    struct Profile {
+        id: String,
+    }
+    let profile: Profile = get("https://api.spotify.com/v1/me", token).await?;
+    if profile.id.is_empty() {
+        return Err(SourceError::Denied);
+    }
+    Ok(())
+}
+
+/// Ends the session on this device. The client ID stays for the next sign-in.
+pub fn sign_out() {
+    platform::remove(Store::Tab, SESSION);
+    platform::remove(Store::Tab, PENDING);
+}
+
+/// Also forgets the client ID.
+pub fn forget_connection() {
+    sign_out();
+    platform::remove(Store::Tab, DRAFT);
+    platform::remove(Store::Device, CLIENT);
+}
+
+/// A token that stays valid for at least another minute.
+pub async fn access_token() -> Result<String, SourceError> {
+    let session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    if session.expires > platform::millis() + 60_000.0 {
+        return Ok(session.access);
+    }
+    let answer = post_form::<TokenAnswer>(
+        TOKEN,
+        form(&[
+            ("client_id", &session.client),
+            ("grant_type", "refresh_token"),
+            ("refresh_token", &session.refresh),
+        ]),
+    )
+    .await;
+    // Another request or a sign-out may have been faster. Never bring an old session back.
+    let latest: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    if latest != session {
+        return Ok(latest.access);
+    }
+    let answer = answer?;
+    let renewed = Session {
+        access: answer.access_token,
+        refresh: answer.refresh_token.unwrap_or(session.refresh),
+        expires: platform::millis() + answer.expires_in * 1000.0,
+        client: session.client,
+    };
+    save(SESSION, &renewed).map_err(|_| SourceError::Reconnect)?;
+    Ok(renewed.access)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pending() -> PendingSignIn {
+        PendingSignIn {
+            state: "right".into(),
+            verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into(),
+            client: "0123456789abcdef0123456789abcdef".into(),
+        }
+    }
+
+    #[test]
+    fn challenge_matches_the_example_in_rfc_7636() {
+        assert_eq!(
+            challenge(&pending().verifier),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
+    }
+
+    #[test]
+    fn only_the_own_return_is_accepted() {
+        let pending = pending();
+        assert_eq!(
+            accepted_code(&pending, "?code=abc&state=right"),
+            Some("abc")
+        );
+        assert_eq!(accepted_code(&pending, "?code=abc&state=wrong"), None);
+        assert_eq!(accepted_code(&pending, "?code=abc"), None);
+        assert_eq!(
+            accepted_code(&pending, "?error=access_denied&state=right"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_address_never_contains_the_verifier() {
+        let address = authorize_address(&pending(), "https://example.org/callback");
+        assert!(address.contains("code_challenge_method=S256"));
+        assert!(address.contains("redirect_uri=https%3A%2F%2Fexample.org%2Fcallback"));
+        assert!(!address.contains(&pending().verifier));
+    }
+
+    #[test]
+    fn client_ids_are_checked_before_leaving() {
+        assert!(is_client_id(&pending().client));
+        assert!(!is_client_id("0123"));
+        assert!(!is_client_id("zz23456789abcdef0123456789abcdef"));
+    }
+}

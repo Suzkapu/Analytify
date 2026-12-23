@@ -1,0 +1,166 @@
+use crate::{Handover, StorageBlocked, Store};
+use analytify_core::{Date, Moment};
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use wasm_bindgen_futures::JsFuture;
+
+const PREFIX: &str = "analytify.";
+
+fn window() -> web_sys::Window {
+    web_sys::window().expect("the website always runs in a window")
+}
+
+fn storage(store: Store) -> Option<web_sys::Storage> {
+    match store {
+        Store::Device => window().local_storage(),
+        Store::Tab => window().session_storage(),
+    }
+    .ok()
+    .flatten()
+}
+
+pub fn read(store: Store, key: &str) -> Option<String> {
+    storage(store)?.get_item(&format!("{PREFIX}{key}")).ok()?
+}
+
+pub fn write(store: Store, key: &str, value: &str) -> Result<(), StorageBlocked> {
+    storage(store)
+        .ok_or(StorageBlocked)?
+        .set_item(&format!("{PREFIX}{key}"), value)
+        .map_err(|_| StorageBlocked)
+}
+
+pub fn remove(store: Store, key: &str) {
+    if let Some(storage) = storage(store) {
+        let _ = storage.remove_item(&format!("{PREFIX}{key}"));
+    }
+}
+
+/// Deletes everything Analytify saved here. Other data on the same address stays.
+pub fn clear_all() {
+    for storage in [Store::Device, Store::Tab].into_iter().filter_map(storage) {
+        let keys: Vec<_> = (0..storage.length().unwrap_or(0))
+            .filter_map(|i| storage.key(i).ok().flatten())
+            .filter(|key| key.starts_with(PREFIX))
+            .collect();
+        for key in keys {
+            let _ = storage.remove_item(&key);
+        }
+    }
+}
+
+pub async fn copy_text(text: &str) -> bool {
+    // The clipboard is missing on pages without HTTPS.
+    let navigator = window().navigator();
+    let available = js_sys::Reflect::get(&navigator, &"clipboard".into())
+        .is_ok_and(|clipboard| !clipboard.is_undefined());
+    available
+        && JsFuture::from(navigator.clipboard().write_text(text))
+            .await
+            .is_ok()
+}
+
+/// Opens the share menu of the device. Copies the link where there is none.
+pub async fn share_link(title: &str, url: &str) -> Handover {
+    let navigator = window().navigator();
+    let can_share =
+        js_sys::Reflect::get(&navigator, &"share".into()).is_ok_and(|share| !share.is_undefined());
+    if can_share {
+        let data = web_sys::ShareData::new();
+        data.set_title(title);
+        data.set_url(url);
+        return match JsFuture::from(navigator.share_with_data(&data)).await {
+            Ok(_) => Handover::Shared,
+            Err(_) => Handover::Cancelled,
+        };
+    }
+    if copy_text(url).await {
+        Handover::Copied
+    } else {
+        Handover::Failed
+    }
+}
+
+fn moment(date: &js_sys::Date) -> Moment {
+    Moment::new(
+        Date::new(
+            date.get_full_year() as i32,
+            date.get_month() + 1,
+            date.get_date(),
+        ),
+        date.get_hours() as u16,
+        date.get_minutes() as u16,
+    )
+}
+
+pub fn now() -> Moment {
+    moment(&js_sys::Date::new_0())
+}
+
+/// Turns a timestamp such as `2026-05-14T10:00:00Z` into the local day and time.
+pub fn local_moment(timestamp: &str) -> Option<Moment> {
+    let date = js_sys::Date::new(&JsValue::from_str(timestamp));
+    (!date.get_time().is_nan()).then(|| moment(&date))
+}
+
+pub fn millis() -> f64 {
+    js_sys::Date::now()
+}
+
+pub fn random_bytes() -> [u8; 32] {
+    let mut bytes = [0; 32];
+    window()
+        .crypto()
+        .and_then(|crypto| crypto.get_random_values_with_u8_array(&mut bytes))
+        .expect("sign-in needs a secure random source");
+    bytes
+}
+
+pub fn origin() -> String {
+    window().location().origin().unwrap_or_default()
+}
+
+pub fn path_and_query() -> (String, String) {
+    let location = window().location();
+    (
+        location.pathname().unwrap_or_default(),
+        location.search().unwrap_or_default(),
+    )
+}
+
+/// Changes the address without loading anything. Removes one-time codes from the history.
+pub fn replace_path(path: &str) {
+    if let Ok(history) = window().history() {
+        let _ = history.replace_state_with_url(&JsValue::NULL, "", Some(path));
+    }
+}
+
+/// Leaves the app and opens another page in the same tab.
+pub fn open_here(url: &str) {
+    let _ = window().location().assign(url);
+}
+
+pub fn device_language() -> String {
+    window().navigator().language().unwrap_or_default()
+}
+
+fn dark_query() -> Option<web_sys::MediaQueryList> {
+    window()
+        .match_media("(prefers-color-scheme: dark)")
+        .ok()
+        .flatten()
+}
+
+pub fn prefers_dark() -> bool {
+    dark_query().is_none_or(|query| query.matches())
+}
+
+/// Calls back whenever the system switches between light and dark, for as long as the app runs.
+pub fn on_dark_change(mut changed: impl FnMut(bool) + 'static) {
+    if let Some(query) = dark_query() {
+        let callback = Closure::<dyn FnMut()>::new(move || changed(prefers_dark()));
+        query.set_onchange(Some(callback.as_ref().unchecked_ref()));
+        callback.forget();
+        // The browser drops the listener together with the query object.
+        std::mem::forget(query);
+    }
+}
