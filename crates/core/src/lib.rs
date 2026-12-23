@@ -9,7 +9,11 @@ mod source;
 
 pub use date::{Date, Moment};
 pub use music::{
-    Album, Art, Artist, ArtistRef, Owner, Play, PlayLog, Playlist, PlaylistSong, Track, matches,
+    Album, Art, Artist, ArtistRef, Coverage, CoverageResult, Owner, Play, PlayLog, Playlist,
+    PlaylistSong, Track, matches,
 };
-pub use ranking::{Movement, Period, Ranked, Ranking, climbers, movements};
-pub use source::{Capabilities, MusicSource, Pending, Source, SourceError, ready};
+pub use ranking::{Basis, Completeness, Movement, Period, Ranked, Ranking, climbers, movements};
+pub use source::{
+    Capabilities, MusicSource, Pending, Retention, Source, SourceError, SourceId, StorageRules,
+    ready,
+};

@@ -1,4 +1,4 @@
-use crate::{Artist, Date, Track};
+use crate::{Artist, Moment, SourceId, Track};
 use std::{collections::HashMap, rc::Rc};
 
 /// How far back a ranking looks. This is independent of the day it was saved.
@@ -29,12 +29,38 @@ impl Ranked for Artist {
     }
 }
 
-/// A complete list as it was on one day. The first entry is number one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Completeness {
+    Complete,
+    Partial,
+    Unknown,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Basis {
+    Reported,
+    Calculated,
+}
+
+/// One capture. The first entry is number one.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Ranking<T> {
     pub period: Period,
-    pub date: Date,
+    pub captured: Moment,
+    pub source: SourceId,
+    pub completeness: Completeness,
+    pub basis: Basis,
     pub entries: Vec<Rc<T>>,
+}
+
+impl<T> Ranking<T> {
+    pub fn comparable(&self, other: &Self) -> bool {
+        self.completeness == Completeness::Complete
+            && other.completeness == Completeness::Complete
+            && self.source == other.source
+            && self.period == other.period
+            && self.basis == other.basis
+    }
 }
 
 impl<T: Ranked> Ranking<T> {
@@ -55,32 +81,37 @@ pub enum Movement {
 }
 
 /// Compares every entry of `now` with an earlier list.
-pub fn movements<T: Ranked>(now: &Ranking<T>, earlier: &Ranking<T>) -> Vec<Movement> {
+pub fn movements<T: Ranked>(now: &Ranking<T>, earlier: &Ranking<T>) -> Option<Vec<Movement>> {
+    if !now.comparable(earlier) {
+        return None;
+    }
     let before: HashMap<_, _> = earlier
         .entries
         .iter()
         .enumerate()
         .map(|(i, e)| (e.key(), i + 1))
         .collect();
-    now.entries
-        .iter()
-        .enumerate()
-        .map(|(i, entry)| {
-            let rank = i + 1;
-            match before.get(entry.key()) {
-                None => Movement::New,
-                Some(&from) if from > rank => Movement::Up {
-                    from,
-                    by: from - rank,
-                },
-                Some(&from) if from < rank => Movement::Down {
-                    from,
-                    by: rank - from,
-                },
-                Some(_) => Movement::Same,
-            }
-        })
-        .collect()
+    Some(
+        now.entries
+            .iter()
+            .enumerate()
+            .map(|(i, entry)| {
+                let rank = i + 1;
+                match before.get(entry.key()) {
+                    None => Movement::New,
+                    Some(&from) if from > rank => Movement::Up {
+                        from,
+                        by: from - rank,
+                    },
+                    Some(&from) if from < rank => Movement::Down {
+                        from,
+                        by: rank - from,
+                    },
+                    Some(_) => Movement::Same,
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Marks the entries that earn a flame: at least ten places up and among the three biggest climbs.
@@ -112,7 +143,10 @@ mod tests {
     fn list(keys: &[&'static str]) -> Ranking<Item> {
         Ranking {
             period: Period::FourWeeks,
-            date: Date::new(2026, 5, 14),
+            captured: Moment::new(crate::Date::new(2026, 5, 14), 12, 0),
+            source: SourceId::Sample,
+            completeness: Completeness::Complete,
+            basis: Basis::Reported,
             entries: keys.iter().map(|k| Rc::new(Item(k))).collect(),
         }
     }
@@ -122,7 +156,7 @@ mod tests {
 
     #[test]
     fn smaller_rank_is_an_improvement() {
-        let result = movements(&list(&["c", "b", "d", "a"]), &list(&["a", "b", "c"]));
+        let result = movements(&list(&["c", "b", "d", "a"]), &list(&["a", "b", "c"])).unwrap();
         assert_eq!(
             result,
             [
@@ -132,6 +166,26 @@ mod tests {
                 Movement::Down { from: 1, by: 3 },
             ]
         );
+    }
+
+    #[test]
+    fn comparisons_require_two_complete_lists_with_the_same_source_period_and_basis() {
+        let now = list(&["a"]);
+        let mut earlier = list(&["b"]);
+        earlier.basis = Basis::Calculated;
+        assert!(movements(&now, &earlier).is_none());
+        earlier.basis = Basis::Reported;
+        earlier.source = SourceId::Spotify;
+        assert!(movements(&now, &earlier).is_none());
+        earlier.source = SourceId::Sample;
+        earlier.period = Period::OneYear;
+        assert!(movements(&now, &earlier).is_none());
+        earlier.period = now.period;
+        for state in [Completeness::Partial, Completeness::Unknown] {
+            earlier.completeness = state;
+            assert!(movements(&now, &earlier).is_none());
+            assert!(movements(&earlier, &now).is_none());
+        }
     }
 
     #[test]

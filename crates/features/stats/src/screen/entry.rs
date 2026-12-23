@@ -53,7 +53,10 @@ where
 {
     Ranking {
         period: ranking.period,
-        date: ranking.date,
+        captured: ranking.captured,
+        source: ranking.source,
+        completeness: ranking.completeness,
+        basis: ranking.basis,
         entries: ranking
             .entries
             .iter()

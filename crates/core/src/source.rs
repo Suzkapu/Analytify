@@ -14,9 +14,34 @@ pub enum SourceError {
     Unsupported,
 }
 
+/// Identifies the provider within the active profile, independent of the UI handle.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SourceId {
+    Sample,
+    Spotify,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Retention {
+    #[default]
+    Denied,
+    Limited(std::time::Duration),
+    Unlimited,
+}
+
+/// Reading a category never implies permission to store it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct StorageRules {
+    pub song_rankings: Retention,
+    pub artist_rankings: Retention,
+    pub plays: Retention,
+    pub playlists: Retention,
+}
+
 /// What a source may be used for. Screens hide everything that is switched off.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Capabilities {
+    pub storage: StorageRules,
     pub history: bool,
     pub playlists: bool,
     /// Rankings from earlier days exist and may be compared.
