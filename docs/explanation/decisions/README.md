@@ -51,7 +51,7 @@ Decisions from 22 December 2026.
 | Windows, Linux, web and Android first. Apple platforms later. | Follow the [platform stages](../../reference/platform-support.md). |
 | Offer it in the whole EU to people aged 16 and over. | Check consumer and privacy rules per country before publication. |
 | One maintainer runs releases, support and incidents. | Work waits when the maintainer is away. The maintainer merges PRs after passing checks. |
-| Avoid recurring costs. | Start with the web, GitHub downloads and local use. Run sync and collection on the maintainer's existing server from 0.0.6. |
+| Avoid recurring costs. | Start with the web, GitHub downloads and local use. Run sync and collection on the maintainer's existing server from [roadmap step 6](../../../ROADMAP.md#steps-to-010--login-stats-and-history). |
 | Friends find each other through a QR code or link only. | There is no public search for people. |
 
 ## Which decisions guide the new design?

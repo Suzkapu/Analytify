@@ -11,7 +11,7 @@ Use one Dioxus interface for the planned apps and website. Windows, Linux, web a
 | iOS | Later | ARM64 | Safe areas, back gesture, sign-in return, device signing and notifications |
 | macOS | Later | ARM64 | Installation, signing, browser callback and credential storage |
 
-The first packages are web, Android ARM64, Windows x86-64 and Linux x86-64 as AppImage. Dioxus 0.7 bundles AppImage, deb and rpm. Flatpak needs separate packaging. Safari stays in the web checks because people with an iPhone or Mac use the website first. Safari can delete a website's saved data after seven days of Safari use without an interaction with that site. Apps added to the Home Screen are exempt. Explain this on the web and offer the export from 0.0.4.
+The first packages are web, Android ARM64, Windows x86-64 and Linux x86-64 as AppImage. Dioxus 0.7 bundles AppImage, deb and rpm. Flatpak needs separate packaging. Safari stays in the web checks because people with an iPhone or Mac use the website first. Safari can delete a website's saved data after seven days of Safari use without an interaction with that site. Apps added to the Home Screen are exempt. Explain this on the web and offer the export from roadmap step 4.
 
 ## Shared or native?
 

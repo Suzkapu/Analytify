@@ -22,8 +22,8 @@ This table decides what a release needs. Other pages refer to it.
 
 | Release | Required before publication |
 | --- | --- |
-| 0.0.1 to 0.0.5 | All unit and integration tests. On each released platform, install the package, sign in and open Stats. For each included feature test the main path, cancellation, offline use and account switch. From 0.0.4 also test an upgrade that keeps local data. |
-| 0.0.6 to 0.0.9 | Everything above, plus the [checks for sync and collection](test.md#before-010) that the patch includes. Before the first hosted service opens, prove backup, isolated restore, staging and rollback. |
+| 0.0.x, roadmap steps 1 to 5 | All unit and integration tests. On each released platform, install the package, sign in and open Stats. For each included feature test the main path, cancellation, offline use and account switch. From step 4 also test an upgrade that keeps local data. |
+| 0.0.x, roadmap steps 6 to 9 | Everything above, plus the [checks for sync and collection](test.md#before-010) that the patch includes. Before the first hosted service opens, prove backup, isolated restore, staging and rollback. |
 | 0.1.0 and every later release, including patches | Complete unit, integration and system suites with the [workflow combinations](test.md#replay-every-workflow), upgrade and recovery. |
 
 Treat 0.1.0, 0.2.0 and 1.0.0 as full milestones. Compare the intended version to the previous release as well as checking the tag. A version bump in Cargo.toml alone is not a release. Reject inconsistent version, tag and artifact metadata. A manual subset never satisfies a full release check.
