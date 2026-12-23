@@ -182,3 +182,52 @@ fn headline(
         },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use analytify_core::{Art, Basis, Completeness, Moment, SourceId};
+    use std::rc::Rc;
+
+    fn list(keys: &[&str], completeness: Completeness) -> Ranking<Entry> {
+        let entry = |key: &&str| {
+            Rc::new(Entry {
+                key: key.to_string(),
+                title: key.to_string(),
+                subtitle: String::new(),
+                album: None,
+                art: Art::default(),
+                url: None,
+            })
+        };
+        Ranking {
+            period: Period::FourWeeks,
+            captured: Moment::new(Date::new(2026, 5, 3), 12, 0),
+            source: SourceId::Sample,
+            completeness,
+            basis: Basis::Reported,
+            entries: keys.iter().map(entry).collect(),
+        }
+    }
+
+    #[test]
+    fn the_headline_says_what_happened_to_this_place() {
+        let now = list(&["up", "down", "same", "new"], Completeness::Complete);
+        let before = list(&["down", "up", "same"], Completeness::Complete);
+        let text = |rank| headline(Language::En, rank, &now, Some(&before));
+        assert_eq!(text(Some(1)), "Up 1 places, from #2 to #1");
+        assert_eq!(text(Some(2)), "Down 1 places, from #1 to #2");
+        assert_eq!(text(Some(3)), "Unchanged at #3");
+        assert_eq!(text(Some(4)), "New at #4");
+        assert_eq!(text(None), "Not in this ranking");
+    }
+
+    #[test]
+    fn the_headline_does_not_guess() {
+        let now = list(&["a", "b"], Completeness::Complete);
+        let cut = list(&["a"], Completeness::Partial);
+        let text = |before| headline(Language::En, Some(2), &now, before);
+        assert_eq!(text(Some(&cut)), "Number 2");
+        assert_eq!(text(None), "Number 2");
+    }
+}

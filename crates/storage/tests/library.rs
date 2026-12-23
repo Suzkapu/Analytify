@@ -327,6 +327,7 @@ fn removals_reach_other_devices_and_touch_nothing_else() {
     wait(there.import(archive)).unwrap();
     assert!(songs_of(&there, 3).is_empty());
     assert_eq!(songs_of(&there, 4), ["b"]);
+    assert_eq!(described(&there), ["album-b", "b"]);
     assert_eq!(wait(there.export()).unwrap().deleted.len(), 1);
     let left = wait(there.songs(Period::FourWeeks, Date::new(2026, 5, 4))).unwrap();
     assert_eq!(left.unwrap().entries[0].title, "Song b");
@@ -640,4 +641,71 @@ fn only_a_day_with_more_than_an_incomplete_list_is_settled() {
     list.completeness = Completeness::Unknown;
     keep(&library, &list);
     assert!(settled());
+}
+
+fn described(library: &Library) -> Vec<String> {
+    let items = wait(library.export()).unwrap().items;
+    let mut ids: Vec<_> = items.iter().map(|item| item.id().to_string()).collect();
+    ids.sort();
+    ids
+}
+
+/// One ranking of the third with song a, one play of the ninth with song b.
+fn mixed(engine: &Rc<MemoryEngine>) -> Library {
+    let library = library_on(engine, "me", ALLOWED);
+    keep(&library, &ranking(at(3, 8), &["a", "both"]));
+    let covered = vec![
+        range(at(1, 0), at(2, 0), CoverageResult::Recorded),
+        range(at(8, 0), at(9, 9), CoverageResult::Recorded),
+    ];
+    let plays = vec![play("b", at(9, 8)), play("both", at(9, 7))];
+    let log = PlayLog::new(plays, covered, at(9, 9));
+    wait(library.keep_plays(&log, Origin::Device)).unwrap();
+    library
+}
+
+#[test]
+fn what_expires_leaves_no_names_behind() {
+    let engine = Rc::default();
+    let all = ["a", "album-a", "album-b", "album-both", "b", "both"];
+    assert_eq!(described(&mixed(&engine)), all);
+    let rules = StorageRules {
+        song_rankings: Retention::Denied,
+        ..ALLOWED
+    };
+    let library = library_on(&engine, "me", rules);
+    assert_eq!(wait(library.forget_expired(at(10, 0))).unwrap(), 1);
+    assert_eq!(described(&library), ["album-b", "album-both", "b", "both"]);
+    assert_eq!(wait(library.coverage()).unwrap().len(), 2);
+
+    let library = library_on(&engine, "me", StorageRules::default());
+    wait(library.forget_expired(at(10, 0))).unwrap();
+    assert!(described(&library).is_empty());
+    let left = wait(engine.keys(String::new())).unwrap();
+    assert_eq!(left, ["format"]);
+}
+
+#[test]
+fn old_time_ranges_expire_with_their_plays() {
+    let engine = Rc::default();
+    mixed(&engine);
+    let rules = StorageRules {
+        plays: Retention::Limited(Duration::from_secs(7 * 86_400)),
+        ..ALLOWED
+    };
+    let library = library_on(&engine, "me", rules);
+    wait(library.forget_expired(at(12, 0))).unwrap();
+    let left = wait(library.coverage()).unwrap();
+    assert_eq!(left, [range(at(8, 0), at(9, 9), CoverageResult::Recorded)]);
+}
+
+#[test]
+fn what_someone_removes_leaves_no_names_behind() {
+    let library = mixed(&Rc::default());
+    let day = Date::new(2026, 5, 3);
+    wait(library.remove_day(List::Songs, Period::FourWeeks, day, at(10, 0))).unwrap();
+    assert_eq!(described(&library), ["album-b", "album-both", "b", "both"]);
+    let id = wait(library.plays(at(10, 0))).unwrap().plays[0].id.clone();
+    wait(library.remove_play(&id, at(10, 0))).unwrap();
+    assert_eq!(described(&library), ["album-both", "both"]);
 }

@@ -213,19 +213,18 @@ impl Library {
 
         // An archive can be old, so it completes names but does not replace them.
         // Only descriptions that something refers to, and the albums behind the songs.
-        let albums: HashSet<_> = archive
+        let albums: Vec<_> = archive
             .items
             .iter()
             .filter(|item| used.contains(&(item.kind(), item.id())))
             .filter_map(|item| match item {
-                Item::Song(song) => song.album.as_deref(),
+                Item::Song(song) => Some(("album", song.album.as_deref()?)),
                 _ => None,
             })
             .collect();
-        let wanted = archive.items.iter().filter(|item| {
-            used.contains(&(item.kind(), item.id()))
-                || (item.kind() == "album" && albums.contains(item.id()))
-        });
+        used.extend(albums);
+        let wanted = archive.items.iter();
+        let wanted = wanted.filter(|item| used.contains(&(item.kind(), item.id())));
         changes.extend(self.describe(wanted.cloned().collect(), false).await?);
 
         if self.allows_plays() {
@@ -238,6 +237,8 @@ impl Library {
             }
         }
         self.commit(changes).await?;
+        // Removals from another device can leave names that nothing needs any more.
+        self.commit(self.without(&[]).await?).await?;
         Ok(result)
     }
 }

@@ -394,10 +394,27 @@ mod tests {
     }
 
     #[test]
+    fn comparing_playlists_needs_playlists_and_analysis() {
+        for (playlists, analysis) in [(true, true), (true, false), (false, true)] {
+            let can = Capabilities {
+                playlists,
+                analysis,
+                ..Default::default()
+            };
+            assert_eq!(Feature::Compare.available(can), playlists && analysis);
+        }
+    }
+
+    #[test]
     fn a_source_can_allow_friends_without_games() {
         let mut can = everything();
         can.games = false;
         assert!(Feature::Friends.available(can));
+        assert!(!Feature::League.available(can));
+        // Playing together needs a server.
+        can.games = true;
+        assert!(Feature::League.available(can));
+        can.online = false;
         assert!(!Feature::League.available(can));
     }
 

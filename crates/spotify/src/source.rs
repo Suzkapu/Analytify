@@ -24,11 +24,8 @@ async fn read<T: DeserializeOwned>(url: &str) -> Result<T, SourceError> {
     get(url, &access_token().await?).await
 }
 
-/// Follows the pages until the end or until there are enough entries.
-async fn read_all<T: DeserializeOwned>(first: String, limit: usize) -> Result<Vec<T>, SourceError> {
-    Ok(read_pages(first, limit, read).await?.0)
-}
-
+/// Follows the pages until the end or until there are enough entries. Also returns how many there
+/// are in total, if Spotify says so.
 async fn read_pages<T>(
     first: String,
     limit: usize,
@@ -163,7 +160,8 @@ impl MusicSource for SpotifySource {
                 art: Art::from_text(FAVOURITES),
                 url: Some("https://open.spotify.com/collection/tracks".into()),
             }];
-            let items = read_all(format!("{API}/playlists?limit=50"), usize::MAX).await?;
+            let (items, _) =
+                read_pages(format!("{API}/playlists?limit=50"), usize::MAX, read).await?;
             lists.extend(items.into_iter().map(|p| convert::playlist(p, &me.id)));
             Ok(lists)
         })
@@ -177,7 +175,7 @@ impl MusicSource for SpotifySource {
             format!("https://api.spotify.com/v1/playlists/{id}/items?limit=100")
         };
         Box::pin(async move {
-            let items = read_all(url, usize::MAX).await?;
+            let (items, _) = read_pages(url, usize::MAX, read).await?;
             Ok(items
                 .into_iter()
                 .filter_map(convert::playlist_song)
@@ -214,9 +212,41 @@ mod tests {
     }
 
     #[test]
+    fn pages_are_joined_until_the_end_or_the_limit() {
+        let read = |limit, last: Vec<u32>| {
+            let mut calls = 0;
+            let mut request = std::pin::pin!(read_pages(API.into(), limit, async |_| {
+                calls += 1;
+                let items = if calls == 1 { vec![1, 2] } else { last.clone() };
+                Ok(Page {
+                    items,
+                    next: (calls == 1).then(|| format!("{API}/next")),
+                    total: (calls == 1).then_some(4),
+                })
+            }));
+            let mut context = Context::from_waker(Waker::noop());
+            match request.as_mut().poll(&mut context) {
+                Poll::Ready(answer) => answer,
+                Poll::Pending => panic!("nothing waits here"),
+            }
+        };
+        assert_eq!(read(10, vec![3, 4]), Ok((vec![1, 2, 3, 4], Some(4))));
+        assert_eq!(read(3, vec![3, 4]), Ok((vec![1, 2, 3], Some(4))));
+        // The last page may be empty, for example after something was removed.
+        assert_eq!(read(10, vec![]), Ok((vec![1, 2], Some(4))));
+    }
+
+    #[test]
+    fn spotify_data_is_never_analysed_or_used_in_games() {
+        let can = SpotifySource.capabilities();
+        assert!(!can.analysis && !can.games && !can.online);
+    }
+
+    #[test]
     fn an_early_end_does_not_make_a_complete_ranking() {
         assert_eq!(ranking_completeness(50, Some(100)), Completeness::Partial);
         assert_eq!(ranking_completeness(50, None), Completeness::Unknown);
+        assert_eq!(ranking_completeness(100, None), Completeness::Complete);
         assert_eq!(ranking_completeness(50, Some(50)), Completeness::Complete);
         assert_eq!(ranking_completeness(100, Some(120)), Completeness::Complete);
     }

@@ -10,6 +10,7 @@ mod coverage;
 mod engine;
 #[cfg(not(target_arch = "wasm32"))]
 mod file;
+mod forget;
 mod key;
 mod library;
 mod memory;

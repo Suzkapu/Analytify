@@ -183,6 +183,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_a_real_id_is_verified() {
+        assert!(is_verified("t1"));
+        assert!(!is_verified(""));
+        assert!(!is_verified("unverified-Demo"));
+    }
+
+    fn range(start: Moment, end: Moment, result: CoverageResult) -> Coverage {
+        Coverage {
+            source: SourceId::Sample,
+            start,
+            end,
+            result,
+        }
+    }
+
+    fn gaps(start: Moment, end: Moment) -> Vec<Date> {
+        let now = Moment::new(Date::new(2026, 5, 20), 0, 0);
+        let gap = range(start, end, CoverageResult::Gap);
+        let recorded = range(end, now, CoverageResult::Recorded);
+        PlayLog::new(vec![], vec![gap, recorded], now)
+            .gap_days()
+            .collect()
+    }
+
+    #[test]
+    fn only_whole_days_count_as_missing() {
+        let day = |day| Date::new(2026, 5, day);
+        let at = |d, hour, minute| Moment::new(day(d), hour, minute);
+        assert_eq!(gaps(at(3, 0, 0), at(5, 0, 0)), [day(3), day(4)]);
+        assert_eq!(gaps(at(3, 0, 1), at(5, 23, 0)), [day(4)]);
+        let half_a_minute = Moment::from_utc(at(3, 0, 0).utc_ms + 30_000, 0);
+        assert_eq!(gaps(half_a_minute, at(5, 0, 0)), [day(4)]);
+        assert_eq!(gaps(at(3, 8, 0), at(3, 9, 0)), []);
+    }
+
+    #[test]
+    fn a_history_begins_with_the_first_recorded_time() {
+        let at = |day| Moment::new(Date::new(2026, 5, day), 0, 0);
+        let coverage = vec![
+            range(at(1), at(3), CoverageResult::Gap),
+            range(at(3), at(5), CoverageResult::Recorded),
+        ];
+        let log = PlayLog::new(vec![], coverage, at(5));
+        assert_eq!(log.since(), Some(Date::new(2026, 5, 3)));
+        assert_eq!(PlayLog::new(vec![], vec![], at(5)).since(), None);
+    }
+
+    #[test]
     fn search_ignores_case_and_word_order() {
         assert!(matches("vale ufer", &["Uferlicht", "Mira Vale"]));
         assert!(matches("ÜBER", &["Über den Dächern"]));

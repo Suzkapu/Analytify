@@ -309,6 +309,17 @@ mod tests {
         );
         assert!(log.plays.iter().all(|p| !gaps.contains(&p.at.date)));
         assert!(log.plays.iter().all(|p| p.at <= log.updated));
+        let first_day = log.updated.date.plus(-34);
+        assert_eq!(log.since(), Some(first_day));
+        assert_eq!(log.coverage[0].start.date, first_day);
+        assert_eq!(log.plays.last().map(|p| p.at.date), Some(first_day));
+    }
+
+    #[test]
+    fn the_sample_shows_every_page() {
+        let can = SampleSource::default().capabilities();
+        assert!(can.history && can.playlists && can.saved_rankings);
+        assert!(can.analysis && can.online && can.games);
     }
 
     #[test]

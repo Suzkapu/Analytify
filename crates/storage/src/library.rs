@@ -1,6 +1,5 @@
 use crate::{
-    Change, CoverageRecord, DeletionRecord, Engine, Item, List, Origin, PlayRecord, RankingRecord,
-    StoreError,
+    Change, CoverageRecord, Engine, Item, List, Origin, PlayRecord, RankingRecord, StoreError,
     coverage::{merged, with_holes},
     key, record,
 };
@@ -108,7 +107,7 @@ impl Library {
     }
 
     /// The rule for a ranking, or for plays without a list.
-    fn rule(&self, list: Option<List>) -> Retention {
+    pub(crate) fn rule(&self, list: Option<List>) -> Retention {
         match list {
             Some(List::Songs) => self.rules.song_rankings,
             Some(List::Artists) => self.rules.artist_rankings,
@@ -521,81 +520,5 @@ impl Library {
             self.coverage().await?,
             updated,
         ))
-    }
-
-    /// Removes all lists of one day. They do not come back from another device or an old export.
-    pub async fn remove_day(
-        &self,
-        list: List,
-        period: Period,
-        day: Date,
-        now: Moment,
-    ) -> Result<(), StoreError> {
-        let prefix = key::rankings(record::list_name(list), record::period_name(period));
-        let keys = self.keys(&format!("{prefix}{day}/")).await?;
-        self.remove(keys, now).await
-    }
-
-    /// Removes one play by the ID it has in `plays`.
-    pub async fn remove_play(&self, id: &str, now: Moment) -> Result<(), StoreError> {
-        let keys = self.keys(key::PLAYS).await?;
-        self.remove(keys.into_iter().filter(|key| key == id).collect(), now)
-            .await
-    }
-
-    async fn remove(&self, keys: Vec<String>, now: Moment) -> Result<(), StoreError> {
-        let mut changes = Vec::new();
-        for record in keys {
-            changes.push(Change::Remove(record.clone()));
-            let note = DeletionRecord {
-                at_ms: now.utc_ms,
-                record,
-            };
-            changes.push(Change::Put(key::deleted(&note.record), to_text(&note)));
-        }
-        self.commit(changes).await
-    }
-
-    /// Drops what may not be kept any longer. Call it when the app starts.
-    pub async fn forget_expired(&self, now: Moment) -> Result<usize, StoreError> {
-        // Without permission nothing may stay, not even for a moment.
-        let expired = |rule: Retention, at: i64| match rule {
-            Retention::Unlimited => false,
-            Retention::Denied => true,
-            Retention::Limited(time) => {
-                now.utc_ms.saturating_sub(at) > i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
-            }
-        };
-        let mut changes = Vec::new();
-        for list in [List::Songs, List::Artists] {
-            let rule = self.rule(Some(list));
-            if rule == Retention::Unlimited {
-                continue;
-            }
-            let prefix = format!("ranking/{}/", record::list_name(list));
-            let saved: Vec<(String, RankingRecord)> = self.scan(&prefix).await?;
-            let old = saved
-                .into_iter()
-                .filter(|(_, r)| expired(rule, r.at.utc_ms));
-            changes.extend(old.map(|(key, _)| Change::Remove(key)));
-        }
-        let rule = self.rule(None);
-        if rule != Retention::Unlimited {
-            let saved: Vec<(String, PlayRecord)> = self.scan(key::PLAYS).await?;
-            let old = saved
-                .into_iter()
-                .filter(|(_, p)| expired(rule, p.at.utc_ms));
-            changes.extend(old.map(|(key, _)| Change::Remove(key)));
-        }
-        let count = changes.len();
-        self.commit(changes).await?;
-        Ok(count)
-    }
-
-    /// Deletes everything of this account, including the notes about removed records.
-    pub async fn clear(&self) -> Result<(), StoreError> {
-        let keys = self.keys("").await?;
-        self.commit(keys.into_iter().map(Change::Remove).collect())
-            .await
     }
 }
