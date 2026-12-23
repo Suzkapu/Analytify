@@ -123,7 +123,7 @@ where
     let mut status = use_signal(|| Status::Loading);
     let mut shown = use_signal(|| None::<(Source, K)>);
     let attempt = use_signal(|| 0);
-    let _ = use_resource(move || {
+    use_resource(move || {
         attempt();
         let source = (ui.source)();
         let key = key();

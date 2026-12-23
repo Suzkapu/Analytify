@@ -29,7 +29,10 @@ pub fn PlaylistScreen(
     use_hook(|| state.enter(Some(&id)));
     use_effect(move || state.enter(Some(&current())));
     let library = use_load(|| (), |source, ()| source.playlists());
-    let songs = use_load(move || current(), |source, id| source.playlist_songs(id));
+    let songs = use_load(
+        move || current.read().clone(),
+        |source, id| source.playlist_songs(id),
+    );
     let can = ui.source.read().capabilities();
 
     let playlist = library

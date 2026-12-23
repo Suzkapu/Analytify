@@ -42,7 +42,7 @@ pub fn RankingView(
         (artists, period, open || (state.search_past)())
     }));
     let past = use_load(
-        move || past_key(),
+        move || *past_key.read(),
         |source, (artists, period, wanted)| {
             let dates = if *wanted {
                 source.ranking_dates(*period)

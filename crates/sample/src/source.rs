@@ -115,7 +115,7 @@ impl SampleSource {
                 minute += length + pause;
             }
         }
-        plays.sort_by(|a, b| b.at.cmp(&a.at));
+        plays.sort_by_key(|play| std::cmp::Reverse(play.at));
         PlayLog {
             plays,
             since: Some(since),
