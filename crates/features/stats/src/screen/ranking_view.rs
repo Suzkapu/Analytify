@@ -59,8 +59,11 @@ pub fn RankingView(
             LoadState { of: shown }
         };
     };
-    let before = data.as_ref().and_then(|rankings| rankings.get(1));
-    let changes = before.map(|before| movements(now, before));
+    let before = data
+        .as_ref()
+        .and_then(|rankings| rankings.get(1))
+        .filter(|r| now.comparable(r));
+    let changes = before.and_then(|before| movements(now, before));
     let flames = changes.as_deref().map(climbers).unwrap_or_default();
 
     let query = (state.query)();
@@ -85,6 +88,7 @@ pub fn RankingView(
             rankings
                 .iter()
                 .rev()
+                .filter(|r| now.comparable(r))
                 .flat_map(|r| &r.entries)
                 .find(|e| e.key() == key)
         };
@@ -198,7 +202,7 @@ pub fn RankingView(
                         current,
                         now: now.clone(),
                         before: before.cloned(),
-                        past: rankings.to_vec(),
+                        past: rankings.iter().filter(|r| now.comparable(r)).cloned().collect::<Vec<_>>(),
                     }
                 }
             },
@@ -214,10 +218,10 @@ fn dropped_out(
 ) -> Vec<(Entry, Date, usize)> {
     let mut seen: HashSet<&str> = now.entries.iter().map(|e| e.key()).collect();
     let mut found = Vec::new();
-    for ranking in rankings.iter().rev() {
+    for ranking in rankings.iter().rev().filter(|r| now.comparable(r)) {
         for (index, entry) in ranking.entries.iter().enumerate() {
             if matches(query, &[&entry.title, &entry.subtitle]) && seen.insert(entry.key()) {
-                found.push(((**entry).clone(), ranking.date, index + 1));
+                found.push(((**entry).clone(), ranking.captured.date, index + 1));
             }
         }
     }
@@ -243,9 +247,23 @@ mod tests {
         };
         Ranking {
             period: Period::FourWeeks,
-            date: Date::new(2026, 5, day),
+            captured: analytify_core::Moment::new(Date::new(2026, 5, day), 12, 0),
+            source: analytify_core::SourceId::Sample,
+            completeness: analytify_core::Completeness::Complete,
+            basis: analytify_core::Basis::Reported,
             entries: titles.iter().map(entry).collect(),
         }
+    }
+
+    #[test]
+    fn past_search_never_infers_a_drop_from_an_incompatible_list() {
+        let mut now = ranking(14, &["Day"]);
+        let previous = ranking(13, &["Night"]);
+        now.basis = analytify_core::Basis::Calculated;
+        assert!(dropped_out(std::slice::from_ref(&previous), &now, "night").is_empty());
+        now.basis = previous.basis;
+        now.completeness = analytify_core::Completeness::Partial;
+        assert!(dropped_out(&[previous], &now, "night").is_empty());
     }
 
     #[test]

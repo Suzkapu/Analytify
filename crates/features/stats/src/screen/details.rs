@@ -33,7 +33,7 @@ pub fn Details(
     let points: Vec<_> = past
         .iter()
         .map(|r| ChartPoint {
-            date: r.date,
+            date: r.captured.date,
             rank: r.rank_of(&entry.key),
         })
         .collect();
@@ -41,7 +41,7 @@ pub fn Details(
         .iter()
         .filter_map(|p| Some((p.rank?, p.date)))
         .min_by_key(|(rank, date)| (*rank, std::cmp::Reverse(*date)));
-    let marked: Vec<_> = [Some(current), before.as_ref().map(|b| b.date)]
+    let marked: Vec<_> = [Some(current), before.as_ref().map(|b| b.captured.date)]
         .into_iter()
         .flatten()
         .collect();
@@ -56,7 +56,7 @@ pub fn Details(
                 p.track.id == entry.key || p.track.artists.iter().any(|a| a.id == entry.key)
             })
             .collect();
-        (of_entry.len(), of_entry.first().map(|p| p.at), log.since)
+        (of_entry.len(), of_entry.first().map(|p| p.at), log.since())
     });
 
     rsx! {
@@ -156,7 +156,10 @@ fn headline(
             .t("Nicht in diesem Ranking", "Not in this ranking")
             .to_string();
     };
-    match before.map(|before| movements(now, before)[rank - 1]) {
+    match before
+        .and_then(|before| movements(now, before))
+        .map(|changes| changes[rank - 1])
+    {
         None => match l {
             Language::De => format!("Platz {rank}"),
             Language::En => format!("Number {rank}"),

@@ -316,13 +316,16 @@ fn known_layouts<'de, D: Deserializer<'de>>(
 mod tests {
     use super::*;
 
-    const EVERYTHING: Capabilities = Capabilities {
-        history: true,
-        playlists: true,
-        saved_rankings: true,
-        analysis: true,
-        online: true,
-    };
+    fn everything() -> Capabilities {
+        Capabilities {
+            storage: Default::default(),
+            history: true,
+            playlists: true,
+            saved_rankings: true,
+            analysis: true,
+            online: true,
+        }
+    }
 
     #[test]
     fn saved_preferences_come_back_unchanged() {
@@ -373,7 +376,7 @@ mod tests {
             shortcuts: vec![Feature::League, Feature::Stats],
             ..Default::default()
         };
-        let (bar, more) = prefs.mobile_split(EVERYTHING);
+        let (bar, more) = prefs.mobile_split(everything());
         assert_eq!(bar[..2], [Feature::League, Feature::Stats]);
         assert_eq!((bar.len(), more.len()), (4, 3));
 

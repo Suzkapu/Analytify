@@ -1,4 +1,4 @@
-use crate::{Date, Moment};
+use crate::{Date, Moment, SourceId};
 use std::rc::Rc;
 
 /// A picture from the source, or a stable number to draw a placeholder from.
@@ -68,20 +68,70 @@ impl Track {
 /// One recorded play. Two plays of the same song are two entries.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Play {
+    pub source: SourceId,
+    /// Local occurrence ID. A retry can carry a different ID.
     pub id: String,
     pub track: Rc<Track>,
     pub at: Moment,
 }
 
-/// Recorded plays, newest first, together with what is known to be missing.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CoverageResult {
+    Recorded,
+    Gap,
+}
+
+/// Half-open interval [start, end). Outside known intervals the coverage is unknown.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Coverage {
+    pub source: SourceId,
+    pub start: Moment,
+    pub end: Moment,
+    pub result: CoverageResult,
+}
+
+/// One profile's recorded plays, newest first.
 #[derive(Clone, PartialEq, Debug)]
 pub struct PlayLog {
     pub plays: Vec<Play>,
-    /// First day the log covers. Nothing is known about earlier days.
-    pub since: Option<Date>,
-    /// Days without a recording. They are not days without music.
-    pub gaps: Vec<Date>,
+    pub coverage: Vec<Coverage>,
     pub updated: Moment,
+}
+
+impl PlayLog {
+    pub fn new(mut plays: Vec<Play>, coverage: Vec<Coverage>, updated: Moment) -> Self {
+        // Keep the first local ID on redelivery, even if the device has changed time zone.
+        let mut seen = std::collections::HashSet::new();
+        plays.retain(|p| seen.insert((p.source, p.track.id.clone(), p.at.utc_ms)));
+        plays.sort_by_key(|p| std::cmp::Reverse(p.at.utc_ms));
+        Self {
+            plays,
+            coverage,
+            updated,
+        }
+    }
+
+    pub fn since(&self) -> Option<Date> {
+        self.coverage
+            .iter()
+            .filter(|range| range.result == CoverageResult::Recorded)
+            .map(|range| range.start.date)
+            .chain(self.plays.last().map(|p| p.at.date))
+            .min()
+    }
+
+    /// The history screen only labels a day as missing if the entire day is a gap.
+    pub fn gap_days(&self) -> impl Iterator<Item = Date> + '_ {
+        self.coverage
+            .iter()
+            .filter(|range| range.result == CoverageResult::Gap)
+            .flat_map(|range| {
+                let first = range.start.date.plus(i32::from(
+                    range.start.minute != 0 || range.start.utc_ms.rem_euclid(60_000) != 0,
+                ));
+                (0..range.end.date.days_since(first)).map(move |d| first.plus(d))
+            })
+    }
 }
 
 #[derive(Clone, PartialEq, Debug)]
