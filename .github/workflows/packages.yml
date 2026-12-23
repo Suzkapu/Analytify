@@ -20,6 +20,22 @@ env:
   VERSION: 0.0.${{ github.run_number }}
 
 jobs:
+  key:
+    name: Signing key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Look for the key without showing it
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in STORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -n "${!name}" ]; then echo "$name is set"; else echo "::warning::The Android signing secret $name is missing. A release is not possible."; fi
+          done
+
   linux:
     name: Linux
     # The oldest supported system, so that the packages also start on older distributions.
