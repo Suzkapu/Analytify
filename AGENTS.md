@@ -5,6 +5,7 @@
 - `main` is the live website. Every push or merge to `main` publishes it. Never push to `main`, and never start work from it.
 - Run `git fetch origin development` and branch from `origin/development`. Open a draft PR into `development`. If your checkout only has `main`, you are looking at released code and may miss newer work.
 - Do not merge #197 and do not bring `old/webapp` into `main`. Both would publish the previous app over the current website.
+- The previous app's data collector keeps running on purpose until the new app collects data itself. Do not stop it, and do not change the old database, its schema or its jobs. See #212.
 - Pick up work from the [open issues](https://github.com/Suzkapu/Analytify/issues/229). Leave issues labelled `in progress`, `blocked` or `maintainer only` alone unless the user asks for them. Check the open PRs for the same work first.
 - The current app is the Rust workspace in `apps/` and `crates/`. See the [setup guide](docs/how-to/development-setup.md) for commands and where to change what.
 - This repository is public. Keep server details, account data and real listening data out of code, issues and PRs. Do not put real Spotify content into AI tools. Use invented data.
