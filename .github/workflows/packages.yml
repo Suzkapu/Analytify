@@ -1,0 +1,169 @@
+name: Analytify packages
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: Publish tested packages as an Obtainium prerelease
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  VERSION: 0.1.0-preview.${{ github.run_number }}
+  CARGO_TERM_COLOR: always
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --tests -- -D warnings
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Install pinned WebAssembly bindings generator
+        run: |
+          curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.105/wasm-bindgen-0.2.105-x86_64-unknown-linux-musl.tar.gz -o bindings.tar.gz
+          tar -xzf bindings.tar.gz --strip-components=1 --wildcards '*/wasm-bindgen'
+          echo '9deaf07387ad50e9166d69c46247a5a7c4bdf315bc45e95a5990ce85ef5a9741  wasm-bindgen' | sha256sum -c
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Build Rust interface and offline worker
+        run: |
+          cargo clippy --locked --bin analytify --target wasm32-unknown-unknown -- -D warnings
+          cargo build --locked --release --bin analytify --target wasm32-unknown-unknown
+          rustc --edition 2021 tools/package.rs -o target/package-web
+          target/package-web
+          cargo test --locked --test install -- --ignored
+      - name: Verify installability, layouts and offline startup
+        env:
+          CHROME: google-chrome
+        run: |
+          cargo build --locked --bin analytify
+          target/debug/analytify --serve &
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:4200/callback | grep 'Listening stats'
+          timeout 90 cargo test --locked --test web -- --ignored
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: web
+          path: public/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: layout-evidence
+          path: target/*.png
+  desktop:
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
+          - os: windows-2025
+            platform: windows-x86_64
+            ext: .exe
+          - os: windows-11-arm
+            platform: windows-arm64
+            ext: .exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web
+          path: public
+      - run: cargo build --locked --release --bin analytify --features bundle
+      - shell: bash
+        run: cp target/release/analytify${{ matrix.ext }} Analytify-$VERSION-${{ matrix.platform }}${{ matrix.ext }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: Analytify-*
+          if-no-files-found: error
+  android:
+    needs: web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web
+          path: public
+      - run: |
+          rustup target add aarch64-linux-android
+          sdkmanager 'build-tools;35.0.0' 'platforms;android-35' 'ndk;27.2.12479018'
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang" >> "$GITHUB_ENV"
+      - name: Build ARM64 package
+        run: |
+          cargo build --locked --lib --release --features bundle --target aarch64-linux-android
+          cargo test --locked --test android -- --ignored
+          mkdir -p target/res/drawable target/lib/arm64-v8a
+          rustc --edition 2021 tools/android_icon.rs -o target/android-icon
+          target/android-icon >target/res/drawable/symbol.xml
+          aapt2 compile --dir target/res -o target/res.zip
+          aapt2 link -I "$ANDROID_HOME/platforms/android-35/android.jar" --manifest android/AndroidManifest.xml --version-code "$GITHUB_RUN_NUMBER" --version-name "$VERSION" -o target/base.apk target/res.zip
+          cd target
+          cp aarch64-linux-android/release/libanalytify.so lib/arm64-v8a/
+          zip -0 base.apk lib/arm64-v8a/libanalytify.so
+          zipalign -P 16 -f 4 base.apk unsigned.apk
+          zipalign -c -P 16 4 unsigned.apk
+          aapt dump badging unsigned.apk | grep net.dynv6.analytify.preview
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-android
+          path: target/unsigned.apk
+          if-no-files-found: error
+  prerelease:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/main' && github.ref_protected
+    environment: prerelease
+    needs: [tests, desktop, android, web]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    concurrency: obtainium-prerelease
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - name: Sign and verify exact preview package
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/preview.jks"' EXIT
+          printf '%s' "$STORE" | base64 --decode > "$RUNNER_TEMP/preview.jks"
+          mkdir out
+          apk="out/Analytify-$VERSION-arm64.apk"
+          apksigner sign --ks "$RUNNER_TEMP/preview.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" unsigned-android/unsigned.apk
+          apksigner verify --verbose --print-certs "$apk"
+          zipalign -c -P 16 4 "$apk"
+      - name: Publish Obtainium assets and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          cp desktop-*/Analytify-* out/
+          cd web
+          zip -r "../out/Analytify-$VERSION-pwa.zip" .
+          cd ../out
+          sha256sum Analytify-* > SHA256SUMS
+          gh release create "v$VERSION" Analytify-* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "ARM64 Android preview for Obtainium. Enable prereleases and choose the APK. Desktop builds open a local browser. Source revision $GITHUB_SHA."

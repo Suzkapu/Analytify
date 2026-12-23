@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "Analytify",
+  "short_name": "Analytify",
+  "description": "Your Spotify listening stats and history",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#1c1c1c",
+  "theme_color": "#1c1c1c",
+  "icons": [
+    {"src":"/symbol.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}
+  ]
+}
