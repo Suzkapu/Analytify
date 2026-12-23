@@ -1,0 +1,54 @@
+[workspace]
+members = ["apps/*", "crates/core", "crates/ui", "crates/platform", "crates/sample", "crates/spotify", "crates/features/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+# Our crates
+analytify-core = { path = "crates/core" }
+analytify-platform = { path = "crates/platform" }
+analytify-sample = { path = "crates/sample" }
+analytify-spotify = { path = "crates/spotify" }
+analytify-ui = { path = "crates/ui" }
+analytify-auth = { path = "crates/features/auth" }
+analytify-compare = { path = "crates/features/compare" }
+analytify-history = { path = "crates/features/history" }
+analytify-league = { path = "crates/features/league" }
+analytify-playlists = { path = "crates/features/playlists" }
+analytify-settings = { path = "crates/features/settings" }
+analytify-social = { path = "crates/features/social" }
+analytify-stats = { path = "crates/features/stats" }
+
+# External crates. Every new entry needs approval, see docs/reference/tech-stack.md.
+base64 = "0.22"
+dioxus = { version = "0.7.9", default-features = false, features = ["macro", "html", "signals", "hooks", "router", "document", "mounted"] }
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
+js-sys = "0.3"
+qrcodegen = "1.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = "0.3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.dev.package."*"]
+debug = false

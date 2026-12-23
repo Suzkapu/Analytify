@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Accessibility review"
+  short_description: "Audit keyboard, screen reader and touch access"
+  default_prompt: "Use $analytify-accessibility to audit the date picker and focus return after dismissal."

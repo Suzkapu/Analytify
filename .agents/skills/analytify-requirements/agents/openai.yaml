@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Feature planning"
+  short_description: "Plan workflows and acceptance cases"
+  default_prompt: "Use $analytify-requirements to plan the first Stats comparison and its acceptance cases."

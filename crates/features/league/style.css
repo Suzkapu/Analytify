@@ -1,0 +1,18 @@
+.week-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+.week-head .grow { flex: 1 1 16rem; display: grid; gap: .4rem; }
+.my-pick { display: flex; align-items: center; gap: 1rem; }
+.my-pick .cover { width: 4.5rem; }
+.my-pick strong, .my-pick small { display: block; }
+.my-pick strong { font-size: 1.3em; line-height: 1.2; }
+.week { display: grid; gap: 1.5rem; align-items: start; }
+@media (min-width: 67.5rem) { .week { grid-template-columns: minmax(0, 7fr) minmax(17rem, 3fr); } }
+.podium { display: grid; gap: .5rem; }
+.podium li { display: flex; align-items: center; gap: 1rem; padding: .8rem 1.1rem; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
+.podium .place { width: 1.6rem; font-size: 1.5em; text-align: center; color: var(--quiet); }
+.podium .place-1 { padding-block: 1.3rem; border-color: var(--accent); background: var(--tint); font-size: 1.15em; }
+.podium .place-1 .place { color: var(--accent); }
+.league-choice { display: inline-flex; align-items: center; gap: .6rem; font-weight: 600; }
+.bullets { display: grid; gap: .4rem; padding-inline-start: 1.1rem; list-style: disc; }
+tfoot td { font-weight: 650; }
+.invitation[open] { display: grid; gap: .75rem; }
+.invitation[open] > * + * { margin-top: .75rem; }

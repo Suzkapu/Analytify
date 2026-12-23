@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Access and privacy"
+  short_description: "Check consent, identity and access revocation"
+  default_prompt: "Use $analytify-privacy to review the private playlist flow after access is revoked."

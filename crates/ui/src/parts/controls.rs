@@ -1,0 +1,118 @@
+use super::{Icon, Symbol};
+use dioxus::prelude::*;
+
+/// A row of choices where exactly one is active.
+#[component]
+pub fn Segmented<T: Clone + PartialEq + 'static>(
+    label: String,
+    options: Vec<(T, String)>,
+    value: T,
+    onchange: EventHandler<T>,
+) -> Element {
+    rsx! {
+        div { class: "segmented", role: "group", "aria-label": label,
+            for (index, (option, text)) in options.into_iter().enumerate() {
+                button {
+                    key: "{index}",
+                    r#type: "button",
+                    "aria-pressed": option == value,
+                    onclick: move |_| onchange.call(option.clone()),
+                    "{text}"
+                }
+            }
+        }
+    }
+}
+
+#[component]
+pub fn Switch(
+    label: String,
+    #[props(default)] hint: String,
+    checked: bool,
+    #[props(default)] disabled: bool,
+    onchange: EventHandler<bool>,
+) -> Element {
+    rsx! {
+        button {
+            class: "switch-row",
+            r#type: "button",
+            role: "switch",
+            "aria-checked": checked,
+            disabled,
+            onclick: move |_| onchange.call(!checked),
+            span { class: "grow",
+                span { class: "label", "{label}" }
+                if !hint.is_empty() {
+                    small { "{hint}" }
+                }
+            }
+            span { class: "switch", "aria-hidden": "true" }
+        }
+    }
+}
+
+/// One entry in a list of choices. Used for sort orders, days, people and songs.
+#[component]
+pub fn Check(checked: bool, onclick: EventHandler<()>, children: Element) -> Element {
+    rsx! {
+        button {
+            class: "check-row",
+            r#type: "button",
+            "aria-pressed": checked,
+            onclick: move |_| onclick.call(()),
+            span { class: "tick", "aria-hidden": "true",
+                if checked {
+                    Symbol { icon: Icon::Check }
+                }
+            }
+            span { class: "grow", {children} }
+        }
+    }
+}
+
+/// An active filter. Pressing it removes the filter.
+#[component]
+pub fn Chip(text: String, remove: String, onremove: EventHandler<()>) -> Element {
+    rsx! {
+        button {
+            class: "chip",
+            r#type: "button",
+            "aria-label": "{remove}: {text}",
+            onclick: move |_| onremove.call(()),
+            "{text}"
+            Symbol { icon: Icon::Close }
+        }
+    }
+}
+
+/// Buttons to move an entry up or down. Works with touch and keyboard without dragging.
+#[component]
+pub fn Steps(
+    name: String,
+    up: String,
+    down: String,
+    first: bool,
+    last: bool,
+    onmove: EventHandler<bool>,
+) -> Element {
+    rsx! {
+        span { class: "steps",
+            button {
+                class: "icon-button plain",
+                r#type: "button",
+                "aria-label": "{name}: {up}",
+                disabled: first,
+                onclick: move |_| onmove.call(false),
+                Symbol { icon: Icon::Up }
+            }
+            button {
+                class: "icon-button plain",
+                r#type: "button",
+                "aria-label": "{name}: {down}",
+                disabled: last,
+                onclick: move |_| onmove.call(true),
+                Symbol { icon: Icon::Down }
+            }
+        }
+    }
+}

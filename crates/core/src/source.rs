@@ -1,0 +1,69 @@
+use crate::{Artist, Date, Period, PlayLog, Playlist, PlaylistSong, Ranking, Track};
+use std::{future::Future, ops::Deref, pin::Pin, rc::Rc};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SourceError {
+    Offline,
+    /// The session ended or was revoked. Signing in again helps.
+    Reconnect,
+    /// The account or the app is not allowed to read this.
+    Denied,
+    /// Too many requests. Trying again right away makes it worse.
+    Busy,
+    /// The source does not offer this at all.
+    Unsupported,
+}
+
+/// What a source may be used for. Screens hide everything that is switched off.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Capabilities {
+    pub history: bool,
+    pub playlists: bool,
+    /// Rankings from earlier days exist and may be compared.
+    pub saved_rankings: bool,
+    /// Derived numbers such as genre shares or playlist analysis are allowed.
+    pub analysis: bool,
+    /// Friends, sharing, group comparison, league and administration.
+    pub online: bool,
+}
+
+pub type Pending<T> = Pin<Box<dyn Future<Output = Result<T, SourceError>>>>;
+
+/// Wraps a value that is already there.
+pub fn ready<T: 'static>(value: Result<T, SourceError>) -> Pending<T> {
+    Box::pin(std::future::ready(value))
+}
+
+/// The one boundary between the app and whoever provides the music data.
+pub trait MusicSource {
+    fn capabilities(&self) -> Capabilities;
+    fn today(&self) -> Date;
+    /// Days with a complete ranking for this period, oldest first.
+    fn ranking_dates(&self, period: Period) -> Vec<Date>;
+    fn top_songs(&self, period: Period, date: Date) -> Pending<Ranking<Track>>;
+    fn top_artists(&self, period: Period, date: Date) -> Pending<Ranking<Artist>>;
+    fn plays(&self) -> Pending<PlayLog>;
+    fn playlists(&self) -> Pending<Vec<Playlist>>;
+    fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>>;
+}
+
+/// The source of the active account. Two handles are equal if they point to the same one.
+#[derive(Clone)]
+pub struct Source(Rc<dyn MusicSource>);
+
+impl Source {
+    pub fn new(source: impl MusicSource + 'static) -> Self {
+        Self(Rc::new(source))
+    }
+}
+impl PartialEq for Source {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+impl Deref for Source {
+    type Target = dyn MusicSource;
+    fn deref(&self) -> &Self::Target {
+        &*self.0
+    }
+}

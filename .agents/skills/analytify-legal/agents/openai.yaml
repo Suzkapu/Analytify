@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Spotify, EU and Austrian law"
+  short_description: "Review provider rules and EU and Austrian obligations"
+  default_prompt: "Use $analytify-legal to review the next release for Spotify, EU and Austrian requirements."

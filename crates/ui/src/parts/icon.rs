@@ -1,0 +1,131 @@
+use dioxus::prelude::*;
+
+/// The icons of the app, drawn for this project on a 24 × 24 grid.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Icon {
+    Stats,
+    History,
+    Playlists,
+    Compare,
+    Friends,
+    Sharing,
+    League,
+    Settings,
+    Bell,
+    BellOff,
+    Menu,
+    More,
+    Close,
+    Back,
+    Forward,
+    Down,
+    Up,
+    Search,
+    View,
+    Calendar,
+    Refresh,
+    Plus,
+    Check,
+    Star,
+    StarFilled,
+    Flame,
+    Copy,
+    Link,
+    User,
+    Eye,
+    Sync,
+    Shield,
+    Book,
+    Palette,
+    Pin,
+    External,
+    Trash,
+}
+
+impl Icon {
+    fn path(self) -> &'static str {
+        match self {
+            Self::Stats => "M5 20v-7M12 20V4M19 20v-11",
+            Self::History => "M12 7v5l3.5 2M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4",
+            Self::Playlists => {
+                "M4 6h12M4 11h12M4 16h6M17 18.5V11l3.5 1.5M17 18.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"
+            }
+            Self::Compare => {
+                "M15 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM21 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0z"
+            }
+            Self::Friends => {
+                "M12.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM2.5 20c.4-3.6 2.8-5.5 6.5-5.5s6.1 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2.1.7 3.3 2.5 3.5 5.2"
+            }
+            Self::Sharing => "M12 15V3.5M8 7l4-3.5L16 7M6 11H5v9.5h14V11h-1",
+            Self::League => {
+                "M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.5c0 3 1.2 4.7 3.7 5M17 6h3.5c0 3-1.2 4.7-3.7 5M12 15v3.5M8 20.5h8"
+            }
+            Self::Settings => {
+                "M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"
+            }
+            Self::Bell => "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 21h4",
+            Self::BellOff => {
+                "M6 16.5V11c0-1.2.3-2.3.9-3.2M9.5 5.5A6 6 0 0 1 18 11v3M16 18H4.5L6 16.5M10 21h4M4 3l17 18"
+            }
+            Self::Menu => "M4 7h16M4 12h16M4 17h10",
+            Self::More => "M5 12h.01M12 12h.01M19 12h.01",
+            Self::Close => "M6 6l12 12M18 6L6 18",
+            Self::Back => "M14.5 5l-7 7 7 7",
+            Self::Forward => "M9.5 5l7 7-7 7",
+            Self::Down => "M6 9.5l6 6 6-6",
+            Self::Up => "M6 14.5l6-6 6 6",
+            Self::Search => "M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM15.5 15.5L20.5 20.5",
+            Self::View => {
+                "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 15H20M13.5 19H20"
+            }
+            Self::Calendar => "M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4",
+            Self::Refresh => "M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4",
+            Self::Plus => "M12 5v14M5 12h14",
+            Self::Check => "M5 12.5l4.5 4.5L19 7",
+            Self::Star | Self::StarFilled => {
+                "M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 17.1 6.7 20l1.1-6L3.4 9.8l6-.8z"
+            }
+            Self::Flame => {
+                "M12 21c-3.8 0-6.5-2.5-6.5-6 0-4.5 4.5-6 5-12 3.5 2 4.5 5 4 7.5 1-.3 1.7-1 2-2 1.3 1.7 2 3.8 2 6 0 4-2.7 6.5-6.5 6.5z"
+            }
+            Self::Copy => "M9 9h11v11H9zM5.5 15H4V4h11v1.5",
+            Self::Link => {
+                "M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"
+            }
+            Self::User => "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4.5 20.5c.5-4 3.2-6 7.5-6s7 2 7.5 6",
+            Self::Eye => {
+                "M2.5 12C5 7.5 8.2 5.5 12 5.5s7 2 9.5 6.5c-2.5 4.5-5.7 6.5-9.5 6.5s-7-2-9.5-6.5zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
+            }
+            Self::Sync => "M4 9h13l-3.5-4M20 15H7l3.5 4",
+            Self::Shield => "M12 3.5l7.5 2.5v5.5c0 4.5-2.7 7.5-7.5 9.5-4.8-2-7.5-5-7.5-9.5V6z",
+            Self::Book => {
+                "M12 6.5C10 5 7.5 4.5 4 4.5v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-14c-3.5 0-6 .5-8 2zM12 6.5v14"
+            }
+            Self::Palette => {
+                "M12 3.5a8.5 8.5 0 0 0 0 17c1.5 0 2-.9 1.7-2-.5-1.8.4-3 2-3h2.3c1.7 0 2.5-1.3 2.5-3.2 0-5-3.8-8.8-8.5-8.8zM7.5 12h.01M10 8h.01M15 8h.01"
+            }
+            Self::Pin => "M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V20.5",
+            Self::External => "M13 5h6v6M19 5l-8.5 8.5M10 6H5v13h13v-5",
+            Self::Trash => "M4.5 7h15M9.5 7V4h5v3M6.5 7l1 13.5h9l1-13.5M10.5 11v5.5M13.5 11v5.5",
+        }
+    }
+}
+
+/// Draws an icon. It is hidden from screen readers, so the control around it needs a label.
+#[component]
+pub fn Symbol(icon: Icon) -> Element {
+    let filled = matches!(icon, Icon::StarFilled | Icon::Flame);
+    rsx! {
+        svg {
+            class: "icon",
+            view_box: "0 0 24 24",
+            fill: if filled { "currentColor" } else { "none" },
+            stroke: "currentColor",
+            stroke_width: if icon == Icon::More { "3" } else { "1.8" },
+            stroke_linecap: "round",
+            stroke_linejoin: "round",
+            "aria-hidden": "true",
+            path { d: icon.path() }
+        }
+    }
+}

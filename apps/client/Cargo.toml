@@ -1,0 +1,31 @@
+[package]
+name = "analytify-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+analytify-core.workspace = true
+analytify-platform.workspace = true
+analytify-sample.workspace = true
+analytify-spotify.workspace = true
+analytify-ui.workspace = true
+analytify-auth.workspace = true
+analytify-compare.workspace = true
+analytify-history.workspace = true
+analytify-league.workspace = true
+analytify-playlists.workspace = true
+analytify-settings.workspace = true
+analytify-social.workspace = true
+analytify-stats.workspace = true
+dioxus = { workspace = true, features = ["launch"] }
+serde_json.workspace = true
+
+[features]
+# Chosen by `dx build --web`. Without it `cargo test` runs the logic on any computer.
+default = []
+web = ["dioxus/web"]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analytify · Colour and layout"
+  short_description: "Check colour, typography and responsive layout"
+  default_prompt: "Use $analytify-visual-design to check the Stats screen at narrow and wide sizes in all themes."
