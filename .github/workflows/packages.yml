@@ -50,7 +50,7 @@ jobs:
           cargo build --locked --bin analytify
           target/debug/analytify --serve &
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:4200/callback | grep 'Listening stats'
-          timeout 90 cargo test --locked --test web -- --ignored
+          timeout 90 cargo test --locked --test web -- --ignored --nocapture
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: web
