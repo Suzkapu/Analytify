@@ -8,7 +8,7 @@ permissions:
 concurrency: production-web
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -17,7 +17,9 @@ jobs:
           python3 -m venv /tmp/stats
           source /tmp/stats/bin/activate
           pip install playwright==1.51.0
-          playwright install --with-deps chromium
+      - name: Test Spotify flow in Chrome
+        run: |
+          source /tmp/stats/bin/activate
           python3 serve.py &
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:4200/callback | grep 'Listening stats'
           python3 smoke.py
@@ -26,7 +28,7 @@ jobs:
     needs: verify
     if: github.ref == 'refs/heads/main'
     environment: production
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"

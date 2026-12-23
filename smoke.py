@@ -22,7 +22,7 @@ def api(route):
 
 
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(executable_path=which("chromium"))
+    browser = playwright.chromium.launch(executable_path=which("google-chrome") or which("chromium"))
     page = browser.new_page()
     page.route("https://accounts.spotify.com/authorize**", lambda r: r.fulfill(body="Spotify"))
     page.route("https://accounts.spotify.com/api/token",
