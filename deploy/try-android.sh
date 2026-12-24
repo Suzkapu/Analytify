@@ -9,12 +9,12 @@ export ANDROID_USER_HOME=$RUNNER_TEMP/android ANDROID_AVD_HOME=$RUNNER_TEMP/andr
 mkdir -p "$ANDROID_AVD_HOME"
 # The plain image without Google services. Those update themselves after the first start and Android
 # then ends every app that used them. From Android 15 on the app also reaches below the system bars.
-image="system-images;android-36;default;x86_64"
+image="system-images;android-$ANDROID;default;x86_64"
 (yes || true) | sdkmanager "$image" emulator platform-tools > /dev/null
 echo no | avdmanager create avd -n try -k "$image" -d pixel_6
 df -h /home /mnt | cat
 # "swangle_indirect" passes too, but draws parts of a page twice and in the wrong places.
-emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU" > emulator.log 2>&1 &
 timeout 90 adb wait-for-device || { cat emulator.log; exit 1; }
 timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
 
@@ -154,6 +154,44 @@ open_address() {
 aapt2=$(ls "$ANDROID_HOME"/build-tools/3*/aapt2 | sort -V | tail -1)
 "$aapt2" dump badging out/*.apk | grep -E "^(package|application-label:)"
 "$aapt2" dump badging out/*.apk | grep -Fqx "application-label:'Analytify'"
+
+shows() {
+  adb shell rm -f /sdcard/screen.xml
+  timeout 20 adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+  wait_for_system
+  adb shell cat /sdcard/screen.xml 2> /dev/null | grep -qF "Try it with sample data"
+}
+lost=0
+round=0
+begin=$SECONDS
+while [ $((SECONDS - begin)) -lt 840 ]; do
+  round=$((round + 1))
+  adb shell am force-stop "$app"
+  adb shell pm clear "$app" > /dev/null
+  adb logcat -c || true
+  adb shell am start -W -n "$app/dev.dioxus.main.MainActivity" > /dev/null
+  opened=$SECONDS
+  shown=
+  while [ $((SECONDS - opened)) -lt 25 ]; do
+    if shows; then shown=1; break; fi
+    sleep 1
+  done
+  if [ -n "$shown" ]; then echo "start $round ok after $((SECONDS - opened)) s"; continue; fi
+  lost=$((lost + 1))
+  echo "start $round HANGS"
+  if [ "$lost" -le 2 ]; then
+    picture "hangs-$lost"
+    adb logcat -d | grep -E " $(adb shell pidof "$app") " | cut -c1-200 | tail -60
+    adb shell su 0 debuggerd -b "$(adb shell pidof "$app")" | grep -A12 -E '"Thread-[0-9]+"' | cut -c1-260 || true
+    sleep 3
+    if shows; then echo "It went on after the recorder interrupted it."; fi
+  fi
+  adb shell input tap 540 1200
+  sleep 4
+  if shows; then echo "It went on after a touch."; fi
+done
+echo "First starts that hung on Android $ANDROID: $lost of $round"
+exit 0
 
 adb logcat -c
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
