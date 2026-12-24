@@ -461,7 +461,6 @@ impl Library {
         let items = added.flat_map(|(play, _)| record::describe_song(&play.track));
         let mut changes = plays.changes();
         changes.extend(self.describe(items.collect(), true).await?);
-        let known = self.saved_coverage().await?;
         let covered = log.coverage.iter().map(|range| CoverageRecord {
             from: range.start.into(),
             to: range.end.into(),
@@ -469,19 +468,34 @@ impl Library {
         });
         let unsaved = log.plays.iter().filter(|p| !is_verified(&p.track.id));
         let unsaved: Vec<_> = unsaved.map(|play| play.at.into()).collect();
-        let mut all = known.clone();
-        all.extend(with_holes(covered.collect(), &unsaved));
-        let all = merged(all);
-        if all != known {
-            changes.push(Change::Put(key::COVERAGE.into(), to_text(&all)));
-        }
+        let covered = with_holes(covered.collect(), &unsaved);
+        changes.extend(self.cover(covered).await?);
         self.commit(changes).await?;
         Ok(result)
     }
 
     pub(crate) async fn saved_coverage(&self) -> Result<Vec<CoverageRecord>, StoreError> {
-        let text = self.read(&[key::COVERAGE.into()]).await?.remove(0);
-        text.map_or(Ok(Vec::new()), |text| from_text(key::COVERAGE, &text))
+        let saved = self.scan(key::COVERAGE).await?;
+        Ok(merged(saved.into_iter().map(|(_, range)| range).collect()))
+    }
+
+    /// Joins new ranges with the saved ones. Only what is part of the result is removed.
+    pub(crate) async fn cover(&self, new: Vec<CoverageRecord>) -> Result<Vec<Change>, StoreError> {
+        let saved: Vec<(String, CoverageRecord)> = self.scan(key::COVERAGE).await?;
+        let known: HashSet<_> = saved.iter().map(|(key, _)| key.clone()).collect();
+        let all = merged(
+            saved
+                .into_iter()
+                .map(|(_, range)| range)
+                .chain(new)
+                .collect(),
+        );
+        let all: BTreeMap<_, _> = all.iter().map(|r| (key::coverage(r), to_text(r))).collect();
+        let gone = known.iter().filter(|key| !all.contains_key(*key));
+        let mut changes: Vec<_> = gone.cloned().map(Change::Remove).collect();
+        let added = all.into_iter().filter(|(key, _)| !known.contains(key));
+        changes.extend(added.map(|(key, text)| Change::Put(key, text)));
+        Ok(changes)
     }
 
     /// What is known about recorded times and gaps, oldest first.

@@ -1,7 +1,7 @@
 //! Where a record is saved. The key is made of what the record is, so saving the same ranking or
 //! play again, from another device or a repeated import, always meets the first one.
 
-use crate::{PlayRecord, RankingRecord, record};
+use crate::{CoverageRecord, PlayRecord, RankingRecord, record};
 use analytify_core::{Date, PlayTime, SourceId};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -75,7 +75,7 @@ pub fn twins(key: &str) -> Vec<String> {
 const MANY: usize = 64;
 
 pub const PLAYS: &str = "play/";
-pub const COVERAGE: &str = "coverage/play";
+pub const COVERAGE: &str = "coverage/play/";
 pub const ITEMS: &str = "item/";
 pub const DELETED: &str = "deleted/";
 
@@ -113,6 +113,13 @@ pub fn stretches(times: impl Iterator<Item = i64>, reach: i64) -> Vec<String> {
     let digits = 16 - REST;
     let beginning = |part| format!("{PLAYS}{part:0digits$x}");
     parts.into_iter().map(beginning).collect()
+}
+
+/// Every range is a record of its own. Two windows that save at once then never overwrite each
+/// other, and what overlaps is joined when it is read.
+pub fn coverage(range: &CoverageRecord) -> String {
+    let (from, to) = (time(range.from.utc_ms), time(range.to.utc_ms));
+    format!("{COVERAGE}{from}/{to}/{}", part(&range.result))
 }
 
 pub fn item(kind: &str, id: &str) -> String {
