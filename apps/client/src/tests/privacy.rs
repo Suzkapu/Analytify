@@ -33,7 +33,7 @@ fn answer<T: 'static>(result: Result<T, SavedProblem>) -> Answer<T> {
 fn Privacy() -> Element {
     let saved = SavedData {
         state: use_context(),
-        export: Callback::new(|()| answer(Err(SavedProblem::Blocked))),
+        export: Callback::new(|_| answer(Err(SavedProblem::Blocked))),
         import: Callback::new(|_| answer(Err(SavedProblem::Blocked))),
         clear: Callback::new(|()| answer(Ok(()))),
         wipe: Callback::new(|()| answer(Ok(()))),
@@ -73,7 +73,12 @@ fn saved_music_can_be_taken_along_brought_back_and_deleted() {
         "Songs, rankings and history until you delete them"
     );
     let buttons = page.texts("button");
-    for name in ["Export as a file", "Delete saved music…"] {
+    for name in [
+        "Export as a file",
+        "Plays as a table",
+        "Rankings as a table",
+        "Delete saved music…",
+    ] {
         assert!(buttons.iter().any(|b| b == name), "{buttons:?}");
     }
     let file = page.one("label input");

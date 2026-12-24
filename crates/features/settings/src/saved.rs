@@ -54,13 +54,35 @@ pub struct Added {
     pub plays: usize,
 }
 
+/// What a file contains.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Export {
+    /// The only one that can be brought back.
+    Everything,
+    /// Tables for a spreadsheet.
+    Plays,
+    Rankings,
+}
+
+impl Export {
+    const ALL: [Self; 3] = [Self::Everything, Self::Plays, Self::Rankings];
+
+    fn label(self, l: Language) -> &'static str {
+        match self {
+            Self::Everything => l.t("Als Datei sichern", "Export as a file"),
+            Self::Plays => l.t("Wiedergaben als Tabelle", "Plays as a table"),
+            Self::Rankings => l.t("Rankings als Tabelle", "Rankings as a table"),
+        }
+    }
+}
+
 pub type Answer<T> = Pin<Box<dyn Future<Output = Result<T, SavedProblem>>>>;
 
 /// The saved music of the active account, without knowing how it is kept.
 #[derive(Clone, PartialEq)]
 pub struct SavedData {
     pub state: SavedState,
-    pub export: Callback<(), Answer<FileSaved>>,
+    pub export: Callback<Export, Answer<FileSaved>>,
     /// Takes the text of an exported file.
     pub import: Callback<String, Answer<Added>>,
     /// Deletes the saved music of this account.
@@ -137,7 +159,7 @@ pub fn SavedMusic(saved: SavedData) -> Element {
     // One thing at a time, also if someone taps twice.
     let mut busy = use_signal(|| false);
     let mut round = use_signal(|| 0);
-    let (exporting, clearing) = (saved.clone(), saved.clone());
+    let (export, clearing) = (saved.export, saved.clone());
     rsx! {
         Section {
             title: l.t("Gespeicherte Musik", "Saved music"),
@@ -156,19 +178,27 @@ pub fn SavedMusic(saved: SavedData) -> Element {
                     "One file with everything Analytify saved of this account. Keep it to bring everything back later.",
                 )}
             }
+            p {
+                {l.t(
+                    "Die Tabellen sind nur zum Ansehen, etwa in Excel oder LibreOffice. Sie lassen sich nicht zurückholen.",
+                    "The tables are only for reading, for example in Excel or LibreOffice. They cannot be brought back.",
+                )}
+            }
             div { class: "actions",
-                button {
-                    r#type: "button",
-                    disabled: busy(),
-                    onclick: move |_| {
-                        let answer = exporting.export.call(());
-                        busy.set(true);
-                        async move {
-                            ui.say(exported(answer.await, l));
-                            busy.set(false);
-                        }
-                    },
-                    {l.t("Als Datei sichern", "Export as a file")}
+                for what in Export::ALL {
+                    button {
+                        r#type: "button",
+                        disabled: busy(),
+                        onclick: move |_| {
+                            let answer = export.call(what);
+                            busy.set(true);
+                            async move {
+                                ui.say(exported(answer.await, l));
+                                busy.set(false);
+                            }
+                        },
+                        {what.label(l)}
+                    }
                 }
                 button {
                     r#type: "button",
@@ -224,6 +254,18 @@ mod tests {
         let texts: std::collections::HashSet<_> = texts.concat().into_iter().collect();
         assert_eq!(texts.len(), 8);
         assert!(texts.iter().all(|text| text.ends_with('.')));
+    }
+
+    #[test]
+    fn every_export_has_its_own_button() {
+        let labels = |l| Export::ALL.map(|what| what.label(l));
+        let expected = [
+            "Export as a file",
+            "Plays as a table",
+            "Rankings as a table",
+        ];
+        assert_eq!(labels(Language::En), expected);
+        assert!(labels(Language::De)[1].starts_with("Wiedergaben "));
     }
 
     #[test]

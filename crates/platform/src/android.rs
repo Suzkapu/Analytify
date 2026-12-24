@@ -130,7 +130,7 @@ pub async fn share_link(title: &str, url: &str) -> Handover {
 pub fn save_file(name: &str, text: &str) -> FileSaved {
     let saved = with_screen(|env, screen| {
         let values = env.new_object("android/content/ContentValues", "()V", &[])?;
-        for (key, value) in [("_display_name", name), ("mime_type", "application/json")] {
+        for (key, value) in [("_display_name", name), ("mime_type", crate::kind_of(name))] {
             let (key, value) = (env.new_string(key)?, env.new_string(value)?);
             env.call_method(
                 &values,

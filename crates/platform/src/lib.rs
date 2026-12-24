@@ -53,3 +53,23 @@ pub enum Store {
 /// The browser refused to save. This happens in private windows or with site data blocked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct StorageBlocked;
+
+/// Android adds an ending of its own to a file whose kind does not fit its name.
+#[cfg(any(test, target_os = "android"))]
+fn kind_of(name: &str) -> &'static str {
+    match name.rsplit_once('.') {
+        Some((_, "json")) => "application/json",
+        Some((_, "csv")) => "text/csv",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_file_is_announced_as_what_its_name_says() {
+        let kinds = ["a-2026-05-14.json", "b.csv", "c"].map(super::kind_of);
+        let expected = ["application/json", "text/csv", "application/octet-stream"];
+        assert_eq!(kinds, expected);
+    }
+}
