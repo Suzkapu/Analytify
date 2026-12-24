@@ -1,8 +1,9 @@
-.top { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; min-height: var(--bar); padding: .4rem max(1rem, env(safe-area-inset-right)) .4rem max(1rem, env(safe-area-inset-left)); }
+.top { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: min(1rem, 3vw); min-height: var(--bar); padding: .4rem max(min(1rem, 4vw), env(safe-area-inset-right)) .4rem max(min(1rem, 4vw), env(safe-area-inset-left)); }
 /* On a phone the controls float over the page, which fades out below them. */
 @media (max-width: 67.49rem) { .app .top.glass { border: 0; box-shadow: none; backdrop-filter: none; background: linear-gradient(var(--page) 72%, transparent); } }
 .top-start { display: contents; }
 .top-end { display: flex; justify-content: flex-end; }
+.home .wordmark { width: min(9rem, 40vw); }
 .home { grid-column: 2; display: block; border-radius: .5rem; }
 .top-end a[aria-current] { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
 .destination { position: relative; display: flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--quiet); text-decoration: none; font-weight: 600; }
@@ -13,7 +14,8 @@
 .bottom .destination span:not(.badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bottom .destination .icon { width: 1.55rem; height: 1.55rem; }
 .bottom .destination[aria-current] { background: var(--tint); }
-.bottom .badge { position: absolute; top: .2rem; left: calc(50% + .5rem); }
+.bottom:has(.badge) .destination { padding-top: 1.45rem; }
+.bottom .badge { position: absolute; top: 0; left: min(50% + .5rem, 100% - 1.35rem); }
 
 .menu nav { display: grid; }
 .menu .destination { justify-content: flex-start; gap: .9rem; min-height: 3.25rem; padding-inline: .75rem; border-radius: 1rem; color: var(--text); }

@@ -1,6 +1,8 @@
 /* Page heading */
-.page-head { display: flex; align-items: center; gap: .75rem 1rem; }
-.page-head .actions { flex: none; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+/* The buttons move below the title before its words break apart. */
+.page-head > :first-child { flex: 1 1 6.5rem; }
+.page-head .actions { flex: 0 1 auto; }
 .page-head.playlist-head { flex-wrap: wrap; }
 .playlist-head .actions { flex: 0 1 auto; }
 .page-head h1 + small { display: block; margin-top: .35rem; }

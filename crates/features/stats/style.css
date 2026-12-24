@@ -2,12 +2,12 @@
 .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
 .tiles .rank { position: absolute; top: .6rem; inset-inline-start: .6rem; z-index: 1; min-width: 2.2rem; padding: .4rem .6rem; border-radius: 1rem; background: var(--surface); color: var(--accent); text-align: center; pointer-events: none; }
 /* First place spans the list with a larger cover, and the next places stay in view. */
-.tiles .item.first { grid-column: 1/-1; flex-direction: row; align-items: center; gap: 1rem; background: linear-gradient(100deg, var(--tint), var(--surface) 80%); border-color: color-mix(in srgb, var(--accent) 35%, var(--edge)); }
+.tiles .item.first { grid-column: 1/-1; flex-flow: row wrap; align-items: center; gap: 1rem; background: linear-gradient(100deg, var(--tint), var(--surface) 80%); border-color: color-mix(in srgb, var(--accent) 35%, var(--edge)); }
 .tiles .first .entry strong { font-size: 1.5em; letter-spacing: -.025em; line-height: 1.15; }
 .tiles .first .rank { position: static; min-width: 2rem; padding: 0; background: none; font-size: 1.9em; }
 .tiles .item.first > .cover, .tiles .item.first > .cover:not(.round) { width: clamp(5.5rem, 14vw, 8rem); margin: 0; }
 .tiles .item.first > .cover:not(.round) { border-radius: .9rem; }
-.tiles .first .entry { flex: 1; align-content: center; }
+.tiles .first .entry { flex: 1 1 8rem; align-content: center; }
 .rows .rank { flex: none; width: 2.2rem; text-align: center; color: var(--accent); }
 .rows .item.first { margin: .6rem .6rem 0; padding: .6rem .4rem; border-radius: 1rem; background: var(--tint); }
 .rows .first .rank { font-size: 1.9em; }
