@@ -82,6 +82,24 @@ pub fn use_text_menu() {
     });
 }
 
+/// Keeps the app awake while it is on the screen. The window library loses a wake-up that arrives
+/// together with a change of the window, such as the return from the browser. The next task then waits
+/// in its queue until something else happens, for example the one that takes the answer of a sign-in. A
+/// message from the page makes it catch up.
+///
+/// tao 0.37.1 fixes this and comes with Dioxus 0.8, so this can go then. Without it about one sign-in in
+/// eleven stood still in the emulator with Android 14, with it 0 of 60.
+#[cfg(feature = "mobile")]
+pub fn use_wakefulness() {
+    use_future(|| async {
+        let mut page = document::eval(
+            "setInterval(() => { if (!document.hidden) dioxus.send(true); }, 1000);
+            await new Promise(() => {});",
+        );
+        while page.recv::<bool>().await.is_ok() {}
+    });
+}
+
 /// The back button of Android closes a dialog, then goes back one page, then leaves the app.
 /// `MainActivity.kt` announces it to the page.
 #[cfg(feature = "mobile")]
