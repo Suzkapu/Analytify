@@ -46,7 +46,7 @@ jobs:
           sudo apt-get install -y -q libwebkit2gtk-4.1-dev libxdo-dev xvfb xdotool imagemagick dbus-x11 file
       - run: bash deploy/install-dx.sh
       - run: bash deploy/linux.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: linux
           path: out
@@ -71,7 +71,7 @@ jobs:
           cargo test --locked --package analytify-platform --package analytify-storage --package analytify-spotify --features analytify-platform/native,analytify-spotify/native
           cargo test --locked --package analytify-client --bins --features desktop native::
       - run: bash deploy/windows.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: windows
@@ -104,7 +104,7 @@ jobs:
         if: matrix.abi == 'x86_64'
         timeout-minutes: 18
         run: bash deploy/try-android.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: android-${{ matrix.abi }}
@@ -127,15 +127,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: linux
           path: out
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: android-arm64-v8a
           path: out
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: needs.windows.result == 'success'
         with:
           name: windows

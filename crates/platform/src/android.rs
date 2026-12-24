@@ -1,6 +1,6 @@
 use super::*;
 use jni::objects::{JObject, JString, JValue};
-use jni::{JNIEnv, JavaVM};
+use jni::{Env, JavaVM, jni_sig, jni_str};
 use std::sync::atomic::AtomicU64;
 use std::time::Duration;
 
@@ -11,37 +11,52 @@ const SCHEME: &str = "net.dynv6.analytify:/";
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
 
 /// Runs `work` with the open screen of the app. `None` if Android reports an error.
-fn with_screen<T>(work: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<T>) -> Option<T> {
+fn with_screen<T>(work: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<T>) -> Option<T> {
     let context = ndk_context::android_context();
-    // SAFETY: the window library sets both pointers before our code starts and keeps them valid
-    // for as long as the app runs. The object is only borrowed and never released here.
+    // SAFETY: the window library sets this pointer before our code starts and keeps it valid for as
+    // long as the app runs.
     #[allow(unsafe_code)]
-    let (vm, screen) = unsafe {
-        (
-            JavaVM::from_raw(context.vm().cast()).ok()?,
-            JObject::from_raw(context.context().cast()),
-        )
-    };
-    let mut env = vm.attach_current_thread().ok()?;
-    let result = work(&mut env, &screen);
-    if result.is_err() {
-        let _ = env.exception_clear();
+    let vm = unsafe { JavaVM::from_raw(context.vm().cast()) };
+    // Also clears what Android threw and frees every object that `work` created.
+    vm.attach_current_thread(|env| {
+        // SAFETY: as above. The object is only borrowed and never released here.
+        #[allow(unsafe_code)]
+        let screen = unsafe { JObject::from_raw(env, context.context().cast()) };
+        work(env, &screen)
+    })
+    .ok()
+}
+
+/// The text of a Java string. `None` if there is none.
+fn text(env: &mut Env, value: JObject) -> jni::errors::Result<Option<String>> {
+    if value.is_null() {
+        return Ok(None);
     }
-    result.ok()
+    let value = env.cast_local::<JString>(value)?;
+    value.try_to_string(env).map(Some)
 }
 
 pub fn folder() -> Option<PathBuf> {
     with_screen(|env, screen| {
         let folder = env
-            .call_method(screen, "getFilesDir", "()Ljava/io/File;", &[])?
+            .call_method(
+                screen,
+                jni_str!("getFilesDir"),
+                jni_sig!("()Ljava/io/File;"),
+                &[],
+            )?
             .l()?;
-        let path: JString = env
-            .call_method(folder, "getPath", "()Ljava/lang/String;", &[])?
-            .l()?
-            .into();
-        let path: String = env.get_string(&path)?.into();
-        Ok(PathBuf::from(path))
+        let path = env
+            .call_method(
+                folder,
+                jni_str!("getPath"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        Ok(text(env, path)?.map(PathBuf::from))
     })
+    .flatten()
 }
 
 pub async fn copy_text(text: &str) -> bool {
@@ -50,24 +65,26 @@ pub async fn copy_text(text: &str) -> bool {
         let clipboard = env
             .call_method(
                 screen,
-                "getSystemService",
-                "(Ljava/lang/String;)Ljava/lang/Object;",
+                jni_str!("getSystemService"),
+                jni_sig!("(Ljava/lang/String;)Ljava/lang/Object;"),
                 &[JValue::Object(&name)],
             )?
             .l()?;
         let (label, text) = (env.new_string("Analytify")?, env.new_string(text)?);
         let clip = env
             .call_static_method(
-                "android/content/ClipData",
-                "newPlainText",
-                "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;",
+                jni_str!("android/content/ClipData"),
+                jni_str!("newPlainText"),
+                jni_sig!(
+                    "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;"
+                ),
                 &[JValue::Object(&label), JValue::Object(&text)],
             )?
             .l()?;
         env.call_method(
             clipboard,
-            "setPrimaryClip",
-            "(Landroid/content/ClipData;)V",
+            jni_str!("setPrimaryClip"),
+            jni_sig!("(Landroid/content/ClipData;)V"),
             &[JValue::Object(&clip)],
         )?;
         Ok(())
@@ -80,15 +97,15 @@ pub async fn share_link(title: &str, url: &str) -> Handover {
     let opened = with_screen(|env, screen| {
         let action = env.new_string("android.intent.action.SEND")?;
         let intent = env.new_object(
-            "android/content/Intent",
-            "(Ljava/lang/String;)V",
+            jni_str!("android/content/Intent"),
+            jni_sig!("(Ljava/lang/String;)V"),
             &[JValue::Object(&action)],
         )?;
         let kind = env.new_string("text/plain")?;
         env.call_method(
             &intent,
-            "setType",
-            "(Ljava/lang/String;)Landroid/content/Intent;",
+            jni_str!("setType"),
+            jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
             &[JValue::Object(&kind)],
         )?;
         for (key, value) in [
@@ -98,24 +115,26 @@ pub async fn share_link(title: &str, url: &str) -> Handover {
             let (key, value) = (env.new_string(key)?, env.new_string(value)?);
             env.call_method(
                 &intent,
-                "putExtra",
-                "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                jni_str!("putExtra"),
+                jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"),
                 &[JValue::Object(&key), JValue::Object(&value)],
             )?;
         }
         let title = env.new_string(title)?;
         let menu = env
             .call_static_method(
-                "android/content/Intent",
-                "createChooser",
-                "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+                jni_str!("android/content/Intent"),
+                jni_str!("createChooser"),
+                jni_sig!(
+                    "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;"
+                ),
                 &[JValue::Object(&intent), JValue::Object(&title)],
             )?
             .l()?;
         env.call_method(
             screen,
-            "startActivity",
-            "(Landroid/content/Intent;)V",
+            jni_str!("startActivity"),
+            jni_sig!("(Landroid/content/Intent;)V"),
             &[JValue::Object(&menu)],
         )?;
         Ok(())
@@ -129,7 +148,12 @@ pub async fn share_link(title: &str, url: &str) -> Handover {
 /// Puts the app in the background, as the back button does in other apps.
 pub fn leave_app() {
     with_screen(|env, screen| {
-        env.call_method(screen, "moveTaskToBack", "(Z)Z", &[JValue::Bool(1)])?;
+        env.call_method(
+            screen,
+            jni_str!("moveTaskToBack"),
+            jni_sig!("(Z)Z"),
+            &[JValue::Bool(true)],
+        )?;
         Ok(())
     });
 }
@@ -139,24 +163,32 @@ pub fn leave_app() {
 fn opened_with() -> Option<String> {
     with_screen(|env, screen| {
         let intent = env
-            .call_method(screen, "getIntent", "()Landroid/content/Intent;", &[])?
+            .call_method(
+                screen,
+                jni_str!("getIntent"),
+                jni_sig!("()Landroid/content/Intent;"),
+                &[],
+            )?
             .l()?;
         if intent.is_null() {
             return Ok(None);
         }
-        let address: JString = env
-            .call_method(&intent, "getDataString", "()Ljava/lang/String;", &[])?
-            .l()?
-            .into();
-        if address.is_null() {
+        let address = env
+            .call_method(
+                &intent,
+                jni_str!("getDataString"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        let Some(address) = text(env, address)? else {
             return Ok(None);
-        }
-        let address: String = env.get_string(&address)?.into();
-        let empty = env.new_object("android/content/Intent", "()V", &[])?;
+        };
+        let empty = env.new_object(jni_str!("android/content/Intent"), jni_sig!("()V"), &[])?;
         env.call_method(
             screen,
-            "setIntent",
-            "(Landroid/content/Intent;)V",
+            jni_str!("setIntent"),
+            jni_sig!("(Landroid/content/Intent;)V"),
             &[JValue::Object(&empty)],
         )?;
         Ok(Some(address))
