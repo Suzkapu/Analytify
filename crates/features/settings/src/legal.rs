@@ -119,6 +119,7 @@ pub fn LegalTopics(
             }
         }
         div { class: "actions",
+            Link { class: "button", to: LICENCES, {libraries(l)} }
             a {
                 class: "button",
                 href: "https://github.com/Suzkapu/Analytify",
@@ -132,6 +133,43 @@ pub fn LegalTopics(
                 target: "_blank",
                 rel: "noopener",
                 {l.t("Datenschutz bei Spotify", "Privacy at Spotify")}
+            }
+        }
+    }
+}
+
+const LICENCES: &str = "/legal/licences";
+
+fn libraries(l: Language) -> &'static str {
+    l.t("Verwendete Bibliotheken", "Libraries used")
+}
+
+/// The libraries inside the app with their licences. The apps carry the text with them. The website
+/// has it as a file, because it would make every visit slower.
+#[component]
+pub fn LicencesScreen(text: Option<&'static str>) -> Element {
+    let l = use_ui().language();
+    let title = libraries(l);
+    rsx! {
+        TabTitle { text: "{title} · Analytify" }
+        h1 { "{title}" }
+        p {
+            {l.t(
+                "Analytify baut auf freier Software auf. Die Liste nennt jede Bibliothek und den Text ihrer Lizenz, auf Englisch.",
+                "Analytify builds on free software. The list names every library and the text of its licence.",
+            )}
+        }
+        if let Some(text) = text {
+            pre { class: "panel licences", tabindex: "0", "aria-label": title, "{text}" }
+        } else {
+            div { class: "actions",
+                a {
+                    class: "button",
+                    href: "/licences.txt",
+                    target: "_blank",
+                    rel: "noopener",
+                    {l.t("Liste öffnen", "Open the list")}
+                }
             }
         }
     }
@@ -189,7 +227,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "Wo ist der Code?",
                     &[
-                        "Analytify ist freie Software unter der GNU AGPL Version 3. Der Quellcode liegt auf GitHub. Die Liste der verwendeten Bibliotheken folgt mit dem ersten Release.",
+                        "Analytify ist freie Software unter der GNU AGPL Version 3. Der Quellcode liegt auf GitHub. Die Bibliotheken, die darin stecken, und ihre Lizenzen stehen unter „Verwendete Bibliotheken“.",
                     ],
                 ),
             ],
@@ -244,7 +282,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "Where is the code?",
                     &[
-                        "Analytify is free software under the GNU AGPL version 3. The source code is on GitHub. The list of libraries follows with the first release.",
+                        "Analytify is free software under the GNU AGPL version 3. The source code is on GitHub. The libraries inside it and their licences are listed under “Libraries used”.",
                     ],
                 ),
             ],
