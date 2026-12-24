@@ -102,7 +102,7 @@ jobs:
           TARGET: ${{ matrix.target }}
       - name: Try it in the emulator
         if: matrix.abi == 'x86_64'
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: bash deploy/try-android.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

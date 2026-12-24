@@ -77,6 +77,21 @@ pub fn use_text_menu() {
     });
 }
 
+/// Keeps the app awake while it is on the screen. The window library can miss a wake-up that arrives
+/// together with a change of the window, such as the return from the browser. Everything that waits,
+/// for example for the answer of a sign-in, would then stand still until the next touch. A message from
+/// the page makes it catch up.
+#[cfg(feature = "mobile")]
+pub fn use_wakefulness() {
+    use_future(|| async {
+        let mut page = document::eval(
+            "setInterval(() => { if (!document.hidden) dioxus.send(true); }, 1000);
+            await new Promise(() => {});",
+        );
+        while page.recv::<bool>().await.is_ok() {}
+    });
+}
+
 /// The back button of Android closes a dialog, then goes back one page, then leaves the app.
 /// `MainActivity.kt` announces it to the page.
 #[cfg(feature = "mobile")]
