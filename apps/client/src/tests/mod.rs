@@ -361,6 +361,64 @@ fn an_unknown_legal_topic_shows_the_overview() {
     assert_eq!(page.all(".setting-tile").len(), 7);
 }
 
+// Around the page
+
+/// The splash and the bars of the phone continue the page without a visible step.
+#[test]
+fn the_system_bars_have_the_colour_of_the_page() {
+    use analytify_ui::{Background, Palette, Theme};
+    let css = Theme::new(Palette::default(), Background::default()).css();
+    let page = css
+        .split("--page:")
+        .nth(1)
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap();
+    let html = include_str!("../../index.html");
+    assert!(html.contains(&format!("name=\"theme-color\" content=\"{page}\"")));
+    assert!(html.contains(&format!("html {{ background: {page}; }}")));
+    let android = include_str!("../../android/res/values/styles.xml");
+    for bar in ["windowBackground", "statusBarColor", "navigationBarColor"] {
+        assert!(
+            android.contains(&format!("android:{bar}\">{page}<")),
+            "{bar}"
+        );
+    }
+}
+
+/// The dots lie behind every page and only their position belongs to it.
+#[test]
+fn dots_have_another_place_on_every_page() {
+    let place = |path| {
+        let page = open(path);
+        assert_eq!(page.all(".dots").len(), 1, "{path}");
+        page.one(".dots").get("style").to_string()
+    };
+    let login = open_signed_out("/").one(".dots").get("style").to_string();
+    let more = ["/settings", "/playlists/night"];
+    let mut places: Vec<_> = PAGES.into_iter().chain(more).map(place).collect();
+    places.push(login);
+    let count = places.len();
+    places.sort();
+    places.dedup();
+    assert_eq!(places.len(), count, "{places:?}");
+}
+
+#[test]
+fn dots_can_be_turned_off() {
+    let page = open_with("/stats", |prefs| prefs.dots = false);
+    assert_eq!(page.all(".dots").len(), 0);
+}
+
+#[test]
+fn one_highlight_moves_between_the_tabs_of_each_bar() {
+    let page = open("/stats");
+    for bar in [".tabs.slider", ".bottom.slider", ".segmented.slider"] {
+        assert_eq!(page.all(bar).len(), 1, "{bar}");
+    }
+}
+
 /// Android restarts the window for every change that is not listed. The window library does not
 /// survive that, and the network of the SIM card alone is enough, even right after the start.
 #[test]

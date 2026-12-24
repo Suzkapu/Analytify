@@ -175,10 +175,18 @@ impl Browser {
 
     /// Compares the text with every pixel behind it, so gradients and see-through areas count too.
     pub fn contrast(&mut self, selector: &str) {
+        self.js(&format!(
+            "document.querySelector({selector:?}).scrollIntoView({{block:'center'}})"
+        ));
+        self.contrast_in_place(selector);
+    }
+
+    /// The same without scrolling, for bars that float over the page.
+    pub fn contrast_in_place(&mut self, selector: &str) {
+        self.settle();
         let probe = self.js(&format!(
             r#"(()=>{{
           const node=document.querySelector({selector:?});
-          node.scrollIntoView({{block:'center'}});
           const range=document.createRange(); range.selectNodeContents(node);
           const box=range.getBoundingClientRect();
           const text=getComputedStyle(node).color;
@@ -235,6 +243,31 @@ impl Browser {
             "{selector}: {:?} on {behind:?} yields {ratio}:1",
             colors.0
         );
+    }
+
+    /// Waits for everything that moves only once, such as a page that fades in.
+    pub fn settle(&mut self) {
+        self.wait("document.getAnimations().every(a=>a.playState!=='running' || a.effect.getComputedTiming().iterations===Infinity)");
+    }
+
+    /// The colour shown at a point, which is an expression for `[x, y]` in the window.
+    pub fn pixel(&mut self, point: &str) -> [f64; 3] {
+        let at = self.js(&format!("(p=>[p[0]+scrollX,p[1]+scrollY])({point})"));
+        let shot = self.call(
+            "Page.captureScreenshot",
+            json!({"format":"png","clip":{"x":at[0],"y":at[1],"width":1,"height":1,"scale":1}}),
+        );
+        let color = self.call(
+            "Runtime.evaluate",
+            json!({"returnByValue":true,"awaitPromise":true,"expression":format!(r#"(async()=>{{
+              const image=new Image(); image.src='data:image/png;base64,'+{};
+              await image.decode();
+              const canvas=new OffscreenCanvas(1,1).getContext('2d');
+              canvas.drawImage(image,0,0);
+              return [...canvas.getImageData(0,0,1,1).data].slice(0,3);
+            }})()"#, shot["data"])}),
+        );
+        serde_json::from_value(color["result"]["value"].clone()).expect("a colour")
     }
 
     fn screenshot(&mut self) {

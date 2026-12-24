@@ -1,0 +1,75 @@
+/* Everything that moves. Less motion turns all of it off at the end of this file. */
+.app { --spring: cubic-bezier(.3, 1.5, .45, 1); --glide: cubic-bezier(.2, .9, .25, 1); }
+
+/* Dots behind all pages. Another page is another place in the same field, and near dots travel
+   further than distant ones. */
+.dots { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
+.dots > div { position: absolute; inset-block: -4%  -18%; inset-inline-start: 0;
+  translate: calc(var(--across) * var(--reach) * -100vw) calc(var(--deep) * var(--reach) * -14vh);
+  transition: translate 1.15s cubic-bezier(.25, 1.12, .35, 1); animation: drift 38s ease-in-out infinite alternate; }
+.dots > .middle { animation-duration: 29s; animation-direction: alternate-reverse; }
+.dots > .near { animation-duration: 21s; }
+/* A little larger on a wide screen, which is seen from further away. */
+.dots i { position: absolute; width: calc(var(--size) + .1vw); aspect-ratio: 1; border-radius: 1rem; background: var(--accent); opacity: .45; }
+.dots .middle i { opacity: .5; }
+.dots .near i { opacity: .6; }
+@keyframes drift { from { transform: translate(-.8rem, .6rem); } to { transform: translate(1.2rem, -1.4rem); } }
+/* Near dots draw a short trail while they rush. */
+.dots:is(.ahead, .back) .near i { animation: trail .85s var(--glide); }
+.dots:is(.ahead, .back).again .near i { animation-name: trail-again; }
+@keyframes trail { 18% { transform: scale(13, .7); } 45% { transform: scale(6, .8); } }
+@keyframes trail-again { 18% { transform: scale(13, .7); } 45% { transform: scale(6, .8); } }
+
+/* The highlight of the current choice. Its front edge leaves first and the back follows, so it
+   stretches like a drop. Browsers without anchors light the choice itself. */
+.slider { position: relative; }
+.bottom.slider { position: fixed; }
+.slider > * { position: relative; }
+.slider > :is([aria-current], [aria-pressed=true]) { background: var(--lit); box-shadow: var(--lens); }
+@supports (anchor-scope: --current) {
+  .slider { anchor-scope: --current; }
+  .slider > :is([aria-current], [aria-pressed=true]) { anchor-name: --current; background: none; box-shadow: none; }
+  .slider::before {
+    content: ""; position: absolute; position-anchor: --current; pointer-events: none;
+    inset: anchor(top, 50%) anchor(right, 50%) anchor(bottom, 50%) anchor(left, 50%);
+    border-radius: var(--lens-round); background: var(--lit); box-shadow: var(--lens);
+    --front: .34s var(--glide); --rear: .62s var(--spring);
+  }
+  .slider:not(:has(> [aria-current], > [aria-pressed=true]))::before { opacity: 0; }
+  .slider.ahead::before { transition: right var(--front), left var(--rear), top .4s, bottom .4s; animation: drop .62s ease-out; }
+  .slider.back::before { transition: left var(--front), right var(--rear), top .4s, bottom .4s; animation: drop .62s ease-out; }
+  .slider.again::before { animation-name: drop-again; }
+}
+@keyframes drop { 30% { transform: scaleY(.8); } 65% { transform: scaleY(1.07); } }
+@keyframes drop-again { 30% { transform: scaleY(.8); } 65% { transform: scaleY(1.07); } }
+
+/* Glass gives way under the finger and springs back. */
+:is(button, .button, .destination, .setting-tile, .liked) { transition: scale .5s var(--spring); }
+:is(button, .button, .destination):not(:disabled):active { scale: .94; transition-duration: .12s; }
+:is(.setting-tile, .liked, .source, .entry):active { scale: .98; transition-duration: .12s; }
+.icon-button:not(:disabled):active { scale: 1.14; }
+.switch::after { transition: translate .4s var(--spring), width .2s; }
+.switch-row:active .switch::after { width: 1.5rem; }
+[aria-checked=true]:active .switch::after { translate: .95rem 0; }
+
+/* Menus grow out of their button, sheets and messages rise from the edge. */
+.popover { transform-origin: 100% 0; animation: grow .42s var(--spring); }
+.anchor.start .popover { transform-origin: 0 0; }
+.anchor.middle .popover { transform-origin: 50% 0; }
+.dialog { animation: grow .38s var(--spring); }
+.menu .dialog { animation: slide .45s var(--glide); }
+@keyframes grow { from { transform: scale(.72); opacity: 0; } }
+@keyframes slide { from { transform: translateX(-60%); opacity: 0; } }
+@keyframes sheet { from { transform: translateY(45%); opacity: 0; } }
+@media (max-width: 67.49rem) { .popover, .details, .anchor.start .popover { animation: sheet .5s cubic-bezier(.2, 1.15, .35, 1); } }
+
+/* A new page fades in over the moving dots. */
+.page > * { animation: arrive .4s ease-out; }
+@keyframes arrive { from { opacity: 0; } }
+
+.less-motion, .less-motion *, .less-motion *::before, .less-motion *::after { animation: none !important; transition: none !important; }
+.less-motion .dots > div { translate: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .app, .app *, .app *::before, .app *::after { animation: none !important; transition: none !important; }
+  .app .dots > div { translate: 0; }
+}

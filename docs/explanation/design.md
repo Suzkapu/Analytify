@@ -76,18 +76,24 @@ Use one mobile design for Android and iOS. Respect the platform’s safe areas, 
 
 ### Glass and motion
 
-Give Liquid Glass a visible edge against the neutral background. Increase depth first on the Login controls, navigation, active filter and open sheet. Use a soft rounded contour, a narrow highlight along the illuminated edge, subtle refraction of the dots and a short shadow below. Keep one material layer per control group. Leave the logo crisp.
+Give Liquid Glass a visible edge against the neutral background. Increase depth first on the Login controls, navigation, active filter and open sheet. Use a soft rounded contour, a narrow neutral highlight along the illuminated edge and a short shadow below. Blur, darken and enrich what lies behind the glass, so that a cover under the navigation stays recognisable while the labels stay readable. Keep one material layer per control group. Leave the logo crisp.
 
 | Shared role | Behaviour across palettes |
 | --- | --- |
 | Glass base and shadow | Derive opacity and depth from the background mode. On Light, separate with a darker edge. On Onyx, lift the upper edge. Keep text on a stable inner fill. |
 | Tint and reflection | Borrow a little of the selected accent for the rim and selected surface. Reserve the strongest colour for the main action, active mark and focus. An Iris screen must lose every Spotify-green UI highlight. |
-| Content surface | Use a quieter, more opaque surface behind list rows, calendar values and charts. Keep artwork true to source. Avoid broad coloured light pools and stacked blur. |
-| Focus and selection | Draw an independent focus ring with a gap. Mark selection with a check, underline or label so a passing reflection cannot resemble a selection. |
+| Content surface | Let cards and lists cover about 60% of the dots behind them. They keep the colour of their role and never blur. Keep artwork true to source. Avoid broad coloured light pools and stacked blur. |
+| Focus and selection | Draw an independent focus ring with a gap. Mark selection with a raised or tinted shape together with a bolder or coloured label, or with a check in menus, so a passing reflection cannot resemble a selection. |
 
-If contrast fails, strengthen the inner fill first, then adjust the foreground role across the theme. Keep text and data still when light moves. Stop drifting dots and use immediate transitions with reduced motion. Keep text and rankings easy to read over every surface. Use opaque surfaces when transparency is reduced. See [Apple’s material guidance](https://developer.apple.com/design/human-interface-guidelines/materials) and [Nielsen Norman Group on glassmorphism](https://www.nngroup.com/articles/glassmorphism/).
+If contrast fails, strengthen the inner fill first, then adjust the foreground role across the theme. Keep text and data still when light moves. With reduced motion, stop the dots and use immediate transitions. Keep text and rankings easy to read over every surface. Use opaque surfaces when transparency is reduced. See [Apple’s material guidance](https://developer.apple.com/design/human-interface-guidelines/materials) and [Nielsen Norman Group on glassmorphism](https://www.nngroup.com/articles/glassmorphism/).
 
-Let a few small accent dots drift behind the interface, including behind glass panels. Keep text, badges and controls legible throughout the movement. Use one shared panel with subtle row dividers for each list, including friends, requests, rankings, plays and playlists. Keep requests above active shares.
+Movement makes the material feel liquid:
+
+- one highlight belongs to each navigation or segmented control. It stretches towards the new choice and settles there
+- controls give way slightly when pressed. Menus grow out of their button and sheets rise from the lower edge
+- animate only position, size and opacity. The page stays usable from the first frame
+
+Keep small accent dots visible behind every page, through cards, lists and glass. They lie in three depths and drift slowly while someone reads. Every destination is another place in the same field, so changing pages sends the dots across most of the screen. Near dots travel furthest and leave a short trail. Going back moves them the other way. Settings can switch them off. Keep text, badges and controls legible with a dot behind them. Use one shared panel with subtle row dividers for each list, including friends, requests, rankings, plays and playlists. Keep requests above active shares.
 
 ### Cards and headings
 

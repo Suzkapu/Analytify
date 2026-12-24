@@ -3,11 +3,14 @@ use crate::{
     pages::Route,
     provider,
     session::{Session, SpotifyAnswer},
+    shell::place_of,
 };
 use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
-use analytify_ui::{Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui};
+use analytify_ui::{
+    Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui, use_ui,
+};
 use dioxus::prelude::*;
 
 const PREFERENCES: &str = "preferences";
@@ -59,10 +62,6 @@ pub fn App() -> Element {
             class: "app {text} {glass} {motion}",
             lang: ui.language().code(),
             style: theme.css(),
-            if prefs.dots {
-                div { class: "dots", "aria-hidden": "true" }
-                div { class: "dots", "aria-hidden": "true" }
-            }
             Features {}
             ToastArea {}
         }
@@ -85,7 +84,14 @@ pub fn WithSession() -> Element {
     Session::provide();
     #[cfg(feature = "mobile")]
     crate::native::use_back_button();
+    let ui = use_ui();
+    let path = use_route::<Route>().to_string();
+    let prefs = ui.prefs.read();
+    let (across, deep) = place_of(&path, &prefs.ordered_tabs());
     rsx! {
+        if prefs.dots {
+            Dots { across, deep }
+        }
         Outlet::<Route> {}
     }
 }

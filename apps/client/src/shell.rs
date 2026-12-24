@@ -2,7 +2,9 @@ use crate::{
     pages::{Login, Route},
     session::{Phase, Session},
 };
-use analytify_ui::{Feature, Icon, Language, Symbol, Ui, Width, Wordmark, use_lang, use_ui};
+use analytify_ui::{
+    Feature, Icon, Language, Symbol, Ui, Width, Wordmark, use_lang, use_turn, use_ui,
+};
 use dioxus::prelude::*;
 
 fn icon(feature: Feature) -> Icon {
@@ -25,6 +27,19 @@ fn feature_of(path: &str) -> Option<Feature> {
         .find(|f| first == f.path() || first.starts_with(&format!("{}/", f.path())))
 }
 
+/// Where a page lies in the field of dots: Login first, then the features, then the settings.
+pub fn place_of(path: &str, tabs: &[Feature]) -> (usize, usize) {
+    let bare = path.split(['?', '#']).next().unwrap_or_default();
+    match feature_of(path) {
+        Some(feature) => (
+            1 + tabs.iter().position(|f| *f == feature).unwrap_or_default(),
+            usize::from(bare != feature.path()),
+        ),
+        None if bare.starts_with("/settings") => (1 + tabs.len(), usize::from(bare != "/settings")),
+        None => (0, usize::from(bare != "/")),
+    }
+}
+
 /// Navigation around every page that needs a source. Shows Login while nobody is signed in.
 #[component]
 pub fn Shell() -> Element {
@@ -40,12 +55,6 @@ pub fn Shell() -> Element {
         menu.set(false);
     }));
 
-    let phase = (session.phase)();
-    if !matches!(phase, Phase::Sample | Phase::Spotify) {
-        return rsx! {
-            Locked { path }
-        };
-    }
     let current = feature_of(&path);
     let prefs = ui.prefs.read();
     let can = ui.source.read().capabilities();
@@ -55,6 +64,15 @@ pub fn Shell() -> Element {
         .filter(|f| f.available(can))
         .collect();
     let (bar, more) = prefs.mobile_split(can);
+    let tab_way = use_turn(tabs.iter().position(|f| current == Some(*f)));
+    let bar_way = use_turn(current.map(|f| bar.iter().position(|b| *b == f).unwrap_or(bar.len())));
+
+    let phase = (session.phase)();
+    if !matches!(phase, Phase::Sample | Phase::Spotify) {
+        return rsx! {
+            Locked { path }
+        };
+    }
     let width = match current.map(|f| prefs.layout(f).width) {
         Some(Width::Centred) => "centred",
         Some(Width::Full) => "full",
@@ -89,7 +107,7 @@ pub fn Shell() -> Element {
                 }
                 Link { class: "home", to: "/stats", Wordmark {} }
             }
-            nav { class: "tabs wide-only", "aria-label": l.t("Hauptnavigation", "Main navigation"),
+            nav { class: "tabs slider wide-only {tab_way}", "aria-label": l.t("Hauptnavigation", "Main navigation"),
                 for feature in tabs.iter().copied() {
                     Destination { key: "{feature.path()}", feature, current: current == Some(feature), text_only: true }
                 }
@@ -122,7 +140,7 @@ pub fn Shell() -> Element {
                 Link { to: "/legal", {l.t("Rechtliches & Datenschutz", "Legal & Privacy")} }
             }
         }
-        nav { class: "bottom glass narrow-only", "aria-label": l.t("Hauptnavigation", "Main navigation"),
+        nav { class: "bottom glass slider narrow-only {bar_way}", "aria-label": l.t("Hauptnavigation", "Main navigation"),
             for feature in bar.iter().copied() {
                 Destination { key: "{feature.path()}", feature, current: current == Some(feature), short: true }
             }

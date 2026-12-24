@@ -1,7 +1,7 @@
 button, .button, select {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   min-height: 2.75rem; padding: .5rem 1.1rem; max-width: 100%;
-  border: 1px solid var(--border); border-radius: 1.4rem;
+  border: 1px solid var(--edge); border-radius: 1.4rem;
   background: var(--control); font-weight: 600; text-decoration: none; color: var(--text);
 }
 @media (hover: hover) { button:not(:disabled):hover, .button:hover, select:hover { border-color: var(--accent); } }
@@ -27,13 +27,16 @@ button.primary:disabled { background: var(--raised); color: var(--quiet); box-sh
   background: var(--panel); border: 1px solid var(--edge); border-radius: 1.55rem; }
 .segmented button { min-height: 2.75rem; padding: .35rem 1rem; border-color: transparent; background: none; color: var(--quiet); flex: 0 1 auto; }
 .segmented button[aria-pressed=true], .line-tabs button[aria-pressed=true] { color: var(--accent); }
-.segmented button[aria-pressed=true] { background: linear-gradient(180deg, var(--divider), var(--raised)); border-color: var(--edge); box-shadow: inset 0 -2px 0 -0px var(--accent), 0 1px 4px var(--shadow); }
+.segmented { --lit: linear-gradient(150deg, var(--divider), var(--raised)); --lens-round: 1.3rem; --lens: inset 0 1px 0 var(--shine), 0 1px 4px var(--shadow); }
 .segmented.wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.2rem, 100%), 1fr)); width: 100%; }
 .line-tabs { display: flex; flex-wrap: wrap; gap: 1.25rem; border-bottom: 1px solid var(--divider); }
 .line-tabs button { padding-inline: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; background: none; color: var(--quiet); }
-.line-tabs button[aria-pressed=true] { border-color: var(--accent); }
+.line-tabs { --lit: none; --lens: inset 0 -2px 0 var(--accent); --lens-round: 0; }
 
-.switch-row, .check-row { width: 100%; justify-content: flex-start; text-align: start; border-radius: .9rem; border-color: transparent; background: none; padding: .65rem .5rem; font-weight: 500; }
+.switch-row, .check-row, .choice-row { width: 100%; justify-content: flex-start; text-align: start; border-radius: .9rem; border-color: transparent; background: none; padding: .65rem .5rem; font-weight: 500; }
+.choice-row { padding: .8rem .35rem; border-radius: 0; font-weight: 600; }
+.choice-row + .choice-row { border-top-color: var(--divider); }
+.choice-row[aria-pressed=true] { color: var(--accent); }
 .switch-row small, .check-row small { display: block; font-weight: 400; }
 .switch { flex: none; width: 3.1rem; height: 1.8rem; border-radius: 1rem; border: 2px solid var(--border); background: var(--raised); position: relative; }
 .switch::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 1.15rem; border-radius: 1rem; background: var(--quiet); }
@@ -53,9 +56,9 @@ input:not([type=checkbox]), textarea { width: 100%; min-width: 0; min-height: 2.
 input::placeholder { color: var(--quiet); opacity: 1; }
 input[aria-invalid=true] { border-width: 2px; border-color: var(--accent); }
 select { appearance: none; padding-inline-end: 2.2rem;
-  background: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0) calc(100% - .8rem) 52%/.75rem .4rem no-repeat, var(--control); }
+  background: linear-gradient(45deg, transparent 43%, currentColor 0 57%, transparent 0) calc(100% - 1.15rem) 52%/.42rem .42rem no-repeat, linear-gradient(-45deg, transparent 43%, currentColor 0 57%, transparent 0) calc(100% - .8rem) 52%/.42rem .42rem no-repeat, var(--control); }
 select option { background: var(--surface); color: var(--text); }
-.search { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; padding-inline: 1rem .1rem; border: 1px solid var(--border); border-radius: 1.4rem; background: var(--panel); cursor: text; }
+.search { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; padding-inline: 1rem .1rem; border: 1px solid var(--edge); border-radius: 1.4rem; background: var(--panel); cursor: text; }
 .search:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
 .search > .icon { color: var(--quiet); pointer-events: none; }
 .search input { flex: 1 1 8rem; width: 0; padding-inline: .25rem; border: 0; background: none; outline: none; }
@@ -87,3 +90,7 @@ summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; flex: none; display: inline-block; width: .5rem; height: .5rem; margin-inline: .6rem .35rem; border: solid; border-width: 2px 2px 0 0; rotate: 45deg; }
 [open] > summary::after { rotate: -45deg; translate: 0 .15rem; }
+/* On a phone the round buttons look as light as in the sketches and keep their full touch area. */
+@media (max-width: 67.49rem) {
+  :is(.top, .page-head) .icon-button { border: 3px solid transparent; border-radius: 50%; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--edge), inset 0 2px 1px -1px var(--shine); }
+}

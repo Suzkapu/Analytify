@@ -10,7 +10,7 @@ const PORT: u16 = 43821;
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
 
 const DONE: &str = "<!doctype html><meta charset=utf-8><title>Analytify</title>\
-<body style='background:#151515;color:#fff;font:1.25rem system-ui;display:grid;place-content:center;height:90vh;text-align:center'>\
+<body style='background:#1c1c1c;color:#fff;font:1.25rem system-ui;display:grid;place-content:center;height:90vh;text-align:center'>\
 <p>Du kannst zu Analytify zurückkehren.<p>You can return to Analytify.";
 
 pub fn folder() -> Option<PathBuf> {

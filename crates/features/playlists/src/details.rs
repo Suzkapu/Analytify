@@ -4,7 +4,7 @@ use crate::{
 };
 use analytify_core::{Date, Owner, Playlist, PlaylistSong, SourceError, Track, matches, ready};
 use analytify_ui::{
-    Bell, Check, Chip, Collection, Cover, Feature, Icon, Language, LoadState, Notice, Popover,
+    Bell, Chip, Choice, Collection, Cover, Feature, Icon, Language, LoadState, Notice, Popover,
     SaveCopy, SearchField, Segmented, ShowMore, Status, Switch, Symbol, TabTitle, ViewMenu,
     use_load, use_ui,
 };
@@ -365,9 +365,9 @@ fn OrderMenu(tab: Tab) -> Element {
             open,
             div {
                 for option in options.iter().copied() {
-                    Check {
+                    Choice {
                         key: "{option:?}",
-                        checked: option == order,
+                        chosen: option == order,
                         onclick: move |()| {
                             state.change(|view| view.order = option);
                             open.set(false);
