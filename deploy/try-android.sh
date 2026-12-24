@@ -39,6 +39,13 @@ picture() {
   adb exec-out screencap -p > "out/android-$1.png"
   echo "picture $1 $(convert "out/android-$1.png" -resize 270x -quality 60 jpg:- | base64 -w0)"
 }
+# Checks that a part of a picture has at least some of a colour. All texts can be there while the page
+# is drawn in the wrong places.
+drawn() {
+  convert "out/android-$1.png" -crop "$2" -depth 8 txt:- | bash deploy/drawn.sh "$3" 3 && return
+  echo "The page $1 is not drawn as it should be." >&2
+  return 1
+}
 # Waits until a text is on the screen and prints where it is.
 find_text() {
   for _ in $(seq 12); do
@@ -125,6 +132,8 @@ sample=$(find_text "Try it with sample data")
 adb shell input tap $sample
 find_text "Aurora, Slowly"
 picture stats
+drawn stats 400x104+340+168 30,215,96 # the logo
+drawn stats 224x104+208+1420 102,218,156 # the lower half of the first cover
 
 # A changed setting of the phone reaches the running app and does not restart its window.
 running=$(adb shell pidof "$app")
@@ -138,6 +147,7 @@ adb shell settings delete secure font_weight_adjustment
 adb shell input tap $(find_text "History")
 find_text "Paper Moonlight"
 picture history
+drawn history 400x104+340+168 30,215,96 # the logo
 adb shell input keyevent BACK
 find_text "Aurora, Slowly"
 adb shell am force-stop "$app"
