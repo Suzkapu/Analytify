@@ -58,7 +58,7 @@ The sample keeps friends, sharing, group comparisons, Song League and administra
 
 ## Publish the apps
 
-GitHub builds an AppImage, a Debian package, a Windows installer and an ARM64 Android app on every push with code changes. It starts the AppImage, installs and uses the Windows app, and clicks through the Android app in an emulator. On `main` it then publishes them as a prerelease.
+GitHub builds an AppImage, a Debian package, a Windows installer and an ARM64 Android app on every push with code changes. It starts the AppImage without the WebKitGTK of that computer, installs and uses the Windows app, and clicks through the Android app in an emulator. On `main` it then publishes them as a prerelease.
 
 The Android app needs the repository secret `ANDROID_SIGNING_KEY`, a private key followed by its certificate as PEM text. Without it, the release comes without the Android app. Keep a copy outside GitHub, because Android refuses updates signed with another key. For Obtainium, add `https://github.com/Suzkapu/Analytify` and include prereleases.
 
