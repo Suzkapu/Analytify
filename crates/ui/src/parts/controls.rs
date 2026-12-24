@@ -1,4 +1,4 @@
-use super::{Icon, Symbol};
+use super::{Icon, Symbol, use_turn};
 use dioxus::prelude::*;
 
 /// A row of choices where exactly one is active.
@@ -15,9 +15,11 @@ pub fn Segmented<T: Clone + PartialEq + 'static>(
     line: bool,
     onchange: EventHandler<T>,
 ) -> Element {
+    let way = use_turn(options.iter().position(|(option, _)| *option == value));
     rsx! {
         div {
-            class: if line { "line-tabs" } else { "segmented" },
+            class: if line { "line-tabs slider" } else { "segmented slider" },
+            class: "{way}",
             class: if wide { "wide" },
             role: "group",
             "aria-label": label,
@@ -76,6 +78,23 @@ pub fn Check(checked: bool, onclick: EventHandler<()>, children: Element) -> Ele
                 }
             }
             span { class: "grow", {children} }
+        }
+    }
+}
+
+/// One entry of a menu where exactly one is active. The active one ends with a check.
+#[component]
+pub fn Choice(chosen: bool, onclick: EventHandler<()>, children: Element) -> Element {
+    rsx! {
+        button {
+            class: "choice-row",
+            r#type: "button",
+            "aria-pressed": chosen,
+            onclick: move |_| onclick.call(()),
+            span { class: "grow", {children} }
+            if chosen {
+                Symbol { icon: Icon::Check }
+            }
         }
     }
 }
