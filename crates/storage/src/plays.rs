@@ -11,6 +11,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 /// How far two clocks may differ, in milliseconds. Some deliveries only have whole seconds.
 const CLOSE: i64 = 2000;
 
+/// Nothing further apart than a day is compared, so only that part of the history is read.
+const REACH: i64 = 86_400_000;
+
 /// What became of a play.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Fate {
@@ -39,7 +42,8 @@ fn paired(a: &PlayRecord, b: &PlayRecord) -> bool {
 fn matches(a: &PlayRecord, b: &PlayRecord) -> bool {
     let exact = |play: &PlayRecord| play.at.precision == Precision::Exact;
     let free = |play: &PlayRecord| play.twin_ms.is_none();
-    if a.time == b.time || ![a, b].into_iter().all(|play| exact(play) && free(play)) {
+    let far = a.at.utc_ms.abs_diff(b.at.utc_ms) > REACH as u64;
+    if far || a.time == b.time || ![a, b].into_iter().all(|play| exact(play) && free(play)) {
         return false;
     }
     let near = |a: Option<i64>, b: Option<i64>| {
@@ -50,7 +54,7 @@ fn matches(a: &PlayRecord, b: &PlayRecord) -> bool {
     near(a_start, b_start) || near(a_end, b_end)
 }
 
-/// All plays of a library and the notes about removed ones, with changes that are not saved yet.
+/// The plays of a library around some times and the notes about removed ones there, with changes that are not saved yet.
 pub(crate) struct Plays {
     saved: BTreeMap<String, PlayRecord>,
     removed: BTreeMap<String, DeletionRecord>,
@@ -58,16 +62,24 @@ pub(crate) struct Plays {
 }
 
 impl Plays {
-    pub async fn load(library: &Library) -> Result<Self, StoreError> {
-        let notes: Vec<(String, DeletionRecord)> = library.scan(&key::deleted(key::PLAYS)).await?;
-        Ok(Self {
-            saved: library.scan(key::PLAYS).await?.into_iter().collect(),
-            removed: notes
-                .into_iter()
-                .map(|(_, n)| (n.record.clone(), n))
-                .collect(),
+    /// Everything that `add` and `remove` need for plays at these times.
+    pub async fn load(
+        library: &Library,
+        times: impl Iterator<Item = i64>,
+    ) -> Result<Self, StoreError> {
+        let mut plays = Self {
+            saved: BTreeMap::new(),
+            removed: BTreeMap::new(),
             changed: BTreeSet::new(),
-        })
+        };
+        for stretch in key::stretches(times, REACH) {
+            plays.saved.extend(library.scan(&stretch).await?);
+            let notes = library.scan(&key::deleted(&stretch)).await?;
+            let notes = notes.into_iter();
+            let notes = notes.map(|(_, note): (_, DeletionRecord)| (note.record.clone(), note));
+            plays.removed.extend(notes);
+        }
+        Ok(plays)
     }
 
     fn known(&self, key: &str) -> Option<&PlayRecord> {

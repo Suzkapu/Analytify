@@ -3,7 +3,7 @@
 
 use analytify_core::*;
 use analytify_storage::*;
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 fn wait<T>(task: impl Future<Output = T>) -> T {
     let mut task = std::pin::pin!(task);
@@ -15,6 +15,10 @@ fn wait<T>(task: impl Future<Output = T>) -> T {
 }
 
 fn library() -> Library {
+    library_on(Rc::new(MemoryEngine::default()))
+}
+
+fn library_on(engine: Rc<dyn Engine>) -> Library {
     let account = Account {
         source: SourceId::Spotify,
         id: "me".into(),
@@ -24,7 +28,6 @@ fn library() -> Library {
         plays: Retention::Unlimited,
         ..Default::default()
     };
-    let engine = Rc::new(MemoryEngine::default());
     wait(Library::open(engine, account, rules)).unwrap()
 }
 
@@ -328,4 +331,63 @@ fn songs_without_a_reliable_id_are_counted_as_skipped() {
     log.plays.extend([unknown, new]);
     let kept = wait(library.keep_plays(&log, Origin::Device)).unwrap();
     assert_eq!((kept.added, kept.already, kept.skipped), (1, 1, 1));
+}
+
+const DAY: i64 = 86_400;
+
+/// Counts the plays and notes that were read.
+#[derive(Default)]
+struct Counting(MemoryEngine, Cell<usize>);
+impl Engine for Counting {
+    fn read(&self, keys: Vec<String>) -> Task<'_, Vec<Option<String>>> {
+        self.0.read(keys)
+    }
+    fn keys(&self, prefix: String) -> Task<'_, Vec<String>> {
+        self.0.keys(prefix)
+    }
+    fn scan(&self, prefix: String) -> Task<'_, Vec<(String, String)>> {
+        Box::pin(async move {
+            let found = self.0.scan(prefix).await?;
+            self.1.set(self.1.get() + found.len());
+            Ok(found)
+        })
+    }
+    fn commit(&self, changes: Vec<Change>) -> Task<'_, ()> {
+        self.0.commit(changes)
+    }
+}
+
+#[test]
+fn new_plays_do_not_read_the_whole_history() {
+    let engine = Rc::new(Counting::default());
+    let library = library_on(engine.clone());
+    let years: Vec<_> = (0..1000).map(|n| live(-n * DAY)).collect();
+    assert_eq!(import(&library, &years), (1000, 0));
+    let mut log = wait(library.plays(Moment::from_utc(MORNING, 120))).unwrap();
+    log.plays.truncate(2);
+    engine.1.set(0);
+    let kept = wait(library.keep_plays(&log, Origin::Device)).unwrap();
+    assert_eq!((kept.added, kept.already), (0, 2));
+    assert!((2..=10).contains(&engine.1.get()), "{}", engine.1.get());
+}
+
+/// The saved play can lie in another part of the history than the new one, but only a day away.
+#[test]
+fn a_long_play_is_found_up_to_a_day_away() {
+    for start in (0..5).map(|n| n * DAY) {
+        for (length, added) in [(DAY - 1, 0), (DAY, 0), (DAY + 1, 1)] {
+            for swap in [false, true] {
+                let mut pair = [
+                    live(start),
+                    play("a", start + length, "ended", Some(length)),
+                ];
+                if swap {
+                    pair.reverse();
+                }
+                let library = library();
+                import(&library, &pair[..1]);
+                assert_eq!(import(&library, &pair[1..]).0, added, "{start} {length}");
+            }
+        }
+    }
 }

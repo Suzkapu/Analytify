@@ -71,6 +71,7 @@ Two deliveries can name different times for one play, for example its start and 
 - Different kinds are one play if the starts or the ends are at most two seconds apart. The length that was heard gives the missing end. An unknown time can be either.
 - Each play matches at most one other, from the oldest to the newest. A song on repeat keeps its number of plays.
 - The first record stays and notes the other time, so both are recognised later, also after someone removed the play.
+- Two times more than a day apart are never one play. So only that part of the history has to be read.
 - Without enough information both stay. A double play can be found later, a lost one cannot.
 
 A pause during a song moves its start away from what the length suggests. Such a play can count twice.
