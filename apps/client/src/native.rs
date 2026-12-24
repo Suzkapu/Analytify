@@ -27,7 +27,7 @@ pub fn launch() {
         .with_menu(None)
         .with_background_color((red, green, blue, 0xff))
         .with_disable_context_menu(!cfg!(debug_assertions))
-        .with_custom_index(crate::installed::page(&prefs));
+        .with_custom_index(crate::installed::page(&prefs, cfg!(feature = "mobile")));
     LaunchBuilder::new()
         .with_cfg(config)
         .launch(crate::app::App);
@@ -89,24 +89,6 @@ pub fn use_text_menu() {
         document::eval(
             "window.addEventListener('contextmenu', (event) => event.stopImmediatePropagation(), true);",
         );
-    });
-}
-
-/// Keeps the app awake while it is on the screen. The window library loses a wake-up that arrives
-/// together with a change of the window, such as the return from the browser. The next task then waits
-/// in its queue until something else happens, for example the one that takes the answer of a sign-in. A
-/// message from the page makes it catch up.
-///
-/// tao 0.37.1 fixes this and comes with Dioxus 0.8, so this can go then. Without it about one sign-in in
-/// eleven stood still in the emulator with Android 14, with it 0 of 60.
-#[cfg(feature = "mobile")]
-pub fn use_wakefulness() {
-    use_future(|| async {
-        let mut page = document::eval(
-            "setInterval(() => { if (!document.hidden) dioxus.send(true); }, 1000);
-            await new Promise(() => {});",
-        );
-        while page.recv::<bool>().await.is_ok() {}
     });
 }
 
