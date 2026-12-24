@@ -25,6 +25,8 @@ bash deploy/sign-android.sh
 adb install out/*.apk
 # Otherwise the keyboard asks to read the contacts, and that window can cover the app.
 adb shell pm grant com.android.inputmethod.latin android.permission.READ_CONTACTS
+# The emulator counts as a device with a keyboard of its own and would not show one.
+adb shell settings put secure show_ime_with_hard_keyboard 1
 # The screen can only be read while nothing moves.
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$scale" 0
@@ -38,16 +40,46 @@ picture() {
   echo "picture $1 $(convert "out/android-$1.png" -resize 270x -quality 60 jpg:- | base64 -w0)"
 }
 # Checks that a part of a picture has at least some of a colour. All texts can be there while the page
-# is drawn in the wrong places.
+# is drawn in the wrong places. Texts are found a moment before they are drawn, so the picture is
+# taken again a few times. A page that stays wrong fails.
 drawn() {
-  convert "out/android-$1.png" -crop "$2" -depth 8 txt:- | bash deploy/drawn.sh "$3" 3 && return
+  for _ in 1 2 3 4 5; do
+    convert "out/android-$1.png" -crop "$2" -depth 8 txt:- | bash deploy/drawn.sh "$3" 3 && return
+    sleep 2
+    picture "$1"
+  done
   echo "The page $1 is not drawn as it should be." >&2
   return 1
 }
+# Right after its first start Android sometimes says that its own System UI does not respond, and covers
+# the app with it. Only that message is answered, at most twice. One about our app fails the test.
+wait_for_system() {
+  local where
+  adb shell cat /sdcard/screen.xml 2> /dev/null | grep -qE 'text="System UI isn.{1,8}t responding"' || return 0
+  where=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F 'text="Wait"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
+  if [ -z "$where" ] || [ "$(wc -l < system-ui.log)" -ge 2 ]; then return 0; fi
+  echo "Android says that its System UI does not respond." | tee -a system-ui.log >&2
+  adb shell input tap $(echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+}
 # Waits until a text is on the screen and prints where it is.
+: > system-ui.log
 find_text() {
+  local missing=0
   for _ in $(seq 12); do
+    # Without this a dump that fails would leave the screen before it, with texts that are gone.
+    adb shell rm -f /sdcard/screen.xml
     timeout 20 adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    if ! adb shell test -s /sdcard/screen.xml; then
+      missing=$((missing + 1))
+      if [ "$missing" -ge 5 ]; then
+        echo "The screen could not be read while looking for: $1" >&2
+        return 1
+      fi
+      sleep 2
+      continue
+    fi
+    missing=0
+    wait_for_system
     where=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
     if [ -n "$where" ]; then
       echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
@@ -84,13 +116,14 @@ paste_into_field() {
 # The keyboard moves the page up instead of covering the field that is being filled.
 above_keyboard() {
   local field keyboard
-  adb shell uiautomator dump --windows /sdcard/windows.xml > /dev/null
-  adb shell cat /sdcard/windows.xml | tr '>' '\n' > windows.xml
-  field=$(grep -F 'class="android.widget.EditText"' windows.xml | grep -oE '[0-9]+\]"' | tail -1 | tr -dc '0-9' || true)
-  keyboard=$(grep -F 'package="com.android.inputmethod.latin"' windows.xml | grep -oE 'bounds="\[[0-9]+,[0-9]+' \
-    | cut -d, -f2 | awk '$1 > 0' | sort -n | head -1 || true)
+  adb shell uiautomator dump /sdcard/screen.xml > /dev/null
+  field=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F 'class="android.widget.EditText"' \
+    | grep -oE '[0-9]+\]"' | tail -1 | tr -dc '0-9' || true)
+  keyboard=$(adb shell dumpsys window | grep -E 'type=ime .*visible=true' \
+    | grep -oE 'frame=\[[0-9]+,[0-9]+' | cut -d, -f2 | sort -n | head -1 || true)
   echo "The field ends at ${field:-?} and the keyboard starts at ${keyboard:-?}."
-  [ -n "$field" ] && [ -n "$keyboard" ] && [ "$field" -le "$keyboard" ]
+  # Without a real keyboard only the bar with the buttons counts as one, at the lower edge.
+  [ -n "$field" ] && [ -n "$keyboard" ] && [ "$keyboard" -lt 2000 ] && [ "$field" -le "$keyboard" ]
 }
 # Taps every label of the bottom bar. A label below the system bars would leave the app instead.
 tap_every_label() {
@@ -137,6 +170,10 @@ paste_into_field
 sleep 1
 adb shell uiautomator dump /sdcard/screen.xml
 picture pasted
+# Pasting can close the keyboard.
+adb shell input tap $(find_text 'class="android.widget.EditText"')
+sleep 3
+picture keyboard
 above_keyboard
 # Once as the address to copy and once in the field for the client ID.
 test "$(adb shell cat /sdcard/screen.xml | grep -oF 'text="net.dynv6.analytify:/' | wc -l)" = 2
