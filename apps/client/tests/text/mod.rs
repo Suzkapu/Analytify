@@ -81,6 +81,8 @@ fn every_page_stays_readable_with_double_text() {
             page.wait(
                 "!window.before && document.querySelector('main')?.innerText.trim().length>20",
             );
+            // Not every browser knows how to split German words.
+            page.js("document.querySelector('.app').style.hyphens = 'none'");
             for width in [320, 402, 768, 1080, 1440] {
                 page.resize(width, 874);
                 for lost in page.js(LOST).as_array().unwrap() {
