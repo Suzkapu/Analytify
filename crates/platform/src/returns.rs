@@ -35,7 +35,6 @@ pub async fn wait(
             return None;
         }
         let (asked, query) = next();
-        eprintln!("tick {own} {asked}");
         if asked == path && query.split('&').any(|part| part == proof) {
             return Some(query);
         }

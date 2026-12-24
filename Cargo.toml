@@ -60,8 +60,7 @@ all = "warn"
 opt-level = "z"
 lto = true
 codegen-units = 1
-strip = false
-debug = "line-tables-only"
+strip = true
 panic = "abort"
 
 [profile.dev.package."*"]
