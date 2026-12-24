@@ -1,0 +1,8 @@
+// Maven Central refuses many downloads of GitHub's computers with "Too Many Requests". Google keeps a
+// full copy for builds. It comes first, and Gradle asks the original for whatever is missing there.
+// deploy/android.sh puts this file where Gradle reads it before every project.
+def copy = { url = 'https://maven-central.storage-download.googleapis.com/maven2' }
+allprojects {
+    buildscript.repositories.maven copy
+    repositories.maven copy
+}

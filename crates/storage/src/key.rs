@@ -4,6 +4,7 @@
 use crate::{PlayRecord, RankingRecord, record};
 use analytify_core::{Date, PlayTime};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
 
 /// Keeps parts apart, whatever a source puts into its IDs.
 fn part(text: &str) -> String {
@@ -65,6 +66,9 @@ pub fn twins(key: &str) -> Vec<String> {
         .collect()
 }
 
+/// From here on it is faster to read everything once.
+const MANY: usize = 64;
+
 pub const PLAYS: &str = "play/";
 pub const COVERAGE: &str = "coverage/play";
 pub const ITEMS: &str = "item/";
@@ -78,6 +82,32 @@ pub fn play(record: &PlayRecord) -> String {
         key.extend(["/", &record.time]);
     }
     key
+}
+
+/// The time in a key from `play`.
+pub fn time_of(key: &str) -> Option<i64> {
+    let digits = key.strip_prefix(PLAYS)?.split('/').next()?;
+    let shifted = u64::from_str_radix(digits, 16).ok()?;
+    Some((shifted ^ (1 << 63)) as i64)
+}
+
+/// The beginnings of all keys from `play` that lie at most `reach` away from one of the times. Each
+/// one covers about three days.
+pub fn stretches(times: impl Iterator<Item = i64>, reach: i64) -> Vec<String> {
+    const REST: usize = 7;
+    let part = |at: i64| ((at as u64) ^ (1 << 63)) >> (4 * REST);
+    let mut parts = BTreeSet::new();
+    for at in times {
+        let near = part(at.saturating_sub(reach))..=part(at.saturating_add(reach));
+        // One more than allowed is enough to notice, however far it reaches.
+        parts.extend(near.take(MANY + 1));
+    }
+    if parts.len() > MANY {
+        return vec![PLAYS.into()];
+    }
+    let digits = 16 - REST;
+    let beginning = |part| format!("{PLAYS}{part:0digits$x}");
+    parts.into_iter().map(beginning).collect()
 }
 
 pub fn item(kind: &str, id: &str) -> String {
@@ -97,6 +127,34 @@ mod tests {
         let times = [i64::MIN, -1, 0, 1, 1_778_747_400_123, i64::MAX].map(time);
         assert!(times.is_sorted());
         assert!(times.iter().all(|t| t.len() == 16));
+    }
+
+    #[test]
+    fn a_stretch_covers_every_key_within_reach_and_not_the_whole_history() {
+        let key = |at| format!("{PLAYS}{}/a", time(at));
+        let reach = 1000;
+        for at in [
+            i64::MIN,
+            i64::MIN + (1 << 30),
+            -5,
+            0,
+            1_778_747_400_123,
+            i64::MAX,
+        ] {
+            assert_eq!(time_of(&key(at)), Some(at));
+            let found = stretches([at].into_iter(), reach);
+            assert!((1..=2).contains(&found.len()));
+            for near in [at.saturating_sub(reach), at, at.saturating_add(reach)] {
+                assert!(found.iter().any(|start| key(near).starts_with(start)));
+            }
+        }
+        let years = |n: i64| stretches((0..n).map(|n| n << 28), 0);
+        assert_eq!(years(64).len(), 64);
+        assert_eq!(years(65), [PLAYS]);
+        assert_eq!(stretches([0].into_iter(), i64::MAX), [PLAYS]);
+        for bad in ["play/x/a", "ranking/0", ""] {
+            assert_eq!(time_of(bad), None);
+        }
     }
 
     #[test]
