@@ -360,3 +360,34 @@ fn an_unknown_legal_topic_shows_the_overview() {
     let page = open("/legal?topic=nothing");
     assert_eq!(page.all(".setting-tile").len(), 7);
 }
+
+/// Android restarts the window for every change that is not listed. The window library does not
+/// survive that, and the network of the SIM card alone is enough, even right after the start.
+#[test]
+fn android_never_restarts_the_window() {
+    let manifest = include_str!("../../android/AndroidManifest.xml");
+    let handled = manifest.split("configChanges=\"").nth(1).unwrap();
+    let handled: Vec<_> = handled.split('"').next().unwrap().split('|').collect();
+    for change in [
+        "mcc",
+        "mnc",
+        "locale",
+        "layoutDirection",
+        "touchscreen",
+        "keyboard",
+        "keyboardHidden",
+        "navigation",
+        "orientation",
+        "screenLayout",
+        "screenSize",
+        "smallestScreenSize",
+        "density",
+        "uiMode",
+        "colorMode",
+        "fontScale",
+        "fontWeightAdjustment",
+        "grammaticalGender",
+    ] {
+        assert!(handled.contains(&change), "{change}");
+    }
+}
