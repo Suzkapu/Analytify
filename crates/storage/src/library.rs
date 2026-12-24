@@ -444,7 +444,7 @@ impl Library {
                 twin_ms: None,
             })
             .collect();
-        let mut plays = Plays::load(self).await?;
+        let mut plays = Plays::load(self, records.iter().map(|r| r.at.utc_ms)).await?;
         let fates = plays.add(&records);
         let count = |fate| fates.iter().filter(|other| **other == fate).count();
         result.added = count(Fate::New);

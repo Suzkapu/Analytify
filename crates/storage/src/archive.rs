@@ -189,7 +189,12 @@ impl Library {
         let mut result = Imported::default();
         let mut changes = Vec::new();
 
-        let mut plays = Plays::load(self).await?;
+        let mut plays = {
+            let removed = archive.deleted.iter();
+            let removed = removed.filter_map(|note| key::time_of(&note.record));
+            let new = archive.plays.iter().map(|play| play.at.utc_ms);
+            Plays::load(self, removed.chain(new)).await?
+        };
 
         for note in archive.deleted {
             let key = key::deleted(&note.record);
