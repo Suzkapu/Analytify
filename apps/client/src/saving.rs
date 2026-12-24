@@ -208,7 +208,8 @@ impl Saving {
     }
 }
 
-#[cfg(test)]
+// An app would use the real folder of whoever runs the tests.
+#[cfg(all(test, not(feature = "native")))]
 mod tests {
     use super::*;
     use analytify_core::{
