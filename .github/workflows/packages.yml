@@ -56,6 +56,73 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: android-x86_64
+          run-id: 51546849352
+          github-token: ${{ github.token }}
+      - run: |
+          sudo apt-get update -q > /dev/null; sudo apt-get install -y -q imagemagick ffmpeg > /dev/null
+          for f in icon-start-night-no icon-start-night-yes; do
+            ffmpeg -v error -i $f.mp4 -vf "fps=5,scale=180:-1,tile=8x5" -frames:v 1 $f.png
+          done
+          for f in icon-*.png; do echo "picture $f $(convert $f -resize '1440x1600>' -quality 70 jpg:- | base64 -w0)"; done
+
+  publish:
+        description: Publish the finished packages as a preview release (main only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DX_VERSION: 0.7.12
+  DX_SHA256: 3b69ca89fee16282f3486a87e5f0fa6e2eb3e44f4fc72f0ac38dae5b86a20dcb
+  VERSION: 0.0.${{ github.run_number }}
+
+jobs:
+  key:
+    name: Signing key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Look for the key without showing it
+        env:
+          KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: test -n "$KEY" || echo "::warning::The secret ANDROID_SIGNING_KEY is missing. A release would come without the Android app."
+
+  linux:
+    if: false
+    name: Linux
+    # The oldest supported system, so that the packages also start on older distributions.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libxdo-dev xvfb xdotool imagemagick dbus-x11 file
+      - run: bash deploy/install-dx.sh
+      - run: bash deploy/linux.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux
+          path: out
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
