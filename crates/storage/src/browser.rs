@@ -72,6 +72,21 @@ impl BrowserEngine {
         Ok(engine)
     }
 
+    /// Removes the whole database, also if it can't be opened any more.
+    pub async fn delete(name: &str) -> Result<(), StoreError> {
+        let window = web_sys::window().ok_or(StoreError::Blocked)?;
+        let factory = window.indexed_db().map_err(blocked)?;
+        let request = factory.ok_or(StoreError::Blocked)?.delete_database(name);
+        let request = request.map_err(blocked)?;
+        wait(|done, failed| {
+            request.set_onsuccess(Some(done));
+            request.set_onerror(Some(failed));
+            // A tab that does not let go. The browser deletes it once that tab is closed.
+            request.set_onblocked(Some(failed));
+        })
+        .await
+    }
+
     async fn connect(&self) -> Result<IdbDatabase, StoreError> {
         let window = web_sys::window().ok_or(StoreError::Blocked)?;
         let factory = window.indexed_db().map_err(blocked)?;

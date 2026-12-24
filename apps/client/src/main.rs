@@ -10,6 +10,7 @@ mod installed;
 mod native;
 mod pages;
 mod provider;
+mod saving;
 mod session;
 mod shell;
 #[cfg(test)]

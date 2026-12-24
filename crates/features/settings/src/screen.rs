@@ -5,6 +5,7 @@ use crate::{
     device::{AccessibilitySettings, PrivacySettings},
     legal::LegalTopics,
     notifications::NotificationSettings,
+    saved::SavedData,
     tiles::{Tile, Tiles},
 };
 use analytify_ui::{Glass, Icon, Language, Preferences, Symbol, TabTitle, TextSize, use_ui};
@@ -116,6 +117,7 @@ pub fn SettingsScreen(
     #[props(default)]
     topic: String,
     connection: Connection,
+    saved: SavedData,
 ) -> Element {
     let ui = use_ui();
     let l = ui.language();
@@ -204,7 +206,7 @@ pub fn SettingsScreen(
                     Category::Account => rsx! { AccountSettings { connection } },
                     Category::Sync => rsx! { SyncSettings {} },
                     Category::Notifications => rsx! { NotificationSettings {} },
-                    Category::Privacy => rsx! { PrivacySettings { connection } },
+                    Category::Privacy => rsx! { PrivacySettings { connection, saved } },
                     Category::Legal => rsx! { LegalTopics { path: "/settings/legal", topic } },
                     Category::Admin => rsx! { AdminScreen {} },
                 }

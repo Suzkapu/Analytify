@@ -139,7 +139,7 @@ impl Browser {
     pub fn js(&mut self, expr: &str) -> Value {
         let mut result = self.call(
             "Runtime.evaluate",
-            json!({"expression":expr,"returnByValue":true}),
+            json!({"expression":expr,"returnByValue":true,"awaitPromise":true}),
         );
         assert!(
             result["exceptionDetails"].is_null(),

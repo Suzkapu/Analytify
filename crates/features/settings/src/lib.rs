@@ -6,13 +6,16 @@ mod appearance;
 mod device;
 mod legal;
 mod notifications;
+mod saved;
 mod screen;
 mod tiles;
 
 pub use account::Connection;
 pub use admin::{AdminState, Job, JobState, Outcome, Report};
 pub use appearance::AppearancePanel;
+pub use device::PrivacySettings;
 pub use legal::{AGREEMENT_VERSION, LegalScreen, LegalTopics, LicencesScreen};
+pub use saved::{Added, Answer, SavedData, SavedProblem, SavedState};
 pub use screen::SettingsScreen;
 
 pub const STYLE: &str = include_str!("../style.css");

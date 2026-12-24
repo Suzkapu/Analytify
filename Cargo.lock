@@ -42,6 +42,7 @@ name = "analytify-client"
 version = "0.0.1"
 dependencies = [
  "analytify-auth",
+ "analytify-collect",
  "analytify-compare",
  "analytify-core",
  "analytify-history",
@@ -53,6 +54,7 @@ dependencies = [
  "analytify-social",
  "analytify-spotify",
  "analytify-stats",
+ "analytify-storage",
  "analytify-ui",
  "dioxus",
  "serde_json",

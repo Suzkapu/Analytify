@@ -1,4 +1,8 @@
-use crate::{account::Connection, screen::Section};
+use crate::{
+    account::Connection,
+    saved::{SavedData, SavedMusic, SavedState},
+    screen::Section,
+};
 use analytify_platform as platform;
 use analytify_ui::{Confirm, Glass, Preferences, Segmented, Switch, TextSize, use_ui};
 use dioxus::prelude::*;
@@ -60,7 +64,7 @@ pub fn AccessibilitySettings() -> Element {
 }
 
 #[component]
-pub fn PrivacySettings(connection: Connection) -> Element {
+pub fn PrivacySettings(connection: Connection, saved: SavedData) -> Element {
     let ui = use_ui();
     let l = ui.language();
     let mut confirm = use_signal(|| false);
@@ -91,13 +95,22 @@ pub fn PrivacySettings(connection: Connection) -> Element {
                     }
                     tr { role: "row",
                         td { role: "cell", {l.t("Songs, Rankings und Verlauf", "Songs, rankings and history")} }
-                        td { role: "cell", {l.t("werden nicht gespeichert", "are not saved")} }
+                        td { role: "cell",
+                            {match saved.state {
+                                SavedState::Off => l.t("werden nicht gespeichert", "are not saved"),
+                                SavedState::On => l.t("bis du sie löschst", "until you delete them"),
+                                SavedState::Failed => l.t("können gerade nicht gespeichert werden", "cannot be saved right now"),
+                            }}
+                        }
                     }
                 }
             }
             button { r#type: "button", onclick: move |_| confirm.set(true),
                 {l.t("Alles auf diesem Gerät löschen …", "Delete everything on this device…")}
             }
+        }
+        if saved.state != SavedState::Off {
+            SavedMusic { saved: saved.clone() }
         }
         Section { title: l.t("Wer hat Zugriff?", "Who has access?"),
             if ui.source.read().capabilities().online {
@@ -114,15 +127,23 @@ pub fn PrivacySettings(connection: Connection) -> Element {
             Confirm {
                 title: l.t("Alles auf diesem Gerät löschen?", "Delete everything on this device?"),
                 text: l.t(
-                    "Einstellungen, Client-ID und Anmeldung werden entfernt. Dein Spotify-Konto bleibt unverändert.",
-                    "This removes settings, client ID and sign-in. Your Spotify account stays as it is.",
+                    "Einstellungen, Client-ID, Anmeldung und gespeicherte Musik werden entfernt. Dein Spotify-Konto bleibt unverändert.",
+                    "This removes settings, client ID, sign-in and saved music. Your Spotify account stays as it is.",
                 ),
                 action: l.t("Löschen", "Delete"),
                 onclose: move |()| confirm.set(false),
                 onconfirm: move |()| {
-                    connection.sign_out.call(());
-                    prefs.set(Preferences::default());
-                    platform::clear_all();
+                    let wiped = saved.wipe.call(());
+                    let connection = connection.clone();
+                    spawn(async move {
+                        // Whoever still sees everything can simply try again.
+                        if let Err(problem) = wiped.await {
+                            return ui.say(problem.text(l));
+                        }
+                        connection.sign_out.call(());
+                        prefs.set(Preferences::default());
+                        platform::clear_all();
+                    });
                 },
             }
         }

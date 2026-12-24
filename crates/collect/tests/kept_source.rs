@@ -527,3 +527,22 @@ fn one_allowed_category_is_enough_to_start() {
         assert!(try_start(&forgetful(rules), &Rc::default()).is_ok());
     }
 }
+
+#[test]
+fn an_imported_or_deleted_day_changes_what_can_be_chosen_at_once() {
+    let (live, engine) = (forgetful(ALLOWED), Rc::default());
+    let source = start(&live, &engine);
+    songs(&source, day(3)).unwrap();
+    let archive = wait(source.library().export()).unwrap();
+    live.0.borrow_mut().now = at(5, 12);
+    let dates = || source.ranking_dates(Period::FourWeeks);
+    assert_eq!(dates(), [day(3), day(5)]);
+    wait(source.clear()).unwrap();
+    assert_eq!(dates(), [day(5)]);
+    let left = wait(source.library().export()).unwrap();
+    assert!(left.rankings.is_empty() && left.items.is_empty());
+    assert_eq!(wait(source.import(archive.clone())).unwrap().rankings, 1);
+    assert_eq!(dates(), [day(3), day(5)]);
+    assert_eq!(songs(&source, day(3)).unwrap(), ["a", "b"]);
+    assert_eq!(wait(source.import(archive)).unwrap().already, 1);
+}
