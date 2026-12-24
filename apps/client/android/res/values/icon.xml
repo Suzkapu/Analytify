@@ -1,3 +1,4 @@
 <resources>
-    <color name="icon_background">#151515</color>
+    <color name="icon_background">#FFFFFF</color>
+    <color name="icon_symbol">#08783A</color>
 </resources>
