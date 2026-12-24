@@ -42,7 +42,8 @@ impl Browser {
             std::env::temp_dir().join(format!("analytify-{}-{}", std::process::id(), name()));
         fs::create_dir(&profile).unwrap();
         let (pipe, chrome) = UnixStream::pair().unwrap();
-        pipe.set_read_timeout(Some(Duration::from_secs(15)))
+        // The first start on a fresh computer loads Chrome from the disk, for several tests at once.
+        pipe.set_read_timeout(Some(Duration::from_secs(90)))
             .unwrap();
         // Chrome reads descriptor 3 and writes descriptor 4. Pass arguments without shell expansion.
         let child = Command::new("sh")
@@ -87,6 +88,8 @@ impl Browser {
             .take();
         page.resize(1320, 944);
         page.call("Page.bringToFront", json!({}));
+        let answers = Some(Duration::from_secs(15));
+        page.pipe.get_ref().set_read_timeout(answers).unwrap();
         page
     }
 
