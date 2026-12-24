@@ -2,8 +2,11 @@ package dev.dioxus.main
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 typealias BuildConfig = net.dynv6.analytify.BuildConfig
 
@@ -23,11 +26,25 @@ class MainActivity : WryActivity() {
         if (used) startAgain()
         used = true
         super.onCreate(savedInstanceState)
+        keepClearOfSystemBars()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 page?.evaluateJavascript("window.dispatchEvent(new Event('analytify-back'))", null)
             }
         })
+    }
+
+    // From Android 15 on the window reaches below the system bars and the keyboard. The page does not
+    // hear about all of them from every WebView, so the window itself leaves the space.
+    private fun keepClearOfSystemBars() {
+        val covered = WindowInsetsCompat.Type.systemBars() or
+            WindowInsetsCompat.Type.displayCutout() or
+            WindowInsetsCompat.Type.ime()
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(android.R.id.content)) { view, insets ->
+            val space = insets.getInsets(covered)
+            view.setPadding(space.left, space.top, space.right, space.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
