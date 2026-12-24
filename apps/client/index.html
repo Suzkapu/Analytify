@@ -11,13 +11,14 @@
   <link rel="apple-touch-icon" href="/icon-256.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151515'/%3E%3Cpath d='M14 50 32 14l18 36M22 44l9-9 6 5 8-10' fill='none' stroke='%231ED760' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
-    /* The strike shows while the app loads. The app replaces it as soon as it is ready. */
+    /* The strike shows while the page loads. The website replaces it as soon as it is ready. An
+       installed app is ready at once, so there it plays to its end and then fades. */
     html { background: #1c1c1c; }
     #splash { position: fixed; inset: 0; display: grid; place-items: center; color: #1ed760; }
     #main:not(:empty) ~ #splash { display: none; }
     #splash > svg { position: absolute; }
     #splash .sky { inset: 0; width: 100%; height: 100%; }
-    #splash .mark { width: min(38vmin, 15rem); }
+    #splash .mark { width: min(38vmin, 15rem); height: min(38vmin, 15rem); }
     #splash .mark path { fill: #1ed760; }
     #splash .edge path { fill: none; stroke: #c4ffd9; stroke-width: 90; stroke-dasharray: 1; stroke-dashoffset: 1; }
     #splash .bolt { fill: none; stroke: #d9ffe7; stroke-width: 3; vector-effect: non-scaling-stroke; opacity: 0; filter: drop-shadow(0 0 8px #1ed760); }
@@ -27,7 +28,11 @@
       #splash .edge path { animation: trace .5s .6s ease-out forwards; }
       #splash .bolt { animation: strike .45s .45s; }
       #splash rect { animation: rise 1.1s cubic-bezier(.2, 1.9, .4, 1) forwards; }
+      .installed #splash { background: #1c1c1c; z-index: 100; animation: stay 1.7s; }
+      .installed #main:not(:empty) ~ #splash { display: grid; visibility: hidden; pointer-events: none; --after: 0; }
+      .installed #main:has(.less-motion) ~ #splash { display: none; }
     }
+    @keyframes stay { 0%, 82% { visibility: visible; opacity: 1; } 100% { visibility: visible; opacity: var(--after, 1); } }
     @keyframes strike { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes trace { to { stroke-dashoffset: 0; } }
     @keyframes rise { to { transform: scaleY(1); } }

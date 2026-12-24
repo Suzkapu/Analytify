@@ -363,6 +363,14 @@ fn an_unknown_legal_topic_shows_the_overview() {
 
 // Around the page
 
+#[test]
+fn installed_apps_play_the_strike_to_its_end() {
+    let page = crate::installed::page();
+    assert!(page.contains("<html lang=\"en\" class=\"installed\">"));
+    assert!(!page.contains("{app_title}"));
+    assert!(!include_str!("../../index.html").contains("class=\"installed\""));
+}
+
 /// The splash and the bars of the phone continue the page without a visible step.
 #[test]
 fn the_system_bars_have_the_colour_of_the_page() {

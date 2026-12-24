@@ -6,7 +6,7 @@ This is the planned flow from opening Analytify to the first usable screen. The 
 
 Read the saved appearance and motion preferences first. Use Spotify + Dark on a new device. Start restoring the session and resolving the destination while the logo is visible. Carry through a pending invitation or interrupted action. Keep personal content hidden until the account check succeeds.
 
-The app can open the destination as soon as it is ready. A quick start can skip part or all of the effect. A slow start gets a steady logo and a plain status such as “Checking your account…”. A failed check leads to an explanation and a retry or reconnect action. Never leave someone waiting behind the logo for a decision they need to make.
+The app can open the destination as soon as it is ready. On the website, a quick start can skip part or all of the effect. An installed app is ready within a moment, so it plays the strike to its end, about 1.7 seconds, and then fades into the page. A slow start gets a steady logo and a plain status such as “Checking your account…”. A failed check leads to an explanation and a retry or reconnect action. Never leave someone waiting behind the logo for a decision they need to make.
 
 ## How does the A light up?
 
@@ -21,7 +21,7 @@ Use the [standalone A](../assets/brand/symbol.svg). The open line through the A 
 | First half-second after impact | Start a bright trace at the gap and run it once around both parts of the A. Keep the inside edges visible and the gap open. |
 | Waiting | Keep a thin, steady neon outline as the bars settle. Hold the charged A until the destination is ready. Play the strike only once per cold start. |
 
-These timings describe the 2.7-second previews. They set no minimum loading time. On resume or return from Spotify, continue the existing task. With reduced motion or reduced flashing, use a static A and open the destination directly.
+These timings describe the 2.7-second previews. They set no minimum loading time for the website. On resume or return from Spotify, continue the existing task. With reduced motion or reduced flashing, use a static A and open the destination directly.
 
 ### Colour and motion references
 
