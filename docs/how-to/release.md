@@ -9,10 +9,15 @@ These steps apply today. The plan below adds more once the app saves data or a s
 3. Two workflows start. "Publish website" runs all checks again and puts the previous version back if the new one does not answer. "App packages" signs the Android app and creates the tag and the prerelease. Its run number is the version, so nothing has to be raised.
 4. Compare the commit in <https://analytify.dynv6.net/version.json> with `main`. Open the website in phone and desktop size and look through the pages. Check that the release has the APK, the AppImage, the Debian package and their checksums.
 5. If something is broken, revert the merge on `main` with a pull request (`git revert -m 1 <merge commit>`). That publishes the website and the apps again. Running an old deployment again does not work. Before the next release, merge `main` into `development` and revert the revert there. Otherwise the changes stay missing.
+   A revert does not remove `offline-worker.js` from browsers that already have it. If the worker itself is broken, publish one at the same address that removes itself, as `ngsw-worker.js` does for the previous app.
 
 Never replace the Android signing key. Phones would refuse every update.
 
-Plan for public use from the first patch. A version number describes the [milestone](../../ROADMAP.md). Publish only the targets and features that passed their checks.
+These previews don't need the device tests that the table of [release stages](build.md#required-results-by-release-stage) asks for. The release notes say what was not tested on a real device.
+
+## Release a milestone
+
+Plan for public use from the first patch. Previews count up the last part of the version. The [milestones](../../ROADMAP.md) have no fixed version, so the release notes name the steps that a version completes. Publish only the targets and features that passed their checks.
 
 ## Before publishing
 

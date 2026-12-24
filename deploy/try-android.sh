@@ -22,6 +22,8 @@ KEY=$(openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyo
 export KEY
 bash deploy/sign-android.sh
 adb install out/*.apk
+# Otherwise the keyboard asks to read the contacts, and that window can cover the app.
+adb shell pm grant com.android.inputmethod.latin android.permission.READ_CONTACTS
 # The screen can only be read while nothing moves.
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$scale" 0
