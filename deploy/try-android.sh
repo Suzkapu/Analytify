@@ -81,6 +81,31 @@ paste_into_field() {
   adb shell cat /sdcard/menu.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60 >&2 || true
   return 1
 }
+# The keyboard moves the page up instead of covering the field that is being filled.
+above_keyboard() {
+  local field keyboard
+  adb shell uiautomator dump --windows /sdcard/windows.xml > /dev/null
+  adb shell cat /sdcard/windows.xml | tr '>' '\n' > windows.xml
+  field=$(grep -F 'class="android.widget.EditText"' windows.xml | grep -oE '[0-9]+\]"' | tail -1 | tr -dc '0-9' || true)
+  keyboard=$(grep -F 'package="com.android.inputmethod.latin"' windows.xml | grep -oE 'bounds="\[[0-9]+,[0-9]+' \
+    | cut -d, -f2 | awk '$1 > 0' | sort -n | head -1 || true)
+  echo "The field ends at ${field:-?} and the keyboard starts at ${keyboard:-?}."
+  [ -n "$field" ] && [ -n "$keyboard" ] && [ "$field" -le "$keyboard" ]
+}
+# Taps every label of the bottom bar. A label below the system bars would leave the app instead.
+tap_every_label() {
+  local label shown
+  while IFS='|' read -r label shown; do
+    adb shell input tap $(find_text "$label") < /dev/null
+    find_text "$shown" < /dev/null
+  done <<< "History|Listening history
+Playlists|Night Drive
+Friends|Pending request
+Stats|Aurora, Slowly
+More|Song League"
+  adb shell input keyevent BACK
+  find_text "Aurora, Slowly"
+}
 report() {
   picture last
   echo "Texts on the screen:"
@@ -112,6 +137,7 @@ paste_into_field
 sleep 1
 adb shell uiautomator dump /sdcard/screen.xml
 picture pasted
+above_keyboard
 # Once as the address to copy and once in the field for the client ID.
 test "$(adb shell cat /sdcard/screen.xml | grep -oF 'text="net.dynv6.analytify:/' | wc -l)" = 2
 adb shell am force-stop "$app"
@@ -150,6 +176,18 @@ adb shell input keyevent BACK
 find_text "Aurora, Slowly"
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+find_text "Aurora, Slowly"
+
+# Every label can be reached with three system buttons and with gestures.
+for bars in threebutton gestural; do
+  adb shell cmd overlay enable-exclusive --category "com.android.internal.systemui.navbar.$bars"
+  sleep 4
+  find_text "Aurora, Slowly"
+  picture "$bars"
+  tap_every_label
+done
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
+sleep 4
 find_text "Aurora, Slowly"
 
 # The search is another kind of field. It only offers to clear a text that has arrived in the app.
