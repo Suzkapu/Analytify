@@ -19,6 +19,7 @@ GitHub only runs the weekly ones, the updates from Dependabot and manual starts 
 | Licences and security | Read the named library and reason. Update or replace it. An exception in `deny.toml` needs a reason and the maintainer's approval. |
 | Spelling and links | Correct the text. Put a real word or name that is unknown into `typos.toml`. |
 | Every rule tested, Changed rules tested | The log names a line and a change such as `replace > with >=` that no test noticed. Add a test that fails with it. If the change makes no difference, simplify the code, or exclude it in `.cargo/mutants.toml` with a reason. |
+| Import of old data | The export query or the conversion in `crates/legacy` no longer fits the old tables. The job runs both on invented data in a real PostgreSQL. |
 | Quality gate | Only sums up the others. Require this one in the branch protection, together with Unit tests, Format and lint, and Web build. |
 
 Run the same checks on your computer with `cargo deny check`, `typos` and `cargo mutants --package analytify-core`. The versions are in `tools/install-checks.sh`. The rules for the workflow files themselves are tests in `tools/rules`.

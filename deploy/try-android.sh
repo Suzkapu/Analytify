@@ -48,6 +48,25 @@ find_text() {
   echo "Not on the screen: $1" >&2
   return 1
 }
+# Holds a finger on the last text field and chooses Paste in the menu of Android. An empty field has
+# no text to look for. The menu is a window of its own, so all windows are read.
+paste_into_field() {
+  local field
+  field=$(find_text 'class="android.widget.EditText"') || return 1
+  adb shell input swipe $field $field 1000
+  for _ in $(seq 8); do
+    timeout 20 adb shell uiautomator dump --windows /sdcard/menu.xml > /dev/null 2>&1 || true
+    where=$(adb shell cat /sdcard/menu.xml | tr '>' '\n' | grep -F 'text="Paste"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 || true)
+    if [ -n "$where" ]; then
+      adb shell input tap $(echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+      return
+    fi
+    sleep 1
+  done
+  echo "Holding a text field does not offer Paste. The windows show:" >&2
+  adb shell cat /sdcard/menu.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60 >&2 || true
+  return 1
+}
 report() {
   picture last
   echo "Texts on the screen:"
@@ -67,6 +86,22 @@ adb logcat -c
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 sample=$(find_text "Try it with sample data")
 picture login
+
+# Text from another app can be pasted. The return address is a text that the app itself copies.
+adb shell input tap $(find_text "Connect Spotify")
+adb shell input tap $(find_text '="Copy')
+find_text "Copied"
+# Android covers a corner of the screen for a moment to show what was copied.
+sleep 8
+paste_into_field
+sleep 1
+adb shell uiautomator dump /sdcard/screen.xml
+picture pasted
+# Once as the address to copy and once in the field for the client ID.
+test "$(adb shell cat /sdcard/screen.xml | grep -oF 'text="net.dynv6.analytify:/' | wc -l)" = 2
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+sample=$(find_text "Try it with sample data")
 
 # An answer that belongs to no sign-in is refused, whether the app runs or was ended.
 open_address 'net.dynv6.analytify://callback?code=x&state=forged'
@@ -91,4 +126,14 @@ adb shell am force-stop "$app"
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 find_text "Aurora, Slowly"
 
-! adb logcat -d | grep -E 'FATAL EXCEPTION|panicked at'
+# The search is another kind of field. It only offers to clear a text that has arrived in the app.
+paste_into_field
+adb shell input tap $(find_text "Clear search")
+find_text "Aurora, Slowly"
+
+crashes=$(adb logcat -d | bash deploy/app-crashes.sh "$app")
+if [ -n "$crashes" ]; then
+  echo "The app crashed: $crashes" >&2
+  report
+  exit 1
+fi
