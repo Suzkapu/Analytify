@@ -5,7 +5,7 @@
 .my-pick strong, .my-pick small { display: block; }
 .my-pick strong { font-size: 1.3em; line-height: 1.2; }
 .week-head { padding: .8rem 1.1rem; }
-.week { display: grid; gap: 1rem; align-items: start; }
+.week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (min-width: 67.5rem) { .week { grid-template-columns: minmax(0, 6fr) minmax(21rem, 4fr); } }
 /* Second, first, third from left to right. The reading order stays first, second, third. */
 .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; align-items: end; padding-top: .5rem; }

@@ -9,6 +9,8 @@ pub struct Fixtures {
     pub denied: Vec<usize>,
     /// How often the answer to a new playlist gets lost.
     pub lost: usize,
+    /// The connection drops when the person comes back with a yes.
+    pub token_lost: bool,
     /// Everything the app wrote, with the last part of the address.
     pub written: Vec<(String, Value)>,
     may_save: bool,
@@ -101,6 +103,12 @@ impl Browser {
                 self.send("Fetch.failRequest", lost);
                 return;
             }
+        }
+        if self.fixtures.token_lost && bare == "https://accounts.spotify.com/api/token" {
+            self.fixtures.token_lost = false;
+            let lost = json!({"requestId":id,"errorReason":"ConnectionReset"});
+            self.send("Fetch.failRequest", lost);
+            return;
         }
         let fixtures = &self.fixtures;
         let body = match (method, bare) {

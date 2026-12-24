@@ -59,15 +59,16 @@ async function save(answer) {
 
   const files = new Map([["/", new Response(html, { headers: answer.headers })]]);
   const add = async (text) => {
-    const names = new Set(text.match(FILE));
-    if (!names.size) throw new Error("The app names its files differently than expected.");
-    for (const name of names) {
+    for (const name of new Set(text.match(FILE))) {
       if (!files.has(`/${name}`)) files.set(`/${name}`, await load(`/${name}`));
     }
   };
   await add(html);
   for (const [name, script] of [...files]) {
     if (name.endsWith(".js")) await add(await script.clone().text());
+  }
+  if (![...files.keys()].some((name) => name.endsWith(".wasm"))) {
+    throw new Error("The app names its files differently than expected.");
   }
   for (const [name, content] of [...files].reverse()) await store.put(name, content);
   for (const old of await store.keys()) {

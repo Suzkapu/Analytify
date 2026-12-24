@@ -390,3 +390,70 @@ fn the_strike_of_an_installed_app_ends_before_the_page_shows() {
         "when the system asks"
     );
 }
+
+/// Opens the page and returns the colours of its first picture, before the app is there: the page, the
+/// logo, the browser's own bars, and how many parts of the logo move.
+fn first_picture(page: &mut Browser) -> serde_json::Value {
+    page.call("Page.enable", json!({}));
+    let script = page.call(
+        "Page.addScriptToEvaluateOnNewDocument",
+        json!({ "source": "new MutationObserver((_,o)=>{
+            const splash=document.querySelector('#splash');
+            if(!splash?.querySelector('.mark path')) return;
+            o.disconnect();
+            const color=(e)=>getComputedStyle(e);
+            window.first=[color(document.documentElement).backgroundColor,color(splash).color,
+                document.querySelector('meta[name=theme-color]').content,
+                splash.getAnimations({subtree:true}).length>0,
+                document.querySelector('#main').childElementCount];
+        }).observe(document,{childList:true,subtree:true})" }),
+    );
+    page.js("window.before = true");
+    page.visit("/");
+    page.wait("!window.before && !!document.querySelector('.login-card')");
+    page.call(
+        "Page.removeScriptToEvaluateOnNewDocument",
+        json!({ "identifier": script["identifier"] }),
+    );
+    page.js("window.first")
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_start_already_has_the_chosen_colours() {
+    let mut page = Browser::start(28);
+    let dark = json!(["rgb(28, 28, 28)", "rgb(30, 215, 96)", "#1c1c1c", true, 0]);
+    assert_eq!(first_picture(&mut page), dark, "on a new device");
+
+    // The app keeps the colours for the next start as soon as they are chosen.
+    let choose = |page: &mut Browser, prefs: serde_json::Value| {
+        page.js(&format!(
+            "localStorage.setItem('analytify.preferences',JSON.stringify({prefs}))"
+        ));
+        first_picture(page);
+        page.wait("!!localStorage.getItem('analytify.start')");
+        first_picture(page)
+    };
+    let light = choose(&mut page, json!({"background":"Light"}));
+    assert_eq!(light[0], "rgb(244, 244, 242)");
+    assert_eq!(light[2], "#f4f4f2");
+    assert_ne!(light[1], dark[1], "the logo stays readable");
+    assert_eq!([&light[3], &light[4]], [&json!(true), &json!(0)]);
+
+    let still = choose(&mut page, json!({"palette":"Iris","less_motion":true}));
+    assert_eq!(
+        still,
+        json!(["rgb(28, 28, 28)", "rgb(204, 173, 255)", "#1c1c1c", false, 0])
+    );
+
+    // With "follow the system" the page itself finds out what the system uses.
+    let follow = json!({"follow_system":true,"day_background":"Light","night_background":"Onyx"});
+    choose(&mut page, follow);
+    for (scheme, expected) in [("light", "rgb(244, 244, 242)"), ("dark", "rgb(0, 0, 0)")] {
+        page.call(
+            "Emulation.setEmulatedMedia",
+            json!({"features":[{"name":"prefers-color-scheme","value":scheme}]}),
+        );
+        assert_eq!(first_picture(&mut page)[0], expected, "{scheme}");
+    }
+}

@@ -10,16 +10,24 @@ use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
 use analytify_ui::{
-    CopyArea, Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui, use_ui,
+    CopyArea, Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui,
+    start_style, use_ui,
 };
 use dioxus::prelude::*;
 
 const PREFERENCES: &str = "preferences";
+/// The colours for the next start, see `index.html`.
+const START: &str = "start";
+
+/// What the person chose on this device.
+pub fn saved_preferences() -> Preferences {
+    Preferences::parse(&platform::read(Store::Device, PREFERENCES).unwrap_or_default())
+}
 
 #[component]
 pub fn App() -> Element {
     let ui = provide_ui(
-        || Preferences::parse(&platform::read(Store::Device, PREFERENCES).unwrap_or_default()),
+        saved_preferences,
         || Language::from_code(&platform::device_language()),
         platform::prefers_dark,
         || Source::new(SampleSource::default()),
@@ -41,13 +49,18 @@ pub fn App() -> Element {
         // A first visit leaves nothing behind until something was changed.
         if *prefs == Preferences::default() {
             platform::remove(Store::Device, PREFERENCES);
+            platform::remove(Store::Device, START);
         } else {
             let _ = platform::write(Store::Device, PREFERENCES, &prefs.to_text());
+            let _ = platform::write(Store::Device, START, &start_style(&prefs));
         }
     });
 
     let prefs = ui.prefs.read();
     let theme = Theme::new(prefs.palette, prefs.active_background((ui.system_dark)()));
+    use_effect(use_reactive!(|theme| platform::set_bar_color(
+        &theme.page.css()
+    )));
     let text = match prefs.text_size {
         TextSize::Normal => "",
         TextSize::Large => "text-large",
@@ -63,6 +76,8 @@ pub fn App() -> Element {
         for (index , style) in [analytify_ui::STYLE].into_iter().chain(STYLES).chain([include_str!("../assets/shell.css")]).enumerate() {
             style { key: "{index}", dangerous_inner_html: style }
         }
+        // Replaces the colours of the start when the person chooses others.
+        style { dangerous_inner_html: start_style(&prefs) }
         div {
             class: "app {text} {glass} {motion}",
             lang: ui.language().code(),

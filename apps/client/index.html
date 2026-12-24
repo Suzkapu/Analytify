@@ -13,22 +13,23 @@
   <style>
     /* The strike shows while the page loads. The website replaces it as soon as it is ready. An
        installed app is ready at once, so there it plays to its end and then fades. */
-    html { background: #1c1c1c; }
-    #splash { position: fixed; inset: 0; display: grid; place-items: center; color: #1ed760; }
+    :root{--start-page:#1c1c1c;--start-mark:#1ed760;--start-hot:#c7f5d7;--start-bars:#117b37;--start-light:#1ed760;}
+    html { background: var(--start-page); }
+    #splash { position: fixed; inset: 0; display: grid; place-items: center; color: var(--start-mark); }
     #main:not(:empty) ~ #splash { display: none; }
     #splash > svg { position: absolute; }
     #splash .sky { inset: 0; width: 100%; height: 100%; }
     #splash .mark { width: min(38vmin, 15rem); height: min(38vmin, 15rem); }
-    #splash .mark path { fill: #1ed760; }
-    #splash .edge path { fill: none; stroke: #c4ffd9; stroke-width: 90; stroke-dasharray: 1; stroke-dashoffset: 1; }
-    #splash .bolt { fill: none; stroke: #d9ffe7; stroke-width: 3; vector-effect: non-scaling-stroke; opacity: 0; filter: drop-shadow(0 0 8px #1ed760); }
-    #splash rect { fill: #127a38; transform: scaleY(0); transform-origin: 0 100px; }
+    #splash .mark path { fill: var(--start-mark); }
+    #splash .edge path { fill: none; stroke: var(--start-hot); stroke-width: 90; stroke-dasharray: 1; stroke-dashoffset: 1; }
+    #splash .bolt { fill: none; stroke: var(--start-hot); stroke-width: 3; vector-effect: non-scaling-stroke; opacity: 0; filter: drop-shadow(0 0 8px var(--start-light)); }
+    #splash rect { fill: var(--start-bars); transform: scaleY(0); transform-origin: 0 100px; }
     @media (prefers-reduced-motion: no-preference) {
       #splash .mark { animation: charge 1.6s both; }
       #splash .edge path { animation: trace .5s .6s ease-out forwards; }
       #splash .bolt { animation: strike .45s .45s; }
       #splash rect { animation: rise 1.1s cubic-bezier(.2, 1.9, .4, 1) forwards; }
-      .installed #splash { background: #1c1c1c; z-index: 100; animation: stay 1.7s; }
+      .installed #splash { background: var(--start-page); z-index: 100; animation: stay 1.7s; }
       .installed #main:not(:empty) ~ #splash { display: grid; visibility: hidden; pointer-events: none; --after: 0; }
       .installed #main:has(.less-motion) ~ #splash { display: none; }
     }
@@ -36,8 +37,9 @@
     @keyframes strike { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes trace { to { stroke-dashoffset: 0; } }
     @keyframes rise { to { transform: scaleY(1); } }
-    @keyframes charge { 0%, 28% { filter: none; } 34% { filter: drop-shadow(0 0 40px #1ed760); } 100% { filter: drop-shadow(0 0 12px #1ed760aa); } }
+    @keyframes charge { 0%, 28% { filter: none; } 34% { filter: drop-shadow(0 0 40px var(--start-light)); } 100% { filter: drop-shadow(0 0 10px var(--start-light)); } }
   </style>
+  <script src="/assets/start-937aac5f.js"></script>
 </head>
 <body>
   <div id="main"></div>
