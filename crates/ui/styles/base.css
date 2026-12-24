@@ -9,8 +9,10 @@ body { margin: 0; }
   --bar: 4.25rem;
   /* One material for every card and panel, lit from the top left. */
   --edge: color-mix(in srgb, var(--border) 30%, var(--divider));
-  --panel: linear-gradient(150deg, var(--raised), var(--surface) 55%);
-  --control: linear-gradient(180deg, var(--raised), var(--surface));
+  --panel: linear-gradient(150deg, var(--veil-lit), var(--veil) 55%);
+  --control: linear-gradient(180deg, color-mix(in srgb, var(--raised) 94%, white), var(--raised));
+  /* The current choice: lit from the top left, without a ring around it. */
+  --lit: linear-gradient(150deg, var(--glow), var(--tint));
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
@@ -47,30 +49,26 @@ strong { font-weight: 650; }
 .line.between { justify-content: space-between; }
 .numbers { font-variant-numeric: tabular-nums; }
 
-/* A few slow accent dots behind everything. */
-.dots { position: fixed; inset: -4rem; z-index: -1; pointer-events: none; opacity: .6;
-  background:
-    radial-gradient(circle at 18% 22%, var(--accent) 0 1.5px, transparent 2.5px) 0 0/ 23rem 19rem,
-    radial-gradient(circle at 71% 64%, var(--accent) 0 1px, transparent 2px) 0 0/ 17rem 27rem,
-    radial-gradient(circle at 44% 81%, var(--accent) 0 2px, transparent 3px) 0 0/ 41rem 33rem; }
-.dots + .dots { opacity: .28; rotate: 24deg; scale: 1.4; }
-@media (prefers-reduced-motion: no-preference) {
-  .app:not(.less-motion) .dots { animation: drift 40s ease-in-out infinite alternate; }
-  .app:not(.less-motion) .dots + .dots { animation-duration: 64s; animation-direction: alternate-reverse; }
-}
-@keyframes drift { to { transform: translate(3rem, 2.2rem); } }
-
-/* One glass layer per group of controls. */
+/* One glass layer per group of controls. What lies behind is blurred, darker and richer in colour,
+   and a rim of light runs along the edge. */
 .glass, .layer, .toast {
-  --glass: 78%;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--raised) var(--glass), transparent), color-mix(in srgb, var(--surface) var(--glass), transparent) 60%);
-  border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--edge));
-  box-shadow: inset 0 1px 0 var(--shine), 0 .75rem 2.25rem var(--shadow);
-  backdrop-filter: blur(18px) saturate(1.3);
+  --glass: var(--cover);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--raised) var(--glass), transparent), color-mix(in srgb, var(--surface) var(--glass), transparent) 55%, color-mix(in srgb, var(--raised) var(--glass), transparent)), linear-gradient(var(--shade), var(--shade));
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 1px var(--shine), inset 0 -1px 2px color-mix(in srgb, var(--shine) 35%, transparent), 0 .6rem 1.75rem var(--shadow);
+  -webkit-backdrop-filter: var(--behind); backdrop-filter: var(--behind);
 }
-.glass-soft :is(.glass, .layer, .toast) { --glass: 92%; backdrop-filter: blur(6px); }
-.glass-off :is(.glass, .layer, .toast) { --glass: 100%; backdrop-filter: none; }
+:is(.glass, .layer, .toast)::after {
+  content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(155deg, var(--rim));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.glass-soft :is(.glass, .layer, .toast) { --glass: 92%; --shade: transparent; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.glass-off :is(.glass, .layer, .toast) { --glass: 100%; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.glass-off { --veil-lit: var(--raised); --veil: var(--surface); }
 @media (prefers-reduced-transparency: reduce) {
-  .app :is(.glass, .layer, .toast) { --glass: 100%; backdrop-filter: none; }
+  .app { --veil-lit: var(--raised); --veil: var(--surface); }
+  .app :is(.glass, .layer, .toast) { --glass: 100%; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 h1, h2, h3 { hyphens: auto; overflow-wrap: anywhere; }

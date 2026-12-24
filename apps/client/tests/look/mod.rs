@@ -1,0 +1,335 @@
+//! The material of bars and controls, measured in Chrome against the design sketches.
+use crate::support::Browser;
+use serde_json::json;
+
+const PHONE: (u32, u32) = (402, 874);
+const DESKTOP: (u32, u32) = (1320, 944);
+
+fn sample((width, height): (u32, u32)) -> Browser {
+    let mut page = Browser::open();
+    page.resize(width, height);
+    page.click("Try it with sample data");
+    page.wait("!!document.querySelector('.ranking .entry strong')");
+    page
+}
+
+fn style(page: &mut Browser, selector: &str, property: &str) -> String {
+    let value = page.js(&format!(
+        "getComputedStyle(document.querySelector({selector:?})).getPropertyValue({property:?})"
+    ));
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+/// Left, top, width and height.
+fn place(page: &mut Browser, selector: &str) -> [f64; 4] {
+    let place = page.js(&format!(
+        "(r=>[r.x,r.y,r.width,r.height])(document.querySelector({selector:?}).getBoundingClientRect())"
+    ));
+    serde_json::from_value(place).expect("a place on the screen")
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn phone_bar_is_a_rounded_card_with_a_lit_tab() {
+    let mut page = sample(PHONE);
+    let [left, top, width, height] = place(&mut page, ".bottom");
+    assert!((15.0..=20.0).contains(&left), "starts at {left}");
+    assert!(
+        (left * 2.0 + width
+            - page
+                .js("document.documentElement.clientWidth")
+                .as_f64()
+                .unwrap())
+        .abs()
+            < 1.0,
+        "is centred"
+    );
+    assert!((62.0..=72.0).contains(&height), "is {height} high");
+    assert!(top + height <= 874.0 - 10.0, "floats above the edge");
+    let radius = style(&mut page, ".bottom", "border-top-left-radius");
+    assert_eq!(radius, "20px");
+
+    let tab = ".bottom [aria-current]";
+    let [_, _, tab_width, tab_height] = place(&mut page, tab);
+    assert!(tab_width < width / 5.0 - 4.0, "tab is {tab_width} wide");
+    assert!(
+        tab_height < height - 10.0,
+        "tab is {tab_height} of {height}"
+    );
+    let light = page.js("(s=>[s.backgroundImage.includes('gradient'), Math.round(parseFloat(s.width))])(getComputedStyle(document.querySelector('.bottom'),'::before'))");
+    assert_eq!(light, json!([true, tab_width.round() as u32]), "lit tab");
+
+    // The count sits beside its icon.
+    let icon = place(&mut page, ".bottom .destination:nth-child(4) .icon");
+    let badge = place(&mut page, ".bottom .destination:nth-child(4) .badge");
+    assert!(badge[0] >= icon[0] + icon[2], "count covers the icon");
+    assert!(badge[1] < icon[1] + icon[3] / 2.0, "count is not raised");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn desktop_tab_is_lit_without_a_ring() {
+    let mut page = sample(DESKTOP);
+    let light = page.js("(s=>[s.backgroundImage.includes('gradient'), s.boxShadow.includes('0px 0px 0px 1px'), parseFloat(s.left)])(getComputedStyle(document.querySelector('.tabs'),'::before'))");
+    assert_eq!(light, json!([true, false, 0]), "on the first tab");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn glass_blurs_what_is_behind_and_has_a_neutral_lit_edge() {
+    for (size, bar) in [(PHONE, ".bottom"), (DESKTOP, ".top")] {
+        let mut page = sample(size);
+        assert!(style(&mut page, bar, "backdrop-filter").contains("blur"));
+        assert!(
+            style(&mut page, bar, "background-image").contains("rgba(0, 0, 0, 0.4)"),
+            "{bar} is not darker than what lies behind it"
+        );
+        let edge = page.js(&format!(
+            "(s=>[s.backgroundImage,s.maskComposite,s.pointerEvents])(getComputedStyle(document.querySelector({bar:?}),'::after'))"
+        ));
+        assert!(
+            edge[0].as_str().unwrap().contains("gradient"),
+            "{bar}: {edge}"
+        );
+        assert!(
+            edge[1].as_str().unwrap().contains("exclude"),
+            "{bar}: {edge}"
+        );
+        assert_eq!(edge[2], "none");
+        assert_eq!(
+            style(&mut page, bar, "border-top-color"),
+            "rgba(0, 0, 0, 0)"
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn solid_surfaces_replace_glass_when_it_is_turned_off() {
+    let mut page = sample(PHONE);
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({glass:'Off'}))");
+    page.reload();
+    page.wait("!!document.querySelector('.bottom')");
+    assert_eq!(style(&mut page, ".bottom", "backdrop-filter"), "none");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn controls_have_a_soft_edge_and_fields_a_strong_one() {
+    let mut page = sample(PHONE);
+    page.js("location.href='/settings/appearance'");
+    page.wait("!!document.querySelector('.swatches button')");
+    let roles = page.js(r#"(()=>{
+        const app=document.querySelector('.app');
+        const add=(tag)=>app.appendChild(document.createElement(tag));
+        const button=getComputedStyle(add('button')).borderTopColor;
+        const search=add('div'); search.className='search';
+        const fields=[add('input'),add('select'),search].map(f=>getComputedStyle(f).borderTopColor);
+        const probe=add('i'); probe.style.color='var(--border)';
+        const strong=getComputedStyle(probe).color; probe.style.color='var(--edge)';
+        return [button, getComputedStyle(probe).color, strong, ...fields];
+    })()"#);
+    assert_eq!(roles[0], roles[1], "button edge");
+    for (field, name) in ["input", "select", "search"].iter().enumerate() {
+        assert_eq!(roles[field + 3], roles[2], "edge of {name}");
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn round_buttons_look_small_and_stay_easy_to_hit() {
+    let mut page = sample(PHONE);
+    for button in [".top-end .icon-button", ".page-head .icon-button"] {
+        let [_, _, width, height] = place(&mut page, button);
+        assert_eq!([width, height], [44.0, 44.0], "{button}");
+        assert_eq!(style(&mut page, button, "border-top-width"), "3px");
+        assert_eq!(style(&mut page, button, "background-clip"), "padding-box");
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_logo_stays_crisp() {
+    let mut page = Browser::open();
+    assert_eq!(style(&mut page, ".login-card .wordmark", "filter"), "none");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn navigation_is_readable_over_every_cover() {
+    use analytify_ui::{Background, Palette};
+    let mut page = sample(PHONE);
+    for (palette, background) in [
+        (Palette::Spotify, Background::Dark),
+        (Palette::Iris, Background::Light),
+        (Palette::Ember, Background::Ash),
+        (Palette::Ocean, Background::Onyx),
+    ] {
+        let prefs = json!({"palette":palette,"background":background,"less_motion":true});
+        page.js(&format!(
+            "localStorage.setItem('analytify.preferences',JSON.stringify({prefs}))"
+        ));
+        page.js("history.replaceState(null,'','/playlists')");
+        page.reload();
+        page.wait("!!document.querySelector('.tiles .cover')");
+        // The brightest and the darkest thing a cover can be.
+        for cover in ["#fff", "#000", "#ffe600"] {
+            page.js(&format!("document.querySelectorAll('.tiles .item').forEach(e=>{{e.style.background={cover:?};e.querySelector('.cover').style.visibility='hidden'}})"));
+            eprintln!("{palette:?} {background:?} over {cover}");
+            for n in 1..=5 {
+                page.contrast_in_place(&format!(
+                    ".bottom .destination:nth-child({n}) span:not(.badge)"
+                ));
+            }
+        }
+    }
+}
+
+/// Records a value on every frame until it is read.
+fn record(page: &mut Browser, value: &str) {
+    page.js(&format!(
+        "window.seen=[]; (function next(){{window.seen.push({value}); requestAnimationFrame(next)}})()"
+    ));
+}
+
+fn seen(page: &mut Browser) -> Vec<f64> {
+    let seen = page.js("window.seen");
+    serde_json::from_value(seen).expect("numbers")
+}
+
+const LENS: &str =
+    "(s=>parseFloat(s.width))(getComputedStyle(document.querySelector('.bottom'),'::before'))";
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_highlight_stretches_on_its_way_to_the_next_tab() {
+    let mut page = sample(PHONE);
+    record(&mut page, LENS);
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    let widths = seen(&mut page);
+    let (first, last) = (widths[0], *widths.last().unwrap());
+    let widest = widths.iter().copied().fold(0.0, f64::max);
+    assert!(first > 40.0 && (first - last).abs() < 1.0, "{first} {last}");
+    assert!(widest > first * 1.3, "stays {widest} wide");
+}
+
+const NEAR: &str = "new DOMMatrix(getComputedStyle(document.querySelector('.dots .near')).translate.replace(/^(\\S+).*/,'translate($1)')).e";
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn dots_rush_with_the_page_and_stand_still_with_less_motion() {
+    let mut page = sample(PHONE);
+    let stats = page.js(NEAR).as_f64().unwrap();
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    page.wait(&format!("Math.abs({NEAR} - {stats}) > 600"));
+    assert!(page.js(NEAR).as_f64().unwrap() < stats, "to the left");
+    // Every moving part costs the graphics a surface of its own. Dozens overload a weak phone.
+    page.js("window.parts=new Set()");
+    page.click("History");
+    page.expect_page("/history", "Listening history");
+    page.js("document.getAnimations().map(a=>a.effect.target).filter(e=>e.closest('.dots')).forEach(e=>parts.add(e))");
+    let parts = page.js("parts.size").as_u64().unwrap();
+    assert!((3..=4).contains(&parts), "{parts} parts of the dots move");
+    // At rest the dots move one pixel at a time, so that most frames need no drawing.
+    let drift = style(&mut page, ".dots .near", "animation-timing-function");
+    assert!(drift.starts_with("steps("), "{drift}");
+
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({less_motion:true}))");
+    page.reload();
+    page.wait("!!document.querySelector('.dots .near')");
+    let before = page.js(NEAR);
+    page.click("Stats");
+    page.expect_page("/stats", "Stats");
+    assert_eq!(page.js(NEAR), before);
+    let moving = page.js("document.getAnimations().filter(a=>a.playState==='running').length");
+    assert_eq!(moving, 0);
+}
+
+/// Puts a dot behind the middle of an element and returns how much it changes the picture there.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn dots_shine_through_cards_and_lists() {
+    for density in ["Normal", "Compact"] {
+        let mut page = Browser::open();
+        page.resize(PHONE.0, PHONE.1);
+        page.js(&format!("localStorage.setItem('analytify.preferences',JSON.stringify({{less_motion:true,density:{density:?}}}))"));
+        page.reload();
+        page.click("Try it with sample data");
+        page.wait("!!document.querySelector('.ranking .entry strong')");
+        // An empty spot right below the title of the second place.
+        page.js(r#"(()=>{
+            const card=document.querySelectorAll('.ranking .item')[1];
+            card.scrollIntoView({block:'center'});
+            card.querySelectorAll('.entry *').forEach(e=>e.style.visibility='hidden');
+            const r=card.querySelector('.entry').getBoundingClientRect();
+            const dot=document.querySelector('.dots .near i');
+            window.spot=[r.x+r.width/2, r.y+r.height/2];
+            document.querySelectorAll('.dots i').forEach(e=>{e.style.visibility='hidden'});
+            const layer=dot.parentElement.getBoundingClientRect();
+            dot.style.cssText=`left:${spot[0]-layer.x-20}px;top:${spot[1]-layer.y-20}px;width:40px;height:40px;opacity:.9`;
+        })()"#);
+        let with = page.pixel("window.spot");
+        page.js("document.querySelector('.dots').style.visibility='hidden'; document.querySelectorAll('.dots i').forEach(e=>{e.style.visibility='hidden'})");
+        let without = page.pixel("window.spot");
+        let change: f64 = with.iter().zip(without).map(|(a, b)| (a - b).abs()).sum();
+        assert!(change > 25.0, "{density}: {with:?} and {without:?}");
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn main_text_is_readable_even_with_a_dot_behind_it() {
+    let mut page = sample(PHONE);
+    page.js("document.querySelectorAll('.dots i').forEach(e=>e.style.visibility='hidden');
+        document.querySelector('.dots').style.background='var(--accent)';
+        document.querySelector('.dots').style.opacity=getComputedStyle(document.querySelector('.dots .near i')).opacity");
+    page.contrast(".ranking .item:nth-child(2) .entry strong");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn one_choice_in_a_menu_ends_with_a_check() {
+    let mut page = sample(PHONE);
+    page.click("Playlists");
+    page.click("Custom");
+    page.wait("document.querySelectorAll('.choice-row').length===5");
+    let marks = page.js("[...document.querySelectorAll('.choice-row')].map(e=>[e.ariaPressed, e.lastElementChild.matches('.icon')])");
+    assert_eq!(
+        marks,
+        json!([
+            ["true", true],
+            ["false", false],
+            ["false", false],
+            ["false", false],
+            ["false", false]
+        ])
+    );
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn bars_stay_clear_of_the_system_bars_of_a_phone() {
+    let mut page = sample(PHONE);
+    let logo = "header.top svg";
+    let [_, logo_before, ..] = place(&mut page, logo);
+    let [_, bar_before, ..] = place(&mut page, ".bottom");
+    page.call(
+        "Emulation.setSafeAreaInsetsOverride",
+        json!({"insets": {"top": 40, "bottom": 24}}),
+    );
+    let [_, logo_after, ..] = place(&mut page, logo);
+    let [_, bar_after, ..] = place(&mut page, ".bottom");
+    assert_eq!(logo_after - logo_before, 40.0, "the logo moves down");
+    assert_eq!(bar_before - bar_after, 24.0, "the bar moves up");
+
+    page.offline(true);
+    page.wait("!!document.querySelector('.offline')");
+    let words = page.js(
+        "(r=>{r.selectNodeContents(document.querySelector('.offline'));return r.getBoundingClientRect().top})(document.createRange())",
+    );
+    let words = words.as_f64().unwrap();
+    assert!(words >= 40.0, "the offline note starts at {words}");
+}

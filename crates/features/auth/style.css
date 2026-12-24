@@ -1,6 +1,6 @@
-.login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 2rem 1.25rem; }
+.login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: calc(2rem + env(safe-area-inset-top)) 1.25rem calc(2rem + env(safe-area-inset-bottom)); }
 .login-card { width: min(100%, 23rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; text-align: center; }
-.login-card .wordmark { width: 100%; margin-bottom: .5rem; filter: drop-shadow(0 0 1.4rem color-mix(in srgb, var(--accent) 35%, transparent)); }
+.login-card .wordmark { width: 100%; margin-bottom: .5rem; }
 .login-card > p { margin: 0 auto 1.25rem; font-size: 1.2em; line-height: 1.4; text-wrap: balance; }
 .login-card > button, .login-card > .button { min-height: 3.4rem; border-radius: 1.8rem; }
 .login-card > .look { min-height: 2.75rem; }

@@ -22,6 +22,7 @@ pub use theme::{Background, Palette, Rgb, Theme};
 pub const STYLE: &str = concat!(
     include_str!("../styles/base.css"),
     include_str!("../styles/controls.css"),
+    include_str!("../styles/motion.css"),
     include_str!("../styles/layers.css"),
     include_str!("../styles/collection.css"),
 );

@@ -1,8 +1,8 @@
 use crate::{Arrangement, Ownership, PlaylistsState, Sort, arrange};
 use analytify_core::Playlist;
 use analytify_ui::{
-    Check, Chip, Collection, Cover, Feature, Icon, Language, LoadState, Notice, PageHead, Popover,
-    RefreshButton, SearchField, Steps, Symbol, shift, use_load, use_ui,
+    Check, Chip, Choice, Collection, Cover, Feature, Icon, Language, LoadState, Notice, PageHead,
+    Popover, RefreshButton, SearchField, Steps, Symbol, shift, use_load, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -138,9 +138,9 @@ pub fn LibraryScreen() -> Element {
                 open: sorting,
                 div {
                     for option in Arrangement::ALL {
-                        Check {
+                        Choice {
                             key: "{option:?}",
-                            checked: option == arrangement,
+                            chosen: option == arrangement,
                             onclick: move |()| {
                                 sorting.set(false);
                                 if option == arrangement {

@@ -104,13 +104,21 @@ pub struct Theme {
     pub accent: Rgb,
     /// Selected surface with a little of the accent.
     pub tint: Rgb,
+    /// Where the light falls on the current tab, and the accent that is readable there.
+    pub glow: Rgb,
+    pub bright: Rgb,
     /// Main action and the text on it.
     pub fill: Rgb,
     pub on_fill: Rgb,
     light: bool,
+    /// How much glass covers what is behind it, in percent.
+    cover: u8,
 }
 
 const AAA: f32 = 7.0;
+
+/// How much a card covers what is behind it.
+const VEIL: f32 = 0.6;
 
 impl Theme {
     pub fn new(palette: Palette, background: Background) -> Self {
@@ -118,13 +126,17 @@ impl Theme {
         let light = background == Background::Light;
         let seed = palette.seed();
         let tint = surface.mix(seed, if light { 0.16 } else { 0.06 });
+        let glow = surface.mix(seed, if light { 0.3 } else { 0.16 });
         // Move the accent towards black or white until it is readable on every surface.
         let end = Rgb::hex(if light { 0x000000 } else { 0xffffff });
-        let surfaces = [page, surface, raised, tint];
-        let accent = (0..=50)
-            .map(|step| seed.mix(end, step as f32 / 50.0))
-            .find(|color| surfaces.iter().all(|s| color.contrast(*s) >= AAA))
-            .unwrap_or(end);
+        let readable = |surfaces: &[Rgb]| {
+            (0..=50)
+                .map(|step| seed.mix(end, step as f32 / 50.0))
+                .find(|color| surfaces.iter().all(|s| color.contrast(*s) >= AAA))
+                .unwrap_or(end)
+        };
+        let accent = readable(&[page, surface, raised, tint]);
+        let bright = readable(&[surface, raised, tint, glow]);
         let (fill, on_fill) = if light {
             (accent, Rgb::hex(0xffffff))
         } else {
@@ -140,16 +152,24 @@ impl Theme {
             quiet,
             accent,
             tint,
+            glow,
+            bright,
             fill,
             on_fill,
             light,
+            // On white and on a middle grey it has to cover more, so that its text stays readable.
+            cover: match background {
+                Background::Light => 86,
+                Background::Ash => 88,
+                Background::Dark | Background::Onyx => 74,
+            },
         }
     }
 
     /// The roles as CSS variables for the root element.
     pub fn css(&self) -> String {
         let mut out = format!(
-            "color-scheme:{};--shadow:{};--shine:{};",
+            "color-scheme:{};--shadow:{};--shine:{};{};",
             if self.light { "light" } else { "dark" },
             if self.light {
                 "rgb(0 0 0/.16)"
@@ -160,6 +180,12 @@ impl Theme {
                 "rgb(255 255 255/.9)"
             } else {
                 "rgb(255 255 255/.16)"
+            },
+            // The edge of glass from its lit corner to the shaded middle and the far corner.
+            if self.light {
+                "--rim:rgb(0 0 0/.1),rgb(0 0 0/.22) 45%,rgb(0 0 0/.14);--behind:blur(16px) saturate(1.6);--shade:rgb(255 255 255/.15)"
+            } else {
+                "--rim:rgb(255 255 255/.42),rgb(255 255 255/.1) 32%,rgb(255 255 255/.07) 65%,rgb(255 255 255/.26);--behind:blur(16px) saturate(1.7);--shade:rgb(0 0 0/.4)"
             },
         );
         for (name, color) in [
@@ -172,10 +198,18 @@ impl Theme {
             ("quiet", self.quiet),
             ("accent", self.accent),
             ("tint", self.tint),
+            ("glow", self.glow),
+            ("bright", self.bright),
             ("fill", self.fill),
             ("on-fill", self.on_fill),
         ] {
             let _ = write!(out, "--{name}:{};", color.css());
+        }
+        let _ = write!(out, "--cover:{}%;", self.cover);
+        // Cards let the dots behind them through and still have the colour of their role.
+        for (name, color) in [("veil-lit", self.raised), ("veil", self.surface)] {
+            let [r, g, b] = color.through(self.page, VEIL).0;
+            let _ = write!(out, "--{name}:rgb({r} {g} {b}/{VEIL});");
         }
         out
     }
@@ -197,6 +231,17 @@ impl Rgb {
         let mut out = self.0;
         for (a, b) in out.iter_mut().zip(other.0) {
             *a = (*a + (b - *a) * amount).round();
+        }
+        Self(out)
+    }
+
+    /// The colour that looks like `self` when it covers `behind` only by `amount`.
+    fn through(self, behind: Self, amount: f32) -> Self {
+        let mut out = self.0;
+        for (a, b) in out.iter_mut().zip(behind.0) {
+            *a = ((*a - b * (1.0 - amount)) / amount)
+                .round()
+                .clamp(0.0, 255.0);
         }
         Self(out)
     }
@@ -253,6 +298,10 @@ mod tests {
                     check("accent", t.accent, surface, 7.0);
                 }
                 check("main action", t.on_fill, t.fill, 7.0);
+                // The lit end of the current tab, where its name gets a brighter accent.
+                for surface in [t.glow, t.tint, t.raised] {
+                    check("lit accent", t.bright, surface, 7.0);
+                }
                 for surface in [t.page, t.surface, t.raised] {
                     check("control border", t.border, surface, 3.0);
                 }
@@ -267,6 +316,57 @@ mod tests {
         assert_eq!(t.page.css(), "#1c1c1c");
         assert_eq!(t.surface.css(), "#262626");
         assert_eq!(t.accent.css(), "#1ed760");
+        // Upper left of the current tab in the bar: #22432e.
+        assert_eq!(t.glow.css(), "#25422f");
+    }
+
+    #[test]
+    fn a_veil_keeps_the_colour_of_the_card() {
+        for background in Background::ALL {
+            let t = Theme::new(Palette::Spotify, background);
+            for role in [t.surface, t.raised] {
+                let shown = t.page.mix(role.through(t.page, VEIL), VEIL);
+                let off = shown.0.iter().zip(role.0).map(|(a, b)| (a - b).abs());
+                // White is the end of the scale, so a card on the light page stays a little darker.
+                assert!(off.fold(0.0, f32::max) <= 5.0, "{background:?} {shown:?}");
+            }
+        }
+    }
+
+    /// The browser tests measure that names in the navigation stay readable with these values.
+    #[test]
+    fn glass_covers_more_where_text_has_less_contrast() {
+        for (background, cover) in [
+            (Background::Light, 86),
+            (Background::Ash, 88),
+            (Background::Dark, 74),
+            (Background::Onyx, 74),
+        ] {
+            let css = Theme::new(Palette::Spotify, background).css();
+            assert!(
+                css.contains(&format!("--cover:{cover}%;")),
+                "{background:?}"
+            );
+        }
+    }
+
+    /// A layer below the glass gives the same look as a filter for the brightness, and leaves the
+    /// browser one step less to compute for every picture.
+    #[test]
+    fn glass_is_shaded_by_a_layer_and_not_by_a_filter() {
+        for (background, shade) in [
+            (Background::Light, "255 255 255/.15"),
+            (Background::Ash, "0 0 0/.4"),
+            (Background::Dark, "0 0 0/.4"),
+            (Background::Onyx, "0 0 0/.4"),
+        ] {
+            let css = Theme::new(Palette::Spotify, background).css();
+            assert!(!css.contains("brightness"), "{background:?}");
+            assert!(
+                css.contains(&format!("--shade:rgb({shade});")),
+                "{background:?}"
+            );
+        }
     }
 
     #[test]
