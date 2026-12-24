@@ -2,7 +2,7 @@
 //! play again, from another device or a repeated import, always meets the first one.
 
 use crate::{PlayRecord, RankingRecord, record};
-use analytify_core::{Date, PlayTime};
+use analytify_core::{Date, PlayTime, SourceId};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
@@ -14,6 +14,11 @@ fn part(text: &str) -> String {
 /// Sixteen digits that sort like the time, also before 1970.
 fn time(utc_ms: i64) -> String {
     format!("{:016x}", (utc_ms as u64) ^ (1 << 63))
+}
+
+/// Everything of all accounts of this source.
+pub fn source(source: SourceId) -> String {
+    format!("{}/", part(record::source_name(source)))
 }
 
 pub fn account(source: &str, id: &str) -> String {

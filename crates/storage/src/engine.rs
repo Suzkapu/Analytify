@@ -1,3 +1,5 @@
+use crate::key;
+use analytify_core::SourceId;
 use std::{future::Future, pin::Pin};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -20,9 +22,10 @@ pub enum Change {
     Remove(String),
 }
 
-/// Deletes the data of every account and source.
-pub async fn wipe(engine: &dyn Engine) -> Result<(), StoreError> {
-    let keys = engine.keys(String::new()).await?;
+/// Deletes the data of every account of this source, or of all sources.
+pub async fn wipe(engine: &dyn Engine, source: Option<SourceId>) -> Result<(), StoreError> {
+    let prefix = source.map_or(String::new(), key::source);
+    let keys = engine.keys(prefix).await?;
     engine
         .commit(keys.into_iter().map(Change::Remove).collect())
         .await?;
@@ -43,5 +46,24 @@ pub trait Engine {
     /// After a failure the records stay removed, and the next call tries again.
     fn erase(&self) -> Task<'_, ()> {
         Box::pin(std::future::ready(Ok(())))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{MemoryEngine, contract::now};
+
+    #[test]
+    fn deleting_one_source_leaves_the_others() {
+        let engine = MemoryEngine::default();
+        let mine = format!("{}play", key::account("spotify", "me"));
+        let keys = [&mine, "format", "sample/me/play", "spotify2/me/play"];
+        let put = keys.map(|key| Change::Put(key.into(), "x".into()));
+        now(engine.commit(put.to_vec())).unwrap();
+        now(wipe(&engine, Some(SourceId::Spotify))).unwrap();
+        assert_eq!(now(engine.keys("".into())).unwrap(), keys[1..]);
+        now(wipe(&engine, None)).unwrap();
+        assert!(now(engine.keys("".into())).unwrap().is_empty());
     }
 }

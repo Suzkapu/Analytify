@@ -1,11 +1,11 @@
 //! Keeps the answers of a source on this device, as far as its rules allow. Without permission
 //! nothing is opened or created, not even an empty database.
 
-use analytify_collect::{KeptSource, NotKept};
+use analytify_collect::KeptSource;
 use analytify_core::{Capabilities, Moment, Retention, Source};
 use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_settings::{Added, SavedProblem, SavedState};
-use analytify_storage::{Archive, Engine, Origin, StoreError, wipe};
+use analytify_storage::{Archive, Engine, Gate, Origin, StoreError, wipe};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -18,7 +18,7 @@ const MARKER: &str = "saved";
 #[derive(Default)]
 pub struct Saving {
     engine: RefCell<Option<Rc<dyn Engine>>>,
-    kept: RefCell<Option<KeptSource>>,
+    kept: RefCell<Option<(KeptSource, Rc<Gate>)>>,
     failed: Cell<bool>,
 }
 
@@ -38,30 +38,67 @@ fn problem(error: StoreError) -> SavedProblem {
     }
 }
 
+/// The storage of a browser.
 #[cfg(target_arch = "wasm32")]
-async fn open_place() -> Result<Rc<dyn Engine>, StoreError> {
-    let engine = analytify_storage::BrowserEngine::open("analytify").await?;
-    Ok(Rc::new(engine))
+mod place {
+    use super::*;
+    use analytify_storage::BrowserEngine;
+
+    const NAME: &str = "analytify";
+
+    pub async fn open() -> Result<Rc<dyn Engine>, StoreError> {
+        Ok(Rc::new(BrowserEngine::open(NAME).await?))
+    }
+    pub async fn delete() -> Result<(), StoreError> {
+        BrowserEngine::delete(NAME).await
+    }
 }
+
+/// A file next to the settings of the app.
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-async fn open_place() -> Result<Rc<dyn Engine>, StoreError> {
-    let folder = platform::folder().ok_or(StoreError::Blocked)?;
-    let engine = analytify_storage::FileEngine::open(folder.join("music.log"))?;
-    Ok(Rc::new(engine))
+mod place {
+    use super::*;
+    use analytify_storage::FileEngine;
+
+    fn file() -> Result<std::path::PathBuf, StoreError> {
+        let folder = platform::folder().ok_or(StoreError::Blocked)?;
+        Ok(folder.join("music.log"))
+    }
+    pub async fn open() -> Result<Rc<dyn Engine>, StoreError> {
+        Ok(Rc::new(FileEngine::open(file()?)?))
+    }
+    pub async fn delete() -> Result<(), StoreError> {
+        FileEngine::delete(file()?)
+    }
 }
+
+/// Tests can say that the place is damaged. Deleting it repairs it.
 #[cfg(not(any(feature = "native", target_arch = "wasm32")))]
-async fn open_place() -> Result<Rc<dyn Engine>, StoreError> {
-    Ok(Rc::<analytify_storage::MemoryEngine>::default())
+mod place {
+    use super::*;
+
+    pub const DAMAGED: &str = "damaged";
+
+    pub async fn open() -> Result<Rc<dyn Engine>, StoreError> {
+        match platform::read(Store::Tab, DAMAGED) {
+            Some(line) => Err(StoreError::Damaged(line)),
+            None => Ok(Rc::<analytify_storage::MemoryEngine>::default()),
+        }
+    }
+    pub async fn delete() -> Result<(), StoreError> {
+        platform::remove(Store::Tab, DAMAGED);
+        Ok(())
+    }
 }
 
 impl Saving {
     async fn engine(&self) -> Result<Rc<dyn Engine>, StoreError> {
+        platform::write(Store::Device, MARKER, "1").map_err(|_| StoreError::Blocked)?;
         let open = self.engine.borrow().clone();
         if let Some(engine) = open {
             return Ok(engine);
         }
-        platform::write(Store::Device, MARKER, "1").map_err(|_| StoreError::Blocked)?;
-        let engine = open_place().await?;
+        let engine = place::open().await?;
         *self.engine.borrow_mut() = Some(engine.clone());
         Ok(engine)
     }
@@ -73,31 +110,50 @@ impl Saving {
         if !allowed && platform::read(Store::Device, MARKER).is_none() {
             return live;
         }
-        let started = match self.engine().await {
-            Ok(engine) => KeptSource::start(live.clone().into(), engine, Origin::Device, now).await,
-            Err(error) => Err(NotKept::Storage(error)),
+        let Ok(engine) = self.engine().await else {
+            self.failed.set(allowed);
+            return live;
         };
-        match started {
+        if !allowed {
+            // The rules are the same for everyone, so the other accounts can't keep theirs either.
+            if let Ok(account) = live.account().await {
+                let _ = wipe(&*engine, Some(account.source)).await;
+            }
+            return live;
+        }
+        let gate = Rc::new(Gate::new(engine));
+        match KeptSource::start(live.clone().into(), gate.clone(), Origin::Device, now).await {
             Ok(kept) => {
-                *self.kept.borrow_mut() = Some(kept.clone());
+                *self.kept.borrow_mut() = Some((kept.clone(), gate));
                 Source::new(kept)
             }
             // Showing the music matters more than saving it.
             Err(_) => {
-                self.failed.set(allowed);
+                self.failed.set(true);
                 live
             }
         }
     }
 
-    /// Someone signed out or opened the sample. The records stay.
+    /// Someone signed out or opened the sample. The records stay, and answers that are still on
+    /// their way are not saved any more.
     pub fn stop(&self) {
         self.failed.set(false);
-        self.kept.take();
+        if let Some((_, gate)) = self.kept.take() {
+            gate.set_open(false);
+        }
+    }
+
+    fn pause(&self, paused: bool) {
+        if let Some((_, gate)) = &*self.kept.borrow() {
+            gate.set_open(!paused);
+        }
     }
 
     fn kept(&self) -> Result<KeptSource, SavedProblem> {
-        self.kept.borrow().clone().ok_or(SavedProblem::Blocked)
+        let kept = self.kept.borrow();
+        let kept = kept.as_ref().map(|(kept, _)| kept.clone());
+        kept.ok_or(SavedProblem::Blocked)
     }
 
     pub fn state(&self) -> SavedState {
@@ -136,8 +192,16 @@ impl Saving {
         if platform::read(Store::Device, MARKER).is_none() {
             return Ok(());
         }
-        let engine = self.engine().await.map_err(problem)?;
-        wipe(&*engine).await.map_err(problem)?;
+        self.pause(true);
+        let wiped = match self.engine().await {
+            Ok(engine) => wipe(&*engine, None).await,
+            // Nobody can read it any more, but it can still go.
+            Err(_) => place::delete().await,
+        };
+        if wiped.is_err() {
+            self.pause(false);
+        }
+        wiped.map_err(problem)?;
         self.stop();
         platform::remove(Store::Device, MARKER);
         Ok(())
@@ -304,5 +368,60 @@ mod tests {
         assert_eq!(saving.state(), SavedState::Off);
         start(&saving, Retention::Unlimited, "me");
         assert!(!file(wait(saving.export())).contains("Mira Vale"));
+    }
+
+    #[test]
+    fn a_permission_that_is_gone_counts_for_every_account() {
+        let saving = Saving::default();
+        for account in ["me", "other"] {
+            look(&start(&saving, Retention::Unlimited, account));
+        }
+        start(&saving, Retention::Denied, "me");
+        start(&saving, Retention::Unlimited, "other");
+        assert!(!file(wait(saving.export())).contains("Mira Vale"));
+    }
+
+    #[test]
+    fn signing_out_ends_saving_for_answers_on_their_way() {
+        let saving = Saving::default();
+        let source = start(&saving, Retention::Unlimited, "me");
+        saving.stop();
+        look(&source);
+        start(&saving, Retention::Unlimited, "me");
+        assert!(!file(wait(saving.export())).contains("Mira Vale"));
+    }
+
+    #[test]
+    fn deleting_everything_twice_deletes_twice() {
+        let saving = Saving::default();
+        for _ in 0..2 {
+            look(&start(&saving, Retention::Unlimited, "me"));
+            assert!(records(&saving) > 0);
+            assert_eq!(wait(saving.wipe()), Ok(()));
+            assert_eq!(records(&saving), 0);
+        }
+    }
+
+    #[test]
+    fn an_answer_that_arrives_after_the_deletion_is_not_saved() {
+        let saving = Saving::default();
+        let source = start(&saving, Retention::Unlimited, "me");
+        look(&source);
+        assert_eq!(wait(saving.wipe()), Ok(()));
+        look(&source);
+        assert_eq!(records(&saving), 0);
+    }
+
+    /// Otherwise nobody could ever get rid of it.
+    #[test]
+    fn a_damaged_place_is_reported_and_can_be_deleted() {
+        let saving = Saving::default();
+        platform::write(Store::Tab, place::DAMAGED, "line 1").unwrap();
+        look(&start(&saving, Retention::Unlimited, "me"));
+        assert_eq!(saving.state(), SavedState::Failed);
+        assert_eq!(wait(saving.wipe()), Ok(()));
+        assert!(!marked());
+        look(&start(&saving, Retention::Unlimited, "me"));
+        assert_eq!(saving.state(), SavedState::On);
     }
 }
