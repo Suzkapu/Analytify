@@ -362,6 +362,21 @@ fn only_the_owner_of_the_older_id_can_import() {
     }
 }
 
+/// The old tables only say when Spotify recorded a play, not what that time means.
+#[test]
+fn a_play_brings_its_time_and_where_it_comes_from() {
+    let (archive, _) = run(&[play("a", 1_777_788_000_123)]);
+    let expected = PlayRecord {
+        at: Moment::from_utc(1_777_788_000_123, 120).into(),
+        song: "a".into(),
+        origin: Origin::PreviousApp,
+        time: "unknown".into(),
+        heard_ms: None,
+        twin_ms: None,
+    };
+    assert_eq!(archive.plays, [expected]);
+}
+
 #[test]
 fn recording_codes_become_usable_or_go() {
     let (archive, _) = run(&[snapshot("2026-05-03", &["a", "b"])]);
