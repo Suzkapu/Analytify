@@ -19,6 +19,7 @@ Every record belongs to one account at one source. An account is the permanent I
 - **Time** is the instant in UTC with the local offset at that moment, so travelling does not move old entries to another day. If only the day is known, the record says so.
 - **Completeness** is complete, partial or unknown. Only a complete ranking proves that a song was not in it.
 - **Basis** says whether the source reported a ranking or Analytify calculated it. The two are never compared with each other.
+- **Calculated rankings** count plays, for sources that only know those. A song counts from 30 seconds heard, or from half of it if it is shorter than a minute. Ties go to the latest play. The list is only complete if the whole period was recorded.
 - **What the time of a play means** is its start, its end or unknown. Spotify's Web API does not say it.
 - **ISRC** names a recording at every source. Spotify calls the field deprecated, so a song can come without it.
 - **Origin** is this device, the server, a file or the previous app.
