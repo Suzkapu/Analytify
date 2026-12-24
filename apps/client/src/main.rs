@@ -4,6 +4,8 @@
 mod app;
 mod connection;
 mod features;
+#[cfg(any(feature = "native", test))]
+mod installed;
 #[cfg(feature = "native")]
 mod native;
 mod pages;
