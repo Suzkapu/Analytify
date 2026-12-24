@@ -84,21 +84,22 @@ pub fn leave_app() {}
 pub struct WayBack;
 
 impl WayBack {
-    /// Only on Android the app can start again before the browser is done.
-    pub async fn resume(_: &str, _: &str) -> Option<String> {
-        None
+    /// A test saves what the browser comes back with. Without `proof` it is ignored, as on a device.
+    pub async fn resume(_: &str, proof: &str) -> Option<String> {
+        read(Store::Tab, "browser.answer")
+            .filter(|query| query.split('&').any(|part| part == proof))
     }
 
     pub fn registered(path: &str) -> String {
         format!("{}{path}", origin())
     }
     pub async fn prepare(_: &'static str) -> Option<Self> {
-        None
+        Some(Self)
     }
     pub fn address(&self) -> String {
         origin()
     }
-    pub async fn visit(self, _: &str, _: &str) -> Option<String> {
-        None
+    pub async fn visit(self, _: &str, proof: &str) -> Option<String> {
+        Self::resume("", proof).await
     }
 }

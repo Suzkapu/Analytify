@@ -293,14 +293,44 @@ mod tests {
         );
     }
 
-    /// These answers are refused before anything is sent, so nothing has to be waited for.
-    fn refused(answer: &str) -> Option<AuthError> {
-        let mut finish = std::pin::pin!(finish_sign_in(answer));
+    /// The result of something that has nothing to wait for in a test.
+    fn at_once<T>(work: impl Future<Output = T>) -> T {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-        match finish.as_mut().poll(&mut context) {
-            std::task::Poll::Ready(result) => result.err(),
-            std::task::Poll::Pending => None,
+        match std::pin::pin!(work).poll(&mut context) {
+            std::task::Poll::Ready(result) => result,
+            std::task::Poll::Pending => panic!("had to wait"),
         }
+    }
+
+    fn refused(answer: &str) -> Option<AuthError> {
+        at_once(finish_sign_in(answer)).err()
+    }
+
+    fn browser_answers(query: &str) {
+        platform::write(Store::Tab, "browser.answer", query).unwrap();
+    }
+
+    #[test]
+    fn signing_in_returns_only_its_own_answer() {
+        let client = pending().client;
+        assert_eq!(at_once(sign_in("0123")), Err(AuthError::InvalidId));
+        browser_answers("code=abc&state=other");
+        assert_eq!(at_once(sign_in(&client)), Ok(None));
+        let own = format!("code=abc&{}", open_proof().unwrap());
+        browser_answers(&own);
+        assert_eq!(at_once(sign_in(&client)), Ok(Some(own)));
+    }
+
+    /// Android can end the app while the browser is open.
+    #[test]
+    fn an_open_sign_in_goes_on_after_a_restart() {
+        browser_answers("code=abc&state=right");
+        assert_eq!(at_once(resume_sign_in()), None);
+        save(PENDING, &pending()).unwrap();
+        let answer = at_once(resume_sign_in());
+        assert_eq!(answer.as_deref(), Some("code=abc&state=right"));
+        browser_answers("code=abc&state=other");
+        assert_eq!(at_once(resume_sign_in()), None);
     }
 
     /// Android can hand over the address of an earlier sign-in while the browser shows a new one.
