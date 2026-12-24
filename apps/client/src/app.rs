@@ -26,8 +26,6 @@ pub fn App() -> Element {
     });
     #[cfg(feature = "native")]
     crate::native::use_system_dark(ui.system_dark);
-    #[cfg(feature = "mobile")]
-    crate::native::use_text_menu();
     use_effect(move || {
         let prefs = ui.prefs.read();
         // A first visit leaves nothing behind until something was changed.

@@ -48,10 +48,12 @@ find_text() {
   echo "Not on the screen: $1" >&2
   return 1
 }
-# Holds a finger on a text field and chooses Paste in the menu of Android. The menu is a window of
-# its own, so all windows are read.
-paste_into() {
-  adb shell input swipe $1 $1 1000
+# Holds a finger on the last text field and chooses Paste in the menu of Android. An empty field has
+# no text to look for. The menu is a window of its own, so all windows are read.
+paste_into_field() {
+  local field
+  field=$(find_text 'class="android.widget.EditText"') || return 1
+  adb shell input swipe $field $field 1000
   for _ in $(seq 8); do
     timeout 20 adb shell uiautomator dump --windows /sdcard/menu.xml > /dev/null 2>&1 || true
     where=$(adb shell cat /sdcard/menu.xml | tr '>' '\n' | grep -F 'text="Paste"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 || true)
@@ -61,7 +63,8 @@ paste_into() {
     fi
     sleep 1
   done
-  echo "Holding a text field does not offer Paste" >&2
+  echo "Holding a text field does not offer Paste. The windows show:" >&2
+  adb shell cat /sdcard/menu.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60 >&2 || true
   return 1
 }
 report() {
@@ -90,7 +93,7 @@ adb shell input tap $(find_text '="Copy')
 find_text "Copied"
 # Android covers a corner of the screen for a moment to show what was copied.
 sleep 8
-paste_into "$(find_text "32 characters from the dashboard")"
+paste_into_field
 sleep 1
 adb shell uiautomator dump /sdcard/screen.xml
 picture pasted
@@ -113,11 +116,6 @@ adb shell input tap $sample
 find_text "Aurora, Slowly"
 picture stats
 
-# The search is another kind of field. It only offers to clear a text that has arrived in the app.
-paste_into "$(find_text "Search songs or artists")"
-adb shell input tap $(find_text "Clear search")
-find_text "Aurora, Slowly"
-
 # Back goes one page back, and the choice survives a restart.
 adb shell input tap $(find_text "History")
 find_text "Paper Moonlight"
@@ -126,6 +124,11 @@ adb shell input keyevent BACK
 find_text "Aurora, Slowly"
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+find_text "Aurora, Slowly"
+
+# The search is another kind of field. It only offers to clear a text that has arrived in the app.
+paste_into_field
+adb shell input tap $(find_text "Clear search")
 find_text "Aurora, Slowly"
 
 ! adb logcat -d | grep -E 'FATAL EXCEPTION|panicked at'
