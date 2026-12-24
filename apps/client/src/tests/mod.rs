@@ -385,10 +385,24 @@ fn the_libraries_and_their_licences_are_one_tap_from_legal() {
 
 #[test]
 fn installed_apps_play_the_strike_to_its_end() {
-    let page = crate::installed::page(&Preferences::default());
+    let page = crate::installed::page(&Preferences::default(), false);
     assert!(page.contains("<html lang=\"en\" class=\"installed\">"));
     assert!(!page.contains("{app_title}"));
     assert!(!include_str!("../../index.html").contains("class=\"installed\""));
+}
+
+/// The first message of the page draws the app. If it gets lost, only another one can help, and that
+/// one must not need the app itself.
+#[test]
+fn the_android_page_wakes_the_app_before_anything_is_drawn() {
+    let page = crate::installed::page(&Preferences::default(), true);
+    let (head, body) = page.split_once("<body>").unwrap();
+    assert!(head.contains("setInterval"));
+    assert!(head.contains(r#"window.ipc.postMessage('{"method":"user_event","params":null}')"#));
+    assert!(!body.contains("setInterval"));
+    // Only the window library for Android loses messages.
+    let page = crate::installed::page(&Preferences::default(), false);
+    assert!(!page.contains("setInterval"));
 }
 
 #[test]
@@ -399,7 +413,7 @@ fn installed_apps_start_in_the_chosen_colours() {
         background: Background::Light,
         ..Default::default()
     };
-    let page = crate::installed::page(&prefs);
+    let page = crate::installed::page(&prefs, false);
     let look = analytify_ui::start_style(&prefs);
     // After the usual colours, so that it wins.
     assert!(page.find(&look).unwrap() > page.find("--start-page:#1c1c1c").unwrap());

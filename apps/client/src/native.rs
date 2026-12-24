@@ -27,7 +27,7 @@ pub fn launch() {
         .with_menu(None)
         .with_background_color((red, green, blue, 0xff))
         .with_disable_context_menu(!cfg!(debug_assertions))
-        .with_custom_index(crate::installed::page(&prefs));
+        .with_custom_index(crate::installed::page(&prefs, cfg!(feature = "mobile")));
     LaunchBuilder::new()
         .with_cfg(config)
         .launch(crate::app::App);
