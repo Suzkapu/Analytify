@@ -92,8 +92,9 @@ Movement makes the material feel liquid:
 - one highlight belongs to each navigation or segmented control. It stretches towards the new choice and settles there
 - controls give way slightly when pressed. Menus grow out of their button and sheets rise from the lower edge
 - animate only position, size and opacity. The page stays usable from the first frame
+- move whole layers of dots, never single ones, and move them pixel by pixel at rest. Every moving part needs graphics memory, and every changed frame needs power
 
-Keep small accent dots visible behind every page, through cards, lists and glass. They lie in three depths and drift slowly while someone reads. Every destination is another place in the same field, so changing pages sends the dots across most of the screen. Near dots travel furthest and leave a short trail. Going back moves them the other way. Settings can switch them off. Keep text, badges and controls legible with a dot behind them. Use one shared panel with subtle row dividers for each list, including friends, requests, rankings, plays and playlists. Keep requests above active shares.
+Keep small accent dots visible behind every page, through cards, lists and glass. They lie in three depths and drift slowly while someone reads. Every destination is another place in the same field, so changing pages sends the dots across most of the screen. Near dots travel furthest and the larger ones leave a short trail. Going back moves them the other way. Settings can switch them off. Keep text, badges and controls legible with a dot behind them. Use one shared panel with subtle row dividers for each list, including friends, requests, rankings, plays and playlists. Keep requests above active shares.
 
 ### Cards and headings
 

@@ -30,6 +30,9 @@ const LAYERS: [Layer; 3] = [
     },
 ];
 
+/// Smaller dots leave no trail, so that the screen stays calm enough to read.
+const TRAIL_FROM: f32 = 4.5;
+
 /// Cells per screen from left to right, and from top to bottom.
 const COLUMNS: f32 = 3.0;
 const ROWS: usize = 5;
@@ -107,6 +110,23 @@ fn Field() -> Element {
                 }
             }
         }
+        // The trails of the near dots light up all at once while these rush.
+        Trails {}
+    }
+}
+
+/// One surface for all trails. Stretching every dot by itself would need one for each.
+#[component]
+fn Trails() -> Element {
+    let near = &LAYERS[LAYERS.len() - 1];
+    rsx! {
+        div {
+            class: "trails",
+            style: "--reach:{near.reach};width:{near.screens() * 100.0}%",
+            for dot in near.dots().into_iter().filter(|d| d.size > TRAIL_FROM) {
+                i { style: "left:{dot.x / near.screens() * 100.0:.2}%;top:{dot.y * 100.0:.1}%;--size:{dot.size:.1}px" }
+            }
+        }
     }
 }
 
@@ -146,6 +166,21 @@ mod tests {
     fn near_dots_are_large_enough_to_notice() {
         assert!(LAYERS[2].size >= 6.0);
         assert!(LAYERS.windows(2).all(|l| l[0].size < l[1].size));
+    }
+
+    #[test]
+    fn every_place_has_some_trails_but_not_from_every_dot() {
+        let near = LAYERS[2].dots();
+        for place in 0..PLACES {
+            let left = place as f32 * LAYERS[2].reach;
+            let shown = near.iter().filter(|d| (left..left + 1.0).contains(&d.x));
+            let (long, short): (Vec<_>, Vec<_>) = shown.partition(|d| d.size > TRAIL_FROM);
+            assert!(
+                long.len() >= 3 && short.len() >= 3,
+                "{place}: {}",
+                long.len()
+            );
+        }
     }
 
     #[test]

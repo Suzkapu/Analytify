@@ -222,6 +222,16 @@ fn dots_rush_with_the_page_and_stand_still_with_less_motion() {
     page.expect_page("/playlists", "Playlists");
     page.wait(&format!("Math.abs({NEAR} - {stats}) > 600"));
     assert!(page.js(NEAR).as_f64().unwrap() < stats, "to the left");
+    // Every moving part costs the graphics a surface of its own. Dozens overload a weak phone.
+    page.js("window.parts=new Set()");
+    page.click("History");
+    page.expect_page("/history", "Listening history");
+    page.js("document.getAnimations().map(a=>a.effect.target).filter(e=>e.closest('.dots')).forEach(e=>parts.add(e))");
+    let parts = page.js("parts.size").as_u64().unwrap();
+    assert!((3..=4).contains(&parts), "{parts} parts of the dots move");
+    // At rest the dots move one pixel at a time, so that most frames need no drawing.
+    let drift = style(&mut page, ".dots .near", "animation-timing-function");
+    assert!(drift.starts_with("steps("), "{drift}");
 
     page.js("localStorage.setItem('analytify.preferences',JSON.stringify({less_motion:true}))");
     page.reload();
