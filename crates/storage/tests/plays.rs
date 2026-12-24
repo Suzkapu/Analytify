@@ -274,3 +274,58 @@ fn nothing_is_saved_for_an_account_without_a_permanent_id() {
     let opened = wait(Library::open(engine, account, StorageRules::default()));
     assert_eq!(opened.err(), Some(StoreError::OtherAccount));
 }
+
+#[test]
+fn a_removal_leaves_similar_plays_alone() {
+    let now = Moment::from_utc(MORNING, 120);
+    let (here, there) = (library(), library());
+    import(&here, &[ended(HEARD)]);
+    // The same song at another time, and another song at that time.
+    let others = [play("b", 0, "unknown", None), live(5 * HEARD)];
+    import(&there, &others);
+    let id = wait(here.plays(now)).unwrap().plays[0].id.clone();
+    wait(here.remove_play(&id, now)).unwrap();
+    wait(there.import(wait(here.export()).unwrap())).unwrap();
+    assert_eq!(saved(&there), others);
+}
+
+#[test]
+fn an_archive_of_the_previous_app_needs_the_older_id() {
+    let open = |id: &str, former: &str| {
+        let account = Account {
+            source: SourceId::Spotify,
+            id: id.into(),
+            former: Some(former.into()),
+        };
+        let engine = Rc::new(MemoryEngine::default());
+        wait(Library::open(engine, account, StorageRules::default())).unwrap()
+    };
+    let mut old = Archive::of_previous_app("spotify", "old");
+    old.plays = vec![live(0), live(1)];
+    old.items = archive(vec![]).items;
+    let old = Archive::parse(&old.to_text()).unwrap();
+    let mine = wait(open("permanent", "old").import(old.clone())).unwrap();
+    // This library has no permission, so it only counts.
+    assert_eq!((mine.plays, mine.already, mine.skipped), (0, 0, 2));
+    for (id, former) in [("old", "other"), ("other", "other")] {
+        let refused = wait(open(id, former).import(old.clone()));
+        assert_eq!(refused, Err(StoreError::OtherAccount));
+    }
+}
+
+#[test]
+fn songs_without_a_reliable_id_are_counted_as_skipped() {
+    let library = library();
+    import(&library, &[live(0)]);
+    let mut log = wait(library.plays(Moment::from_utc(MORNING, 120))).unwrap();
+    let mut unknown = log.plays[0].clone();
+    unknown.track = Rc::new(Track {
+        id: format!("{UNVERIFIED}1"),
+        ..(*unknown.track).clone()
+    });
+    let mut new = log.plays[0].clone();
+    new.at = Moment::from_utc(MORNING + 1, 120);
+    log.plays.extend([unknown, new]);
+    let kept = wait(library.keep_plays(&log, Origin::Device)).unwrap();
+    assert_eq!((kept.added, kept.already, kept.skipped), (1, 1, 1));
+}
