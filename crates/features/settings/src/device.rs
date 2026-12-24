@@ -73,29 +73,29 @@ pub fn PrivacySettings(connection: Connection, saved: SavedData) -> Element {
         Section {
             title: l.t("Auf diesem Gerät gespeichert", "Saved on this device"),
             scope: l.t("Dieses Gerät", "This device"),
-            table {
-                thead {
-                    tr {
-                        th { {l.t("Was", "What")} }
-                        th { {l.t("Wie lange", "How long")} }
+            table { role: "table",
+                thead { role: "rowgroup",
+                    tr { role: "row",
+                        th { role: "columnheader", {l.t("Was", "What")} }
+                        th { role: "columnheader", {l.t("Wie lange", "How long")} }
                     }
                 }
-                tbody {
-                    tr {
-                        td { {l.t("Darstellung und andere Einstellungen", "Appearance and other settings")} }
-                        td { {l.t("bis du sie löschst", "until you delete them")} }
+                tbody { role: "rowgroup",
+                    tr { role: "row",
+                        td { role: "cell", {l.t("Darstellung und andere Einstellungen", "Appearance and other settings")} }
+                        td { role: "cell", {l.t("bis du sie löschst", "until you delete them")} }
                     }
-                    tr {
-                        td { {l.t("Client-ID und Zustimmung zu den Bedingungen", "Client ID and acceptance of the terms")} }
-                        td { {l.t("bis du sie löschst", "until you delete them")} }
+                    tr { role: "row",
+                        td { role: "cell", {l.t("Client-ID und Zustimmung zu den Bedingungen", "Client ID and acceptance of the terms")} }
+                        td { role: "cell", {l.t("bis du sie löschst", "until you delete them")} }
                     }
-                    tr {
-                        td { {l.t("Spotify-Anmeldung", "Spotify sign-in")} }
-                        td { {l.t("bis du dich abmeldest oder den Tab schließt", "until you sign out or close the tab")} }
+                    tr { role: "row",
+                        td { role: "cell", {l.t("Spotify-Anmeldung", "Spotify sign-in")} }
+                        td { role: "cell", {l.t("bis du dich abmeldest oder den Tab schließt", "until you sign out or close the tab")} }
                     }
-                    tr {
-                        td { {l.t("Songs, Rankings und Verlauf", "Songs, rankings and history")} }
-                        td {
+                    tr { role: "row",
+                        td { role: "cell", {l.t("Songs, Rankings und Verlauf", "Songs, rankings and history")} }
+                        td { role: "cell",
                             {match saved.state {
                                 SavedState::Off => l.t("werden nicht gespeichert", "are not saved"),
                                 SavedState::On => l.t("bis du sie löschst", "until you delete them"),
