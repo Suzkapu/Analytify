@@ -62,5 +62,5 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
-    println!("This one needs a browser, see docs/how-to/test.md.");
+    println!("This one needs a browser, see docs/how-to/development-setup.md.");
 }

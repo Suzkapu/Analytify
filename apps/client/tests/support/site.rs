@@ -56,7 +56,7 @@ pub fn serve(target: &str) -> Site {
     let root = builds.join(target).join("web/public");
     assert!(
         root.join("index.html").is_file(),
-        "build {target} first, see docs/how-to/test.md"
+        "build {target} first, see docs/how-to/development-setup.md"
     );
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let site = Site {
