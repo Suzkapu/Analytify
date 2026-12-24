@@ -64,7 +64,16 @@ impl Session {
             }
         });
         let SpotifyAnswer(answer) = use_context();
-        use_future(move || session.restore(answer.clone()));
+        use_future(move || {
+            let answer = answer.clone();
+            async move {
+                session.restore(answer).await;
+                // Android may have ended the app while the browser was open.
+                if let Some(answer) = provider::resume_sign_in().await {
+                    session.restore(Some(answer)).await;
+                }
+            }
+        });
         session
     }
 

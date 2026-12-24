@@ -84,6 +84,11 @@ pub fn leave_app() {}
 pub struct WayBack;
 
 impl WayBack {
+    /// Only on Android the app can start again before the browser is done.
+    pub async fn resume(_: &str, _: &str) -> Option<String> {
+        None
+    }
+
     pub fn registered(path: &str) -> String {
         format!("{}{path}", origin())
     }

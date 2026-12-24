@@ -192,8 +192,14 @@ impl WayBack {
     /// come from somewhere else and are ignored. `None` if a newer sign-in took over.
     pub async fn visit(self, url: &str, proof: &str) -> Option<String> {
         webbrowser::open(url).ok()?;
+        Self::resume(self.path, proof).await
+    }
+
+    /// Waits for the browser to come back, also when the app was ended after opening it. Android hands
+    /// over the address only after such a start, so `path_and_query` can miss it.
+    pub async fn resume(path: &str, proof: &str) -> Option<String> {
         static NEWEST: AtomicU64 = AtomicU64::new(0);
-        let wait = returns::wait(&NEWEST, path_and_query, self.path, proof);
+        let wait = returns::wait(&NEWEST, path_and_query, path, proof);
         tokio::time::timeout(PATIENCE, wait).await.ok().flatten()
     }
 }

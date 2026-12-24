@@ -53,6 +53,11 @@ pub struct WayBack {
 }
 
 impl WayBack {
+    /// Only on Android the app can start again before the browser is done.
+    pub async fn resume(_: &str, _: &str) -> Option<String> {
+        None
+    }
+
     /// The address to register at the other website.
     pub fn registered(path: &str) -> String {
         format!("http://127.0.0.1:{PORT}{path}")
