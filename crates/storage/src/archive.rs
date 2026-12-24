@@ -1,8 +1,6 @@
 use crate::{
     Change, CoverageRecord, DeletionRecord, Item, Library, List, PlayRecord, RankingRecord,
-    StoreError,
-    coverage::merged,
-    key,
+    StoreError, key,
     library::to_text,
     plays::{Fate, Plays},
     record,
@@ -270,13 +268,7 @@ impl Library {
         changes.extend(self.describe(wanted.cloned().collect(), false).await?);
 
         if self.allows_plays() {
-            let known = self.saved_coverage().await?;
-            let mut all = known.clone();
-            all.extend(archive.coverage);
-            let all = merged(all);
-            if all != known {
-                changes.push(Change::Put(key::COVERAGE.into(), to_text(&all)));
-            }
+            changes.extend(self.cover(archive.coverage).await?);
         }
         self.commit_removal(changes).await?;
         // Removals from another device can leave names that nothing needs any more.
