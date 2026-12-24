@@ -1,11 +1,13 @@
 .sources { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-.source { min-height: 6rem; padding: .75rem; border-radius: var(--radius); justify-content: flex-start; text-align: start; }
-.source > .icon { color: var(--accent); }
+.source { min-height: 6rem; padding: .75rem 1rem .75rem .75rem; border-color: var(--edge); border-radius: var(--radius); background: var(--panel); justify-content: flex-start; text-align: start; gap: .9rem; }
+.source strong { font-size: 1.1em; }
+.source > .icon:first-child { color: var(--accent); }
 .source .cover { width: 5rem; }
 .source .grow > * { display: block; }
 @media (max-width: 34rem) {
-  .source { flex-direction: column; align-items: flex-start; }
-  .source .cover { width: 100%; }
+  .source:has(.cover) { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-content: start; padding: 0 .75rem .75rem; overflow: hidden; }
+  .source .cover { grid-column: 1/-1; width: calc(100% + 1.5rem); margin-inline: -.75rem; border-radius: 0; }
+  .source:not(:has(.cover)) { flex-direction: column; align-items: flex-start; }
 }
 .mark { display: inline-block; width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--accent); background: var(--accent); }
 .mark.second { background: none; }

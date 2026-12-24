@@ -40,6 +40,18 @@ pub fn use_system_dark(mut dark: Signal<bool>) {
     });
 }
 
+/// Lets Android show its menu to paste, copy and select when a finger is held on the page. The
+/// window library stops that menu in every finished app, because on a desktop it would also offer
+/// to reload the page. Its listener sits on the document, so this one on the window comes first.
+#[cfg(feature = "mobile")]
+pub fn use_text_menu() {
+    use_hook(|| {
+        document::eval(
+            "window.addEventListener('contextmenu', (event) => event.stopImmediatePropagation(), true);",
+        );
+    });
+}
+
 /// The back button of Android closes a dialog, then goes back one page, then leaves the app.
 /// `MainActivity.kt` announces it to the page.
 #[cfg(feature = "mobile")]

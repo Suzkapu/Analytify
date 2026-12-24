@@ -90,17 +90,17 @@ pub fn CompareScreen() -> Element {
     let can = ui.source.read().capabilities();
     let group = (state.group)();
     rsx! {
-        PageHead { feature: Feature::Compare,
-            if can.online {
-                Segmented {
-                    label: l.t("Mit wem?", "With whom?"),
-                    options: vec![
-                        (false, l.t("Allein", "On your own").to_string()),
-                        (true, l.t("Mit anderen", "With others").to_string()),
-                    ],
-                    value: group,
-                    onchange: move |group| state.group.set(group),
-                }
+        PageHead { feature: Feature::Compare }
+        if can.online {
+            Segmented {
+                label: l.t("Mit wem?", "With whom?"),
+                options: vec![
+                    (false, l.t("Alleine", "On your own").to_string()),
+                    (true, l.t("Mit anderen", "With others").to_string()),
+                ],
+                value: group,
+                line: true,
+                onchange: move |group| state.group.set(group),
             }
         }
         if group {
@@ -150,14 +150,15 @@ fn Solo() -> Element {
                     key: "{index}",
                     class: "source",
                     r#type: "button",
+                    title: l.t("Playlist wählen", "Choose a playlist"),
                     onclick: move |_| picking.set(Some(index)),
                     if let Some(playlist) = playlist {
                         Cover { art: playlist.art.clone(), name: "", url: None }
                         span { class: "grow",
                             strong { SourceMark { second: index == 1 } " {names[index]}" }
                             small { {l.owner(&playlist.owner)} }
-                            small { class: "accent", {l.t("Ändern", "Change")} }
                         }
+                        Symbol { icon: Icon::Down }
                     } else {
                         Symbol { icon: Icon::Plus }
                         span {

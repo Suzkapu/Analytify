@@ -7,10 +7,20 @@ pub fn Segmented<T: Clone + PartialEq + 'static>(
     label: String,
     options: Vec<(T, String)>,
     value: T,
+    /// Uses the full width with equal parts.
+    #[props(default)]
+    wide: bool,
+    /// Tabs on a line instead of a filled bar, for switching a whole page.
+    #[props(default)]
+    line: bool,
     onchange: EventHandler<T>,
 ) -> Element {
     rsx! {
-        div { class: "segmented", role: "group", "aria-label": label,
+        div {
+            class: if line { "line-tabs" } else { "segmented" },
+            class: if wide { "wide" },
+            role: "group",
+            "aria-label": label,
             for (index, (option, text)) in options.into_iter().enumerate() {
                 button {
                     key: "{index}",

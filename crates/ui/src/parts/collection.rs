@@ -78,7 +78,13 @@ fn placeholder(seed: u32) -> Element {
 }
 
 #[component]
-pub fn SearchField(label: String, value: String, oninput: EventHandler<String>) -> Element {
+pub fn SearchField(
+    label: String,
+    value: String,
+    oninput: EventHandler<String>,
+    /// Active filters, shown in front of the text and removable one by one.
+    children: Element,
+) -> Element {
     let l = use_lang();
     // Apps answer a key press a moment later than the website. Writing the text back into the
     // field would then swallow quick typing, so the field is only replaced for a change from
@@ -94,6 +100,7 @@ pub fn SearchField(label: String, value: String, oninput: EventHandler<String>) 
     rsx! {
         div { class: "search",
             Symbol { icon: Icon::Search }
+            {children}
             // A key only replaces something inside a list.
             for version in [version()] {
                 input {

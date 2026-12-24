@@ -8,6 +8,8 @@ extend-exclude = [
     "crates/sample/src/source.rs",
     "crates/sample/src/catalogue.rs",
     "apps/client/icons/analytify.desktop",
+    # Reads the German screens
+    "apps/client/src/tests/",
 ]
 
 [default]
@@ -16,6 +18,8 @@ extend-ignore-re = [
     '\.t\(\s*"(?:[^"\\]|\\.)*"',
     # Language::De => format!("…")
     'Language::De => (?:format!\(\s*)?"(?:[^"\\]|\\.)*"',
+    # A topic in the legal texts: symbol, German name, English name.
+    'Icon::\w+,\s*"(?:[^"\\]|\\.)*"',
     # A longer German block that ends where the English one starts.
     '(?s)Language::De => \(.*?Language::En',
     '(?s)const DE: .*?\];',

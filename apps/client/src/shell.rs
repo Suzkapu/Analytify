@@ -61,20 +61,25 @@ pub fn Shell() -> Element {
         _ => "",
     };
     let in_settings = path.starts_with("/settings");
-    let deeper = path.starts_with("/settings/")
-        || current.is_some_and(|f| path.split('?').next() != Some(f.path()));
-    let parent = current.map_or("/settings", Feature::path);
+    let bare = path.split('?').next().unwrap_or_default();
+    let in_topic = bare == "/settings/legal" && path.len() > bare.len();
+    let deeper = path.starts_with("/settings/") || current.is_some_and(|f| bare != f.path());
+    let parent = match current {
+        Some(feature) => feature.path(),
+        None if in_topic => "/settings/legal",
+        None => "/settings",
+    };
 
     rsx! {
         header { class: "top glass",
             div { class: "top-start",
                 if deeper {
-                    Link { class: "button icon-button plain narrow-only", to: parent, "aria-label": l.t("Zurück", "Back"),
+                    Link { class: "button icon-button narrow-only", to: parent, "aria-label": l.t("Zurück", "Back"),
                         Symbol { icon: Icon::Back }
                     }
                 } else {
                     button {
-                        class: "icon-button plain narrow-only",
+                        class: "icon-button narrow-only",
                         r#type: "button",
                         "aria-label": l.t("Menü öffnen", "Open menu"),
                         "aria-expanded": menu(),
@@ -86,12 +91,12 @@ pub fn Shell() -> Element {
             }
             nav { class: "tabs wide-only", "aria-label": l.t("Hauptnavigation", "Main navigation"),
                 for feature in tabs.iter().copied() {
-                    Destination { key: "{feature.path()}", feature, current: current == Some(feature) }
+                    Destination { key: "{feature.path()}", feature, current: current == Some(feature), text_only: true }
                 }
             }
             div { class: "top-end",
                 Link {
-                    class: "button icon-button plain",
+                    class: "button icon-button",
                     to: "/settings",
                     "aria-label": l.t("Einstellungen", "Settings"),
                     "aria-current": if in_settings { "page" },
@@ -119,7 +124,7 @@ pub fn Shell() -> Element {
         }
         nav { class: "bottom glass narrow-only", "aria-label": l.t("Hauptnavigation", "Main navigation"),
             for feature in bar.iter().copied() {
-                Destination { key: "{feature.path()}", feature, current: current == Some(feature) }
+                Destination { key: "{feature.path()}", feature, current: current == Some(feature), short: true }
             }
             if !more.is_empty() {
                 button {
@@ -151,13 +156,19 @@ fn Locked(path: String) -> Element {
 }
 
 #[component]
-fn Destination(feature: Feature, current: bool) -> Element {
+fn Destination(
+    feature: Feature,
+    current: bool,
+    #[props(default)] text_only: bool,
+    /// The bar at the bottom has little room for a name.
+    #[props(default)]
+    short: bool,
+) -> Element {
     let ui = use_ui();
     let l = ui.language();
     let waiting = ui.waiting_in(feature);
-    // The short name fits into the bars. The page itself shows the full one.
     let name = match feature {
-        Feature::League => l.t("Liga", "League"),
+        Feature::League if short => l.t("Liga", "League"),
         _ => feature.name(l),
     };
     rsx! {
@@ -166,7 +177,9 @@ fn Destination(feature: Feature, current: bool) -> Element {
             to: feature.path(),
             "aria-current": if current { "page" },
             "aria-label": label(ui, feature, name),
-            Symbol { icon: icon(feature) }
+            if !text_only {
+                Symbol { icon: icon(feature) }
+            }
             span { "{name}" }
             Count { value: waiting }
         }

@@ -29,6 +29,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
 cargo test --workspace
 dx build --web --release --package analytify-client
+cargo test --package analytify-client --test browser -- --ignored
 ```
 
 GitHub runs the same commands on every push. The finished site is in `target/dx/analytify-client/release/web/public`. The web server must answer unknown paths with `index.html`, otherwise a link such as `/playlists` fails on reload.
@@ -38,7 +39,7 @@ GitHub runs the same commands on every push. The finished site is in `target/dx/
 | I want to change | Look in |
 | --- | --- |
 | Addresses, navigation, sign-in, which source is active | `apps/client` |
-| Types for songs, plays and playlists, dates, preferences, the `Source` trait | `crates/core` |
+| Types for songs, plays and playlists, dates, preferences, the `MusicSource` trait | `crates/core` |
 | Buttons, dialogs, colours, wordmark, languages | `crates/ui` |
 | Storage, sharing, clipboard, way back from the browser, separate for web, desktop and Android | `crates/platform` |
 | Window, back button, app icon and Android manifest | `apps/client/src/native.rs`, `apps/client/icons`, `apps/client/android` |
@@ -46,7 +47,7 @@ GitHub runs the same commands on every push. The finished site is in `target/dx/
 | Invented data for the sample | `crates/sample` |
 | One page and its rules | `crates/features/<name>` |
 
-A feature keeps its rules in plain functions with tests next to them. Screens call those functions. Features receive data through the `Source` trait and don't know whether it comes from Spotify or the sample. A new source states what it supports, and the client hides pages it can't fill.
+A feature keeps its rules in plain functions with tests next to them. Screens call those functions. Features receive data through the `MusicSource` trait and don't know whether it comes from Spotify or the sample. A new source states what it supports, and the client hides pages it can't fill.
 
 ## What needs a server
 

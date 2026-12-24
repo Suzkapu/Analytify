@@ -1,4 +1,5 @@
-use analytify_ui::{Language, TabTitle, use_ui};
+use crate::tiles::{Tile, Tiles};
+use analytify_ui::{Icon, Language, PanelHead, Symbol, TabTitle, use_ui};
 use dioxus::prelude::*;
 
 /// Changes whenever the terms below change. The consent on a device refers to this version.
@@ -8,20 +9,69 @@ type Question = (&'static str, &'static [&'static str]);
 
 /// The public page, readable without signing in.
 #[component]
-pub fn LegalScreen() -> Element {
+pub fn LegalScreen(#[props(default)] topic: String) -> Element {
     let l = use_ui().language();
     let title = l.t("Rechtliches & Datenschutz", "Legal & Privacy");
     rsx! {
         TabTitle { text: "{title} · Analytify" }
         h1 { "{title}" }
-        LegalTopics {}
+        LegalTopics { path: "/legal", topic }
     }
 }
 
+/// A topic in the order of the texts below: address, symbol and what it is about.
+type Topic = (&'static str, Icon, &'static str, &'static str);
+
+const RIGHTS: [Topic; 4] = [
+    ("device", Icon::Drive, "Lokale Speicherung", "Local storage"),
+    (
+        "spotify",
+        Icon::Music,
+        "Spotify-Verbindung",
+        "Spotify connection",
+    ),
+    ("online", Icon::Cloud, "Datenübertragung", "Data transfer"),
+    ("rights", Icon::UserCheck, "Deine Rechte", "Your rights"),
+];
+const ABOUT: [Topic; 3] = [
+    (
+        "operator",
+        Icon::Building,
+        "Betreiber & Kontakt",
+        "Operator & contact",
+    ),
+    (
+        "terms",
+        Icon::Document,
+        "Nutzungsbedingungen",
+        "Terms of use",
+    ),
+    (
+        "code",
+        Icon::Code,
+        "Projekt und Drittanbieter",
+        "Project and third parties",
+    ),
+];
+
+/// An overview of all topics. An open topic shows the questions of its group, and more than one
+/// answer can stay open.
 #[component]
-pub fn LegalTopics() -> Element {
+pub fn LegalTopics(
+    /// The page this is part of, so that Back closes a topic first.
+    path: &'static str,
+    #[props(default)] topic: String,
+) -> Element {
     let l = use_ui().language();
     let (rights, about) = topics(l);
+    let groups = [
+        (l.t("Daten & Rechte", "Data & rights"), &RIGHTS[..], rights),
+        (l.t("Über Analytify", "About Analytify"), &ABOUT[..], about),
+    ];
+    let opened = groups
+        .iter()
+        .find(|(_, topics, _)| topics.iter().any(|t| t.0 == topic))
+        .copied();
     rsx! {
         p { class: "panel",
             strong { {l.t("Entwurf. ", "Draft. ")} }
@@ -32,20 +82,37 @@ pub fn LegalTopics() -> Element {
             br {}
             small { "Version {AGREEMENT_VERSION}" }
         }
-        for (name , questions) in [
-            (l.t("Daten & Rechte", "Data & rights"), rights),
-            (l.t("Über Analytify", "About Analytify"), about),
-        ]
-        {
-            section { key: "{name}", class: "stack tight",
-                h2 { "{name}" }
-                div { class: "questions",
-                    for (question , answer) in questions.iter() {
-                        details { key: "{question}",
-                            summary { "{question}" }
-                            for paragraph in answer.iter() {
-                                p { key: "{paragraph}", "{paragraph}" }
-                            }
+        if let Some((name, topics, questions)) = opened {
+            section { class: "panel questions",
+                PanelHead { title: name }
+                for ((slug , icon , _ , _) , (question , answer)) in topics.iter().zip(questions) {
+                    details { key: "{slug}", open: *slug == topic,
+                        summary {
+                            Symbol { icon: *icon }
+                            span { class: "grow", "{question}" }
+                        }
+                        for paragraph in answer.iter() {
+                            p { key: "{paragraph}", "{paragraph}" }
+                        }
+                    }
+                }
+            }
+        } else {
+            div { class: "setting-groups",
+                for (name , topics , questions) in groups {
+                    section { key: "{name}",
+                        h2 { "{name}" }
+                        Tiles {
+                            tiles: topics
+                                .iter()
+                                .zip(questions)
+                                .map(|((slug, icon, de, en), (question, _))| Tile {
+                                    to: format!("{path}?topic={slug}"),
+                                    icon: *icon,
+                                    name: question,
+                                    text: l.t(de, en).to_string(),
+                                })
+                                .collect::<Vec<_>>(),
                         }
                     }
                 }
@@ -98,7 +165,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "Welche Möglichkeiten habe ich?",
                     &[
-                        "Unter Einstellungen → Privatsphäre & Daten kannst du alles auf diesem Gerät löschen.",
+                        "Unter Einstellungen → Datenschutz & Daten kannst du alles auf diesem Gerät löschen.",
                         "Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit und kannst dich bei der Datenschutzbehörde beschweren.",
                     ],
                 ),
@@ -180,5 +247,23 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 ),
             ],
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_topic_has_a_question_and_an_answer_in_both_languages() {
+        for l in [Language::De, Language::En] {
+            let (rights, about) = topics(l);
+            assert_eq!(rights.len(), RIGHTS.len());
+            assert_eq!(about.len(), ABOUT.len());
+            for (question, answer) in rights.iter().chain(about) {
+                assert!(question.ends_with('?'), "{question}");
+                assert!(!answer.is_empty(), "{question}");
+            }
+        }
     }
 }

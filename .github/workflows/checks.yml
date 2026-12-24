@@ -62,6 +62,15 @@ jobs:
           test -s index.html
           ls -l assets/*.wasm assets/*.js
           test -s ngsw-worker.js
+      - name: Use the site in Chrome
+        run: cargo test --locked -p analytify-client --test browser -- --ignored
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure()
+        with:
+          name: browser-failures
+          path: target/browser-failures
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: website

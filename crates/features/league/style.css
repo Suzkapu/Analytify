@@ -4,14 +4,21 @@
 .my-pick .cover { width: 4.5rem; }
 .my-pick strong, .my-pick small { display: block; }
 .my-pick strong { font-size: 1.3em; line-height: 1.2; }
-.week { display: grid; gap: 1.5rem; align-items: start; }
-@media (min-width: 67.5rem) { .week { grid-template-columns: minmax(0, 7fr) minmax(17rem, 3fr); } }
-.podium { display: grid; gap: .5rem; }
-.podium li { display: flex; align-items: center; gap: 1rem; padding: .8rem 1.1rem; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
-.podium .place { width: 1.6rem; font-size: 1.5em; text-align: center; color: var(--quiet); }
-.podium .place-1 { padding-block: 1.3rem; border-color: var(--accent); background: var(--tint); font-size: 1.15em; }
-.podium .place-1 .place { color: var(--accent); }
-.league-choice { display: inline-flex; align-items: center; gap: .6rem; font-weight: 600; }
+.week-head { padding: .8rem 1.1rem; }
+.week { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 67.5rem) { .week { grid-template-columns: minmax(0, 6fr) minmax(21rem, 4fr); } }
+/* Second, first, third from left to right. The reading order stays first, second, third. */
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; align-items: end; padding-top: .5rem; }
+.podium li { display: grid; justify-items: center; gap: .1rem; text-align: center; }
+.podium li:nth-child(1) { grid-area: 1/2; }
+.podium li:nth-child(2) { grid-area: 1/1; }
+.podium li:nth-child(3) { grid-area: 1/3; }
+.podium .step { display: grid; place-items: start center; width: 100%; height: 3rem; margin-top: .4rem; padding-top: .4rem; border-radius: .9rem .9rem .2rem .2rem; background: var(--divider); font-size: 1.15em; font-weight: 700; }
+.podium .place-1 .step { height: 5rem; background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+.podium .place-2 .step { height: 3.75rem; }
+.league-row { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 3.25rem; padding: .4rem 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; text-align: start; cursor: pointer; }
+.panel-head + .league-row, .panel-head + .invitation .league-row { border-top: 0; }
+.league-row strong, .league-row small { display: block; }
 .bullets { display: grid; gap: .4rem; padding-inline-start: 1.1rem; list-style: disc; }
 tfoot td { font-weight: 650; }
 .invitation[open] { display: grid; gap: .75rem; }
