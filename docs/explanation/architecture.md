@@ -37,6 +37,8 @@ A source such as Spotify only knows the current rankings and the last 50 plays. 
 
 An `Archive` is one account in one JSON file. It is the export, the way to another device and the only door for data from outside. It is checked completely before anything is written. `tests/fixtures/archive-1.json` was written by the first version and must stay readable.
 
+The [data model](../reference/data-model.md) lists the fields and the rules for data from the previous app.
+
 Saving is not switched on in the app yet. That needs the browser engine, new privacy text and a new agreement.
 
 ## Work without Spotify
