@@ -61,7 +61,7 @@ The Android app needs the repository secret `ANDROID_SIGNING_KEY`, a private key
 
 On Android the Spotify sign-in stays in the app's private folder until you sign out. On Linux and Windows it ends with the app.
 
-The Windows installer is not signed, because that needs a paid certificate. Windows therefore warns about an unknown publisher. **More info** and then **Run anyway** starts it. The app installs for the current user and needs no administrator.
+The Windows installer is not signed, because that needs a paid certificate. Windows therefore warns about an unknown publisher. **More info** and then **Run anyway** starts it. The app installs for the current user and needs no administrator. It expects WebView2, which Windows 11 always has. On Windows 10 it can be missing and comes from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ## Put it online
 

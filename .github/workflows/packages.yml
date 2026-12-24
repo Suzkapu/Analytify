@@ -112,7 +112,10 @@ jobs:
   publish:
     name: Publish preview
     needs: [linux, windows, android]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    # A failed Windows build must not hold back the other packages.
+    if: >-
+      !cancelled() && needs.linux.result == 'success' && needs.android.result == 'success'
+      && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -130,6 +133,7 @@ jobs:
           name: android-arm64-v8a
           path: out
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.windows.result == 'success'
         with:
           name: windows
           path: out
@@ -150,5 +154,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd out
+          notes="Preview for Android (ARM64) and Linux (x86-64)."
+          if ls ./*-setup.exe; then
+            notes="Preview for Android (ARM64), Linux (x86-64) and Windows (x86-64). Windows warns about an unknown publisher at the first start. Choose More info and then Run anyway."
+          fi
           sha256sum Analytify* > SHA256SUMS
-          gh release create "v$VERSION" Analytify* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "Preview for Android (ARM64), Windows (x86-64) and Linux (x86-64). Windows warns about an unknown publisher at the first start, choose More info and then Run anyway. In Obtainium add this repository and include prereleases."
+          gh release create "v$VERSION" Analytify* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "$notes In Obtainium add this repository and include prereleases."
