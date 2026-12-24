@@ -80,6 +80,10 @@ fn glass_blurs_what_is_behind_and_has_a_neutral_lit_edge() {
     for (size, bar) in [(PHONE, ".bottom"), (DESKTOP, ".top")] {
         let mut page = sample(size);
         assert!(style(&mut page, bar, "backdrop-filter").contains("blur"));
+        assert!(
+            style(&mut page, bar, "background-image").contains("rgba(0, 0, 0, 0.4)"),
+            "{bar} is not darker than what lies behind it"
+        );
         let edge = page.js(&format!(
             "(s=>[s.backgroundImage,s.maskComposite,s.pointerEvents])(getComputedStyle(document.querySelector({bar:?}),'::after'))"
         ));

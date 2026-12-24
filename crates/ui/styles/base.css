@@ -53,7 +53,7 @@ strong { font-weight: 650; }
    and a rim of light runs along the edge. */
 .glass, .layer, .toast {
   --glass: var(--cover);
-  background: linear-gradient(115deg, color-mix(in srgb, var(--raised) var(--glass), transparent), color-mix(in srgb, var(--surface) var(--glass), transparent) 55%, color-mix(in srgb, var(--raised) var(--glass), transparent));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--raised) var(--glass), transparent), color-mix(in srgb, var(--surface) var(--glass), transparent) 55%, color-mix(in srgb, var(--raised) var(--glass), transparent)), linear-gradient(var(--shade), var(--shade));
   border: 1px solid transparent;
   box-shadow: inset 0 1px 1px var(--shine), inset 0 -1px 2px color-mix(in srgb, var(--shine) 35%, transparent), 0 .6rem 1.75rem var(--shadow);
   -webkit-backdrop-filter: var(--behind); backdrop-filter: var(--behind);
@@ -64,7 +64,7 @@ strong { font-weight: 650; }
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.glass-soft :is(.glass, .layer, .toast) { --glass: 92%; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.glass-soft :is(.glass, .layer, .toast) { --glass: 92%; --shade: transparent; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .glass-off :is(.glass, .layer, .toast) { --glass: 100%; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .glass-off { --veil-lit: var(--raised); --veil: var(--surface); }
 @media (prefers-reduced-transparency: reduce) {

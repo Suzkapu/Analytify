@@ -183,9 +183,9 @@ impl Theme {
             },
             // The edge of glass from its lit corner to the shaded middle and the far corner.
             if self.light {
-                "--rim:rgb(0 0 0/.1),rgb(0 0 0/.22) 45%,rgb(0 0 0/.14);--behind:blur(16px) saturate(1.3) brightness(1.15)"
+                "--rim:rgb(0 0 0/.1),rgb(0 0 0/.22) 45%,rgb(0 0 0/.14);--behind:blur(16px) saturate(1.6);--shade:rgb(255 255 255/.15)"
             } else {
-                "--rim:rgb(255 255 255/.42),rgb(255 255 255/.1) 32%,rgb(255 255 255/.07) 65%,rgb(255 255 255/.26);--behind:blur(16px) saturate(1.3) brightness(.6)"
+                "--rim:rgb(255 255 255/.42),rgb(255 255 255/.1) 32%,rgb(255 255 255/.07) 65%,rgb(255 255 255/.26);--behind:blur(16px) saturate(1.7);--shade:rgb(0 0 0/.4)"
             },
         );
         for (name, color) in [
@@ -350,15 +350,22 @@ mod tests {
         }
     }
 
-    /// Strong colour together with a change of brightness crashed the graphics of the Android
-    /// emulator in four of five starts. With this little of it, none of eight crashed.
+    /// The renderer of the Android emulator crashed in twelve of sixteen starts while a filter
+    /// changed the brightness, and in none of thirty-two without. A layer below the glass does the same.
     #[test]
-    fn glass_enriches_colours_only_a_little() {
-        for background in Background::ALL {
+    fn glass_is_shaded_by_a_layer_and_not_by_a_filter() {
+        for (background, shade) in [
+            (Background::Light, "255 255 255/.15"),
+            (Background::Ash, "0 0 0/.4"),
+            (Background::Dark, "0 0 0/.4"),
+            (Background::Onyx, "0 0 0/.4"),
+        ] {
             let css = Theme::new(Palette::Spotify, background).css();
-            let (_, rest) = css.split_once("saturate(").unwrap();
-            let amount: f32 = rest.split(')').next().unwrap().parse().unwrap();
-            assert!((1.0..=1.3).contains(&amount), "{background:?}: {amount}");
+            assert!(!css.contains("brightness"), "{background:?}");
+            assert!(
+                css.contains(&format!("--shade:rgb({shade});")),
+                "{background:?}"
+            );
         }
     }
 
