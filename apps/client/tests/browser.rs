@@ -1,5 +1,6 @@
 //! Exercise the release build with an isolated Chrome profile and invented data.
 #![cfg(unix)]
+mod copies;
 mod look;
 mod storage;
 mod support;

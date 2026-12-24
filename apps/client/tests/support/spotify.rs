@@ -3,29 +3,54 @@ use super::Browser;
 use serde_json::{Value, json};
 
 #[derive(Default)]
-pub(super) struct Fixtures {
+pub struct Fixtures {
     attempts: usize,
+    /// The person says no at these visits to the sign-in page.
+    pub denied: Vec<usize>,
+    /// How often the answer to a new playlist gets lost.
+    pub lost: usize,
+    /// Everything the app wrote, with the last part of the address.
+    pub written: Vec<(String, Value)>,
+    may_save: bool,
     /// Spotify no longer accepts the running sign-in.
     ended: bool,
     token: Value,
+    token_to_save: Value,
     profile: Value,
     songs: Value,
     playlists: Value,
+    content: Value,
+    created: Value,
 }
 
 impl Browser {
     pub fn simulate_spotify(&mut self) {
         // Fetch.fulfillRequest takes base64. Only these invented ASCII responses are encoded.
         let mut encode = |value: Value| self.js(&format!("btoa({})", json!(value.to_string())));
+        let scope = "user-top-read playlist-read-private";
+        let token =
+            |scope: &str| json!({"access_token":"sample-only","expires_in":3600,"scope":scope});
+        let song = |n: u32| json!({"id":format!("s{n}"),"uri":format!("spotify:track:s{n}"),"name":format!("Invented {n}")});
+        let mut items: Vec<_> = (0..102)
+            .map(|n| json!({"added_at":"2026-05-01T08:00:00Z","item":song(n)}))
+            .collect();
+        items[1]["item"] = json!({"uri":"spotify:local:demo","name":"Invented Demo Tape"});
         self.fixtures = Fixtures {
-            attempts: 0,
-            ended: false,
-            token: encode(json!({"access_token":"sample-only","expires_in":3600})),
+            denied: vec![0],
+            token: encode(token(scope)),
+            token_to_save: encode(token(&format!("{scope} playlist-modify-private"))),
+            playlists: encode(
+                json!({"items":[{"id":"mix","name":"Invented Mix","owner":{"id":"invented-profile"}}],"next":null,"total":1}),
+            ),
+            content: encode(json!({"items":items,"next":null,"total":102})),
+            created: encode(
+                json!({"id":"new","external_urls":{"spotify":"https://open.spotify.com/playlist/new"}}),
+            ),
             profile: encode(json!({"id":"invented-profile"})),
             songs: encode(
                 json!({"items":[{"id":"test-song","name":"Invented Orbit"}],"next":null,"total":1}),
             ),
-            playlists: encode(json!({"items":[],"next":null,"total":0})),
+            ..Default::default()
         };
         self.call(
             "Fetch.enable",
@@ -47,7 +72,8 @@ impl Browser {
                 .split('&')
                 .find_map(|p| p.strip_prefix("state="))
                 .unwrap();
-            let answer = if self.fixtures.attempts == 0 {
+            self.fixtures.may_save = query.contains("playlist-modify-private");
+            let answer = if self.fixtures.denied.contains(&self.fixtures.attempts) {
                 "error=access_denied"
             } else {
                 "code=invented"
@@ -63,16 +89,32 @@ impl Browser {
             return;
         }
 
-        let body = match (
-            request["method"].as_str().unwrap(),
-            url.split('?').next().unwrap(),
-        ) {
+        let method = request["method"].as_str().unwrap();
+        let bare = url.split('?').next().unwrap();
+        if method == "POST" && bare.starts_with("https://api.spotify.com/") {
+            let sent = serde_json::from_str(request["postData"].as_str().unwrap()).unwrap();
+            let name = bare.trim_start_matches("https://api.spotify.com/v1/");
+            self.fixtures.written.push((name.into(), sent));
+            if name == "me/playlists" && self.fixtures.lost > 0 {
+                self.fixtures.lost -= 1;
+                let lost = json!({"requestId":id,"errorReason":"ConnectionReset"});
+                self.send("Fetch.failRequest", lost);
+                return;
+            }
+        }
+        let fixtures = &self.fixtures;
+        let body = match (method, bare) {
             ("OPTIONS", _) => Value::String(String::new()),
+            ("POST", "https://accounts.spotify.com/api/token") if fixtures.may_save => {
+                fixtures.token_to_save.clone()
+            }
             ("POST", "https://accounts.spotify.com/api/token") => self.fixtures.token.clone(),
+            ("POST", _) => fixtures.created.clone(),
+            ("GET", "https://api.spotify.com/v1/me/playlists") => fixtures.playlists.clone(),
+            ("GET", "https://api.spotify.com/v1/me/tracks") => fixtures.songs.clone(),
+            ("GET", "https://api.spotify.com/v1/playlists/mix/items") => fixtures.content.clone(),
             ("GET", "https://api.spotify.com/v1/me") => self.fixtures.profile.clone(),
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
-            ("GET", "https://api.spotify.com/v1/me/tracks") => self.fixtures.playlists.clone(),
-            ("GET", "https://api.spotify.com/v1/me/playlists") => self.fixtures.playlists.clone(),
             _ => panic!("Unexpected external request in simulated sign-in"),
         };
         let refused = self.fixtures.ended && request["method"] == "GET";

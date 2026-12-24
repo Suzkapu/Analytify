@@ -1,13 +1,32 @@
 use crate::{Feature, Language, Preferences};
-use analytify_core::{Pending, Source, SourceError};
+use analytify_core::{Pending, Source, SourceError, Track};
 use dioxus::prelude::*;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, rc::Rc};
 
 /// A short message at the bottom, optionally with a way back.
 #[derive(Clone, PartialEq)]
 pub struct Toast {
     pub text: String,
     pub undo: Option<Callback<()>>,
+}
+
+/// Songs someone wants to save as a new playlist.
+#[derive(Clone, PartialEq)]
+pub struct CopyDraft {
+    pub name: String,
+    /// The playlist they come from, if there is only one.
+    pub from: Option<String>,
+    pub songs: Vec<Rc<Track>>,
+    /// The person just said no to the provider's question.
+    pub refused: bool,
+}
+
+/// A copy to go on with once its playlist is loaded again.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CopyReturn {
+    pub from: String,
+    pub name: String,
+    pub refused: bool,
 }
 
 /// State that every screen shares.
@@ -20,6 +39,8 @@ pub struct Ui {
     /// Decisions waiting for the user, by feature.
     pub waiting: Signal<BTreeMap<Feature, usize>>,
     pub toast: Signal<Option<Toast>>,
+    pub copy: Signal<Option<CopyDraft>>,
+    pub copy_return: Signal<Option<CopyReturn>>,
     /// Someone asked to sign in again, because the source no longer accepts the running sign-in.
     pub renewing: Signal<bool>,
 }
@@ -65,6 +86,8 @@ pub fn provide_ui(
         source: Signal::new(source()),
         waiting: Signal::new(BTreeMap::new()),
         toast: Signal::new(None),
+        copy: Signal::new(None),
+        copy_return: Signal::new(None),
         renewing: Signal::new(false),
     })
 }

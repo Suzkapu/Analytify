@@ -1,5 +1,7 @@
 use crate::{
-    Added, Analysis, PlaylistsState, albums, analyse, artists, recently_added,
+    Added, Analysis, PlaylistsState, albums, analyse, artists,
+    content::tracks,
+    recently_added,
     state::{Order, STEP, Tab},
 };
 use analytify_core::{Date, Owner, Playlist, PlaylistSong, SourceError, Track, matches, ready};
@@ -108,7 +110,12 @@ pub fn PlaylistScreen(
                         {l.t("Teilen", "Share")}
                     }
                 }
-                SaveCopy { name: name.clone(), songs: filtered.read().0.len() }
+                SaveCopy {
+                    name: name.clone(),
+                    from: playlist.id.clone(),
+                    count: filtered.read().0.len(),
+                    songs: move |()| tracks(&filtered.read().0),
+                }
                 ViewMenu { feature: Feature::Playlists, widths: true }
                 Bell { feature: Feature::Playlists }
             }

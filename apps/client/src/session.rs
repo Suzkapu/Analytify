@@ -1,14 +1,15 @@
-use crate::{features::States, provider};
+use crate::{features::States, pages::Route, provider};
 use analytify_auth::Problem;
 use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
 use analytify_settings::Connection;
-use analytify_ui::{Ui, use_ui};
+use analytify_ui::{CopyReturn, Ui, use_ui};
 use dioxus::prelude::*;
 
 const SAMPLE: &str = "sample";
 const DESTINATION: &str = "destination";
+const COPY: &str = "copy";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase {
@@ -24,20 +25,62 @@ pub enum Phase {
 pub struct SpotifyAnswer(pub Option<String>);
 
 /// What a return from Spotify means for someone who may already be signed in here.
-fn after_return(result: Result<(), Problem>, signed_in: bool) -> Result<(), Problem> {
+fn after_return(
+    result: Result<(), Problem>,
+    signed_in: bool,
+    copying: bool,
+) -> Result<(), Problem> {
     match result {
-        // Nobody can start a sign-in while signed in, so this return is an old or a foreign one.
+        // Someone who is signed in only leaves to allow saving a copy. Without that, the return is
+        // an old or a foreign one.
         Err(Problem::Cancelled) if signed_in => Ok(()),
+        Err(_) if signed_in && copying => Ok(()),
         result => result,
     }
+}
+
+/// The copy someone was saving when Spotify had to ask. It holds no songs, those are loaded again.
+#[derive(Clone, PartialEq, Debug)]
+struct OpenCopy {
+    playlist: String,
+    filter: String,
+    name: String,
+}
+
+impl OpenCopy {
+    fn to_text(&self) -> String {
+        format!("{}\n{}\n{}", self.playlist, self.filter, self.name)
+    }
+
+    fn from_text(text: &str) -> Option<Self> {
+        let mut parts = text.splitn(3, '\n').map(str::to_string);
+        Some(Self {
+            playlist: parts.next()?,
+            filter: parts.next()?,
+            name: parts.next()?,
+        })
+    }
+
+    fn take() -> Option<Self> {
+        let text = platform::read(Store::Tab, COPY)?;
+        platform::remove(Store::Tab, COPY);
+        Self::from_text(&text)
+    }
+}
+
+/// Why someone is sent to Spotify.
+#[derive(Clone, PartialEq)]
+enum Errand {
+    SignIn(String),
+    AllowSaving(String),
 }
 
 /// Who is signed in and which source the screens read from.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Session {
     pub phase: Signal<Phase>,
-    /// The client ID to sign in with, once someone asked for it.
-    connecting: Signal<Option<String>>,
+    /// The way to Spotify, with the client ID, once someone asked for it.
+    errand: Signal<Option<Errand>>,
     ui: Ui,
     states: States,
 }
@@ -48,7 +91,7 @@ impl Session {
         let states = use_context::<States>();
         let session = use_context_provider(|| Self {
             phase: Signal::new(Phase::Checking),
-            connecting: Signal::new(None),
+            errand: Signal::new(None),
             ui,
             states,
         });
@@ -59,8 +102,8 @@ impl Session {
         // Runs here and not in the button, because the page with the button may be gone by the time
         // the browser comes back.
         use_effect(move || {
-            if let Some(client) = (session.connecting)() {
-                spawn(session.visit_spotify(client));
+            if let Some(errand) = (session.errand)() {
+                spawn(session.visit_spotify(errand));
             }
         });
         use_effect(move || {
@@ -87,9 +130,14 @@ impl Session {
     async fn restore(mut self, answer: Option<String>) {
         if let Some(answer) = answer {
             let result = provider::finish_sign_in(&answer).await;
-            match after_return(result, provider::has_session()) {
+            let copy = OpenCopy::take();
+            let refused = result.is_err();
+            match after_return(result, provider::has_session(), copy.is_some()) {
                 Ok(()) => {
                     self.open(Phase::Spotify);
+                    if let Some(copy) = copy {
+                        self.go_on(copy, refused);
+                    }
                     let destination = platform::read(Store::Tab, DESTINATION);
                     platform::remove(Store::Tab, DESTINATION);
                     navigator().replace(destination.unwrap_or("/stats".into()));
@@ -108,6 +156,18 @@ impl Session {
         }
     }
 
+    /// Brings back the playlist and the open copy, whatever the person answered.
+    fn go_on(mut self, copy: OpenCopy, refused: bool) {
+        self.states
+            .playlists()
+            .pick_up(&copy.playlist, &copy.filter);
+        self.ui.copy_return.set(Some(CopyReturn {
+            from: copy.playlist,
+            name: copy.name,
+            refused,
+        }));
+    }
+
     /// Switches the source and clears everything the previous one left behind.
     fn open(mut self, phase: Phase) {
         self.states.clear();
@@ -115,6 +175,8 @@ impl Session {
             self.states.show_sample(self.ui.language());
         }
         self.ui.toast.set(None);
+        self.ui.copy.set(None);
+        self.ui.copy_return.set(None);
         let live = provider::source().filter(|_| phase == Phase::Spotify);
         let source = live.unwrap_or_else(|| Source::new(SampleSource::default()));
         self.ui.source.set(source);
@@ -136,14 +198,44 @@ impl Session {
 
     /// Leaves for Spotify.
     pub fn connect(mut self, client_id: &str) {
-        self.connecting.set(Some(client_id.into()));
+        platform::remove(Store::Tab, COPY);
+        self.errand.set(Some(Errand::SignIn(client_id.into())));
     }
 
-    async fn visit_spotify(mut self, client: String) {
-        match provider::sign_in(&client).await {
+    /// Leaves for Spotify to allow new playlists, and comes back to the same copy.
+    pub fn allow_saving(mut self, playlist: &str, name: &str) {
+        let Some(client) = provider::saved_client_id() else {
+            return;
+        };
+        let copy = OpenCopy {
+            playlist: playlist.into(),
+            filter: self.states.playlists().kept_filter(),
+            name: name.into(),
+        };
+        let _ = platform::write(Store::Tab, COPY, &copy.to_text());
+        let path = Route::Playlist {
+            id: playlist.into(),
+        };
+        let _ = platform::write(Store::Tab, DESTINATION, &path.to_string());
+        self.errand.set(Some(Errand::AllowSaving(client)));
+    }
+
+    async fn visit_spotify(mut self, errand: Errand) {
+        let answer = match &errand {
+            Errand::SignIn(client) => provider::sign_in(client).await,
+            Errand::AllowSaving(client) => provider::allow_saving(client).await,
+        };
+        match answer {
             Ok(Some(answer)) => self.restore(Some(answer)).await,
             // Nothing came back. The person can simply try again.
             Ok(None) => {}
+            // Whoever is signed in stays signed in.
+            Err(_) if matches!(errand, Errand::AllowSaving(_)) => {
+                if let Some(copy) = OpenCopy::take() {
+                    self.ui.copy.set(None);
+                    self.go_on(copy, true);
+                }
+            }
             Err(problem) => self.phase.set(Phase::SignedOut(Some(problem))),
         }
     }
@@ -152,11 +244,13 @@ impl Session {
     /// back to the same page.
     fn expire(self) {
         provider::sign_out();
+        platform::remove(Store::Tab, COPY);
         self.open(Phase::SignedOut(Some(Problem::Expired)));
     }
 
     pub fn sign_out(self) {
         provider::sign_out();
+        platform::remove(Store::Tab, COPY);
         platform::remove(Store::Tab, SAMPLE);
         self.open(Phase::SignedOut(None));
         navigator().push("/");
@@ -181,15 +275,33 @@ mod tests {
     /// Android can hand the address of a finished sign-in to the app again when it opens it later.
     #[test]
     fn an_old_return_never_ends_a_running_session() {
-        assert_eq!(after_return(Err(Problem::Cancelled), true), Ok(()));
-        assert_eq!(
-            after_return(Err(Problem::Cancelled), false),
-            Err(Problem::Cancelled)
-        );
-        assert_eq!(
-            after_return(Err(Problem::Denied), true),
-            Err(Problem::Denied)
-        );
-        assert_eq!(after_return(Ok(()), false), Ok(()));
+        let cancelled = || Err(Problem::Cancelled);
+        assert_eq!(after_return(cancelled(), true, false), Ok(()));
+        assert_eq!(after_return(cancelled(), false, false), cancelled());
+        let denied = || Err(Problem::Denied);
+        assert_eq!(after_return(denied(), true, false), denied());
+        assert_eq!(after_return(Ok(()), false, false), Ok(()));
+    }
+
+    #[test]
+    fn a_failed_question_about_saving_never_signs_anyone_out() {
+        for problem in [Problem::Cancelled, Problem::Denied, Problem::Offline] {
+            assert_eq!(after_return(Err(problem), true, true), Ok(()));
+            assert_eq!(after_return(Err(problem), false, true), Err(problem));
+        }
+    }
+
+    #[test]
+    fn an_open_copy_survives_the_way_to_spotify() {
+        let copy = OpenCopy {
+            playlist: "night".into(),
+            filter: "2026-05-01 2026-05-14".into(),
+            name: "Mix\n2".into(),
+        };
+        assert_eq!(OpenCopy::from_text(&copy.to_text()), Some(copy));
+        assert_eq!(OpenCopy::from_text("night"), None);
+        platform::write(Store::Tab, COPY, "night\n\nMix").unwrap();
+        assert_eq!(OpenCopy::take().unwrap().name, "Mix");
+        assert_eq!(OpenCopy::take(), None);
     }
 }

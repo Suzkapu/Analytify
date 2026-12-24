@@ -1,15 +1,17 @@
 use crate::catalogue::{Catalogue, noise, pick};
 use analytify_core::{
     Account, Art, Artist, Basis, Capabilities, Completeness, Coverage, CoverageResult, Date,
-    Moment, MusicSource, Owner, Pending, Period, Play, PlayLog, PlayTime, Playlist, PlaylistSong,
-    Ranked, Ranking, SourceError, SourceId, Track, ready,
+    Moment, MusicSource, NewPlaylist, Owner, Pending, Period, Play, PlayLog, PlayTime, Playlist,
+    PlaylistSong, Ranked, Ranking, SourceError, SourceId, Track, ready,
 };
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 /// The sample never moves on, so its “today” is a fixed day.
 pub const TODAY: (i32, u32, u32) = (2026, 5, 14);
 
 pub struct SampleSource {
+    /// Playlists saved while trying the sample. They are gone with it.
+    copies: RefCell<Vec<(Playlist, Vec<PlaylistSong>)>>,
     pub(crate) catalogue: Catalogue,
     pub(crate) today: Date,
 }
@@ -17,6 +19,7 @@ pub struct SampleSource {
 impl Default for SampleSource {
     fn default() -> Self {
         Self {
+            copies: RefCell::default(),
             catalogue: Catalogue::new(),
             today: Date::new(TODAY.0, TODAY.1, TODAY.2),
         }
@@ -180,6 +183,13 @@ impl SampleSource {
         ]
     }
 
+    fn songs_in(&self, id: &str) -> Option<Vec<PlaylistSong>> {
+        let copies = self.copies.borrow();
+        let copy = copies.iter().find(|(list, _)| list.id == id);
+        copy.map(|(_, songs)| songs.clone())
+            .or_else(|| self.content(id))
+    }
+
     fn content(&self, id: &str) -> Option<Vec<PlaylistSong>> {
         let salt = Art::from_text(id).seed % 1000;
         let count = match id {
@@ -214,6 +224,7 @@ impl MusicSource for SampleSource {
         Capabilities {
             history: true,
             playlists: true,
+            copies: true,
             saved_rankings: true,
             analysis: true,
             online: true,
@@ -278,11 +289,50 @@ impl MusicSource for SampleSource {
     }
 
     fn playlists(&self) -> Pending<Vec<Playlist>> {
-        ready(Ok(self.list()))
+        let copies = self.copies.borrow();
+        let mut lists = self.list();
+        lists.extend(copies.iter().map(|(playlist, songs)| Playlist {
+            count: Some(songs.len() as u32),
+            ..playlist.clone()
+        }));
+        ready(Ok(lists))
     }
 
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
-        ready(self.content(id).ok_or(SourceError::Denied))
+        ready(self.songs_in(id).ok_or(SourceError::Denied))
+    }
+
+    fn create_playlist(&self, name: &str) -> Pending<NewPlaylist> {
+        let mut copies = self.copies.borrow_mut();
+        let id = format!("copy-{}", copies.len() + 1);
+        let playlist = Playlist {
+            id: id.clone(),
+            name: name.into(),
+            owner: Owner::Me,
+            count: None,
+            favourites: false,
+            art: Art::from_text(name),
+            url: None,
+        };
+        copies.push((playlist, Vec::new()));
+        ready(Ok(NewPlaylist { id, url: None }))
+    }
+
+    fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
+        let mut copies = self.copies.borrow_mut();
+        let Some((_, content)) = copies.iter_mut().find(|(list, _)| list.id == id) else {
+            return ready(Err(SourceError::Denied));
+        };
+        content.extend(songs.iter().map(|track| PlaylistSong {
+            track: track.clone(),
+            added: Some(self.today),
+        }));
+        ready(Ok(()))
+    }
+
+    fn playlist_length(&self, id: &str) -> Pending<usize> {
+        let length = self.songs_in(id).map(|songs| songs.len());
+        ready(length.ok_or(SourceError::Denied))
     }
 }
 
@@ -304,6 +354,35 @@ mod tests {
         let dates = sample.ranking_dates(Period::FourWeeks);
         assert!(dates.is_sorted());
         assert!(dates.contains(&sample.today) && dates.contains(&sample.today.plus(-7)));
+    }
+
+    #[test]
+    fn a_copy_appears_among_the_playlists_with_its_songs() {
+        fn now<T>(mut answer: Pending<T>) -> Result<T, SourceError> {
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            match answer.as_mut().poll(&mut context) {
+                std::task::Poll::Ready(answer) => answer,
+                std::task::Poll::Pending => panic!("nothing waits here"),
+            }
+        }
+        let sample = SampleSource::default();
+        let before = now(sample.playlists()).unwrap().len();
+        let songs: Vec<_> = sample.catalogue.tracks[..3].to_vec();
+        let made = now(sample.create_playlist("Mix")).unwrap();
+        now(sample.create_playlist("Other")).unwrap();
+        now(sample.add_to_playlist(&made.id, &songs[..2])).unwrap();
+        assert_eq!(now(sample.playlist_length(&made.id)), Ok(2));
+        now(sample.add_to_playlist(&made.id, &songs[2..])).unwrap();
+        let lists = now(sample.playlists()).unwrap();
+        assert_eq!(lists.len(), before + 2);
+        let copy = &lists[before];
+        assert_eq!((copy.name.as_str(), copy.count), ("Mix", Some(3)));
+        let content = now(sample.playlist_songs(&made.id)).unwrap();
+        assert!(content.iter().map(|song| &song.track).eq(&songs));
+        // The sample itself cannot be changed.
+        let denied = Err(SourceError::Denied);
+        assert_eq!(now(sample.add_to_playlist("night", &songs)), denied);
+        assert_eq!(now(sample.playlist_length("night")), Ok(42));
     }
 
     #[test]
