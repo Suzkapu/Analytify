@@ -6,7 +6,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, Sy
 
 $home_folder = "$env:LOCALAPPDATA\Programs\Analytify"
 $settings = "$env:LOCALAPPDATA\analytify\settings.json"
-$shortcut = "$([Environment]::GetFolderPath('Programs'))\Analytify\Analytify.lnk"
+$shortcut = "$([Environment]::GetFolderPath('Programs'))\Analytify.lnk"
 $entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\net.dynv6.analytify"
 $script:app = $null
 
@@ -57,6 +57,12 @@ function Press-Button($text) {
   $button.GetCurrentPattern($presses[$press]::Pattern).$press()
 }
 
+function Install-App {
+  $installer = Start-Process $Setup "/S" -PassThru
+  if (-not $installer.WaitForExit(240000)) { throw "The installer does not finish." }
+  $installer.ExitCode
+}
+
 function Start-App {
   Start-Process $shortcut
   foreach ($try in 1..20) {
@@ -73,10 +79,9 @@ function Stop-App {
 }
 
 try {
-  $installer = Start-Process $Setup "/S" -PassThru
-  if (-not $installer.WaitForExit(240000)) { throw "The installer does not finish." }
-  if ($installer.ExitCode -ne 0) { throw "The installer ended with code $($installer.ExitCode)." }
-  Get-ChildItem $home_folder -Recurse | Select-Object -First 20 | Out-Host
+  $code = Install-App
+  if ($code -ne 0) { throw "The installer ended with code $code." }
+  Get-ChildItem $home_folder -Recurse | Select-Object -First 20 FullName, Length | Out-Host
 
   $program = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
   if ((Get-Item $program).VersionInfo.ProductName -ne "Analytify") { throw "The program does not carry the name of the app." }
@@ -102,6 +107,13 @@ try {
   Start-App
   Find-Text "Mit Beispieldaten ausprobieren"
   Save-Picture "windows-restart"
+
+  # An update says that the app is open instead of stopping halfway, and keeps the settings.
+  if ((Install-App) -ne 2) { throw "The installer does not notice the open app." }
+  Stop-App
+  if ((Install-App) -ne 0) { throw "The app can't be updated." }
+  Start-App
+  Find-Text "Mit Beispieldaten ausprobieren"
   Stop-App
 
   $remover = Start-Process "$home_folder\uninstall.exe" "/S" -PassThru

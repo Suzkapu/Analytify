@@ -23,10 +23,9 @@ depends = ["libwebkit2gtk-4.1-0", "libgtk-3-0 | libgtk-3-0t64", "libxdo3", "libs
 desktop_template = "apps/client/icons/analytify.desktop"
 
 [bundle.windows]
-icon_path = "icons/icon.ico"
 # Windows 11 already has WebView2, the part that shows the page.
 webview_install_mode = "Skip"
 
 [bundle.windows.nsis]
+template = "windows/installer.nsi"
 installer_icon = "icons/icon.ico"
-languages = ["German"]
