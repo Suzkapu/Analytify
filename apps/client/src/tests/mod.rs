@@ -475,10 +475,14 @@ fn the_android_icon_follows_the_system_theme() {
     assert!(icon.contains("<monochrome android:drawable=\"@drawable/analytify_symbol\""));
 }
 
-/// The app always opens on a dark page, so the symbol Android shows there stays bright.
+/// The app always opens on a dark page. Android would otherwise show its own white one in light mode.
 #[test]
 fn the_android_start_keeps_the_bright_symbol() {
     let theme = include_str!("../../android/res/values/styles.xml");
+    let page = "#1c1c1c";
+    assert!(theme.contains(&format!("windowBackground\">{page}<")));
+    let start_page = theme.split("windowSplashScreenBackground").nth(1).unwrap();
+    assert!(start_page.split('<').next().unwrap().ends_with(page));
     assert!(theme.contains("windowSplashScreenAnimatedIcon"));
     assert!(theme.contains(">@drawable/start_symbol<"));
     let start = include_str!("../../android/res/drawable/start_symbol.xml");
