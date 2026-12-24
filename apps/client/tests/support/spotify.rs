@@ -43,7 +43,7 @@ impl Browser {
                 "code=invented"
             };
             self.fixtures.attempts += 1;
-            let location = format!("{}/callback?{answer}&state={state}", self.origin);
+            let location = format!("{}/callback?{answer}&state={state}", self.site.origin);
             self.send(
                 "Fetch.fulfillRequest",
                 json!({"requestId":id,"responseCode":302,
@@ -67,7 +67,7 @@ impl Browser {
             json!({"requestId":id,"responseCode":200,"body":body,
             "responseHeaders":[
                 {"name":"Content-Type","value":"application/json"},
-                {"name":"Access-Control-Allow-Origin","value":self.origin},
+                {"name":"Access-Control-Allow-Origin","value":self.site.origin},
                 {"name":"Access-Control-Allow-Headers","value":"Authorization, Content-Type"},
                 {"name":"Access-Control-Allow-Methods","value":"GET, POST, OPTIONS"}
             ]}),

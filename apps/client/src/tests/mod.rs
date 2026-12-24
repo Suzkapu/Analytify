@@ -361,6 +361,18 @@ fn an_unknown_legal_topic_shows_the_overview() {
     assert_eq!(page.all(".setting-tile").len(), 7);
 }
 
+// Website
+
+#[test]
+fn the_installed_website_has_the_icon_of_the_apps() {
+    assert!(
+        include_bytes!("../../public/icon-256.png") == include_bytes!("../../icons/256x256.png")
+    );
+    assert!(
+        include_bytes!("../../public/icon-512.png") == include_bytes!("../../icons/512x512.png")
+    );
+}
+
 /// Android restarts the window for every change that is not listed. The window library does not
 /// survive that, and the network of the SIM card alone is enough, even right after the start.
 #[test]

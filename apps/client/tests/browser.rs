@@ -2,7 +2,7 @@
 #![cfg(unix)]
 mod support;
 use serde_json::json;
-use support::Browser;
+use support::{Browser, site::Release};
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
@@ -202,4 +202,138 @@ fn rendered_theme_contrast() {
         }
     }
     assert_eq!(themes.len(), 20);
+}
+
+const READY: &str = "window.kept===true";
+
+/// Waits until the worker has saved the whole app.
+fn wait_until_kept(page: &mut Browser, name: &str) {
+    page.wait("!!navigator.serviceWorker.controller");
+    page.js(&format!(
+        "window.kept=false; window.check=setInterval(async()=>{{
+           const saved=await caches.open('analytify-app');
+           const names=(await saved.keys()).map(r=>new URL(r.url).pathname);
+           window.names=names;
+           if(names.includes('/') && names.length===3 && names.filter(n=>n.startsWith('/assets/{name}')).length===2)
+             {{ window.kept=true; clearInterval(window.check); }}
+         }},50)"
+    ));
+    page.wait(READY);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_app_opens_without_a_connection() {
+    let mut page = Browser::open();
+    wait_until_kept(&mut page, "analytify-client");
+    page.site.publish(Release::Down);
+    page.reload();
+    page.click("Try it with sample data");
+    page.expect_page("/stats", "Stats");
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    page.reload();
+    page.expect_page("/playlists", "Playlists");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_new_version_arrives_at_once_and_never_mixed() {
+    let mut page = Browser::open();
+    wait_until_kept(&mut page, "analytify-client");
+    // One file of the new version is missing. The saved version stays complete.
+    page.site.publish(Release::Broken);
+    page.visit("/legal");
+    page.wait("!!document.querySelector('meta[name=next]')");
+    page.site.publish(Release::Down);
+    page.visit("/");
+    page.wait(
+        "!!document.querySelector('.login-card') && !document.querySelector('meta[name=next]')",
+    );
+    // The whole new version is there. The first visit already shows it.
+    page.site.publish(Release::Next);
+    page.reload();
+    page.wait(
+        "!!document.querySelector('.login-card') && !!document.querySelector('meta[name=next]')",
+    );
+    wait_until_kept(&mut page, "next-client");
+    page.site.publish(Release::Down);
+    page.reload();
+    page.wait(
+        "!!document.querySelector('.login-card') && !!document.querySelector('meta[name=next]')",
+    );
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_worker_of_the_previous_app_gives_way() {
+    let mut page = Browser::start(16);
+    page.site.publish(Release::Previous);
+    page.visit("/");
+    page.wait("document.querySelector('h1')?.innerText==='Previous app'");
+    page.js("void navigator.serviceWorker.register('/ngsw-worker.js')");
+    page.wait("!!navigator.serviceWorker.controller");
+    page.site.publish(Release::Current);
+    page.reload();
+    page.wait("!!document.querySelector('.login-card')");
+    wait_until_kept(&mut page, "analytify-client");
+    page.js("void caches.keys().then(k=>window.stores=k.join())");
+    page.wait("window.stores==='analytify-app'");
+    page.wait("navigator.serviceWorker.controller.scriptURL.endsWith('/offline-worker.js')");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn only_the_app_itself_is_saved() {
+    let mut page = Browser::open();
+    wait_until_kept(&mut page, "analytify-client");
+    page.simulate_spotify();
+    connect(&mut page, false);
+    page.wait(
+        "document.querySelector('[role=alert]')?.innerText.includes('sign-in was cancelled')",
+    );
+    connect(&mut page, true);
+    page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
+    page.js(
+        "void caches.open('analytify-app').then(c=>c.keys()).then(k=>window.saved=k.map(r=>r.url))",
+    );
+    page.wait("window.saved?.length===3 && window.saved.every(u=>{const a=new URL(u);return a.origin===location.origin && !a.search && (a.pathname==='/' || a.pathname.startsWith('/assets/'))})");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_lost_connection_is_shown_and_goes_away() {
+    let mut page = Browser::open();
+    page.click("Try it with sample data");
+    page.expect_page("/stats", "Stats");
+    assert_eq!(page.js("!!document.querySelector('.offline')"), false);
+    page.offline(true);
+    page.wait("document.querySelector('.offline[role=status]')?.innerText.includes(\"can't be refreshed\")");
+    page.contrast(".offline");
+    page.offline(false);
+    page.wait("!document.querySelector('.offline')");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_site_can_be_installed() {
+    let mut page = Browser::open();
+    let manifest = page.call("Page.getAppManifest", json!({}));
+    assert_eq!(manifest["errors"], json!([]));
+    assert!(
+        manifest["url"]
+            .as_str()
+            .unwrap()
+            .ends_with("/app-manifest.json")
+    );
+    page.wait("!!navigator.serviceWorker.controller");
+    let errors = page.call("Page.getInstallabilityErrors", json!({}));
+    // Chrome never installs from the private window that tests run in.
+    let errors: Vec<_> = errors["installabilityErrors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["errorId"] != "in-incognito")
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
 }

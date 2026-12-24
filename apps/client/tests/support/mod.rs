@@ -1,5 +1,5 @@
 //! Chrome DevTools Protocol over private pipes. No driver service or debugging port.
-mod site;
+pub mod site;
 mod spotify;
 use serde_json::{Value, json};
 use std::{
@@ -18,7 +18,7 @@ pub struct Browser {
     pipe: BufReader<UnixStream>,
     id: u64,
     session: Value,
-    origin: String,
+    pub site: site::Site,
     fixtures: spotify::Fixtures,
 }
 
@@ -29,7 +29,15 @@ impl Browser {
 
     /// Opens the site with another text size in the browser's own settings.
     pub fn open_with_text(pixels: u32) -> Self {
-        let origin = site::serve();
+        let mut page = Self::start(pixels);
+        page.visit("/");
+        page.wait("document.querySelector('.login-card') !== null");
+        page
+    }
+
+    /// Opens an empty page, so that a test can prepare the site first.
+    pub fn start(pixels: u32) -> Self {
+        let site = site::serve();
         let profile =
             std::env::temp_dir().join(format!("analytify-{}-{}", std::process::id(), name()));
         fs::create_dir(&profile).unwrap();
@@ -68,7 +76,7 @@ impl Browser {
             pipe: BufReader::new(pipe),
             id: 0,
             session: Value::Null,
-            origin,
+            site,
             fixtures: Default::default(),
         };
         let target = page.call("Target.createTarget", json!({"url":"about:blank"}));
@@ -79,9 +87,12 @@ impl Browser {
             .take();
         page.resize(1320, 944);
         page.call("Page.bringToFront", json!({}));
-        page.call("Page.navigate", json!({"url":format!("{}/",page.origin)}));
-        page.wait("document.querySelector('.login-card') !== null");
         page
+    }
+
+    pub fn visit(&mut self, path: &str) {
+        let url = format!("{}{path}", self.site.origin);
+        self.call("Page.navigate", json!({ "url": url }));
     }
 
     fn send(&mut self, method: &str, params: Value) -> u64 {
@@ -164,6 +175,14 @@ impl Browser {
         self.js("window.beforeReload=true");
         self.call("Page.reload", json!({}));
         self.wait("!window.beforeReload && document.readyState==='complete'");
+    }
+
+    /// The device itself loses its connection. The page hears about it from the browser.
+    pub fn offline(&mut self, offline: bool) {
+        self.call(
+            "Network.emulateNetworkConditions",
+            json!({"offline":offline,"latency":0,"downloadThroughput":-1,"uploadThroughput":-1}),
+        );
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

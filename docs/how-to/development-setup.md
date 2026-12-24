@@ -70,3 +70,5 @@ Older versions stay on the server. To return to one, revert the release on `main
 The server only runs code from its own address. `deploy/allow-wasm.sh` adds the permission for WebAssembly to that rule once. Text can't be run as code, so the app must not use `document::eval` or `document::Title`. Use `TabTitle` for the tab name.
 
 `apps/client/public/ngsw-worker.js` removes the offline worker of the previous app from returning browsers. It has to be JavaScript at this address.
+
+`apps/client/public/offline-worker.js` keeps the website’s own files, so that it opens without a connection. It finds them through `index.html`, so a new file under `assets/` needs no list. It never saves answers from Spotify.

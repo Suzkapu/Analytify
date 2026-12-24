@@ -1,4 +1,5 @@
 use crate::{
+    connection::Connection,
     features::{STYLES, States},
     pages::Route,
     provider,
@@ -63,6 +64,7 @@ pub fn App() -> Element {
                 div { class: "dots", "aria-hidden": "true" }
                 div { class: "dots", "aria-hidden": "true" }
             }
+            Connection {}
             Features {}
             ToastArea {}
         }
