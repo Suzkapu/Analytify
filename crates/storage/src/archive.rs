@@ -1,8 +1,13 @@
 use crate::{
     Change, CoverageRecord, DeletionRecord, Item, Library, List, PlayRecord, RankingRecord,
-    StoreError, coverage::merged, key, library::to_text, record,
+    StoreError,
+    coverage::merged,
+    key,
+    library::to_text,
+    plays::{Fate, Plays},
+    record,
 };
-use analytify_core::Date;
+use analytify_core::{Account, Date};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -18,6 +23,9 @@ pub struct Archive {
     pub source: String,
     /// The verified ID at the source.
     pub account: String,
+    /// Whether that is the older ID, which only the previous Analytify used.
+    #[serde(default)]
+    former: bool,
     #[serde(default)]
     pub rankings: Vec<RankingRecord>,
     #[serde(default)]
@@ -50,12 +58,30 @@ impl Archive {
             version: VERSION,
             source: source.into(),
             account: account.into(),
+            former: false,
             rankings: Vec::new(),
             plays: Vec::new(),
             coverage: Vec::new(),
             items: Vec::new(),
             deleted: Vec::new(),
         }
+    }
+
+    /// Data of the previous Analytify, which only knows the older ID of an account.
+    pub fn of_previous_app(source: &str, account: &str) -> Self {
+        Self {
+            former: true,
+            ..Self::new(source, account)
+        }
+    }
+
+    fn belongs_to(&self, account: &Account) -> bool {
+        let id = if self.former {
+            account.former.as_ref()
+        } else {
+            Some(&account.id)
+        };
+        self.source == record::source_name(account.source) && id == Some(&self.account)
     }
 
     pub fn to_text(&self) -> String {
@@ -123,6 +149,9 @@ impl Archive {
             if !known.contains(&("song", play.song.as_str())) {
                 return Err(damaged(format!("play {}: no description", index + 1)));
             }
+            if record::time_from(&play.time).is_none() {
+                return Err(damaged(format!("play {}: unknown time", index + 1)));
+            }
         }
         Ok(())
     }
@@ -152,8 +181,7 @@ impl Library {
 
     /// Adds everything that is missing here. Doing it twice changes nothing the second time.
     pub async fn import(&self, archive: Archive) -> Result<Imported, StoreError> {
-        let account = self.account();
-        if archive.source != record::source_name(account.source) || archive.account != account.id {
+        if !archive.belongs_to(self.account()) {
             return Err(StoreError::OtherAccount);
         }
         archive.check()?;
@@ -161,9 +189,15 @@ impl Library {
         let mut result = Imported::default();
         let mut changes = Vec::new();
 
+        let mut plays = Plays::load(self).await?;
+
         for note in archive.deleted {
             let key = key::deleted(&note.record);
             if !removable(&note.record) || here.contains(&key) {
+                continue;
+            }
+            if note.record.starts_with(key::PLAYS) {
+                plays.remove(note);
                 continue;
             }
             for twin in key::twins(&note.record) {
@@ -197,19 +231,22 @@ impl Library {
                 here.insert(key);
             }
         }
-        for play in &archive.plays {
-            let key = key::play(play);
-            if !self.allows_plays() || here.contains(&key::deleted(&key)) {
-                result.skipped += 1;
-            } else if here.contains(&key) {
-                result.already += 1;
-            } else {
-                result.plays += 1;
-                used.insert(("song", play.song.as_str()));
-                changes.push(Change::Put(key.clone(), to_text(play)));
-                here.insert(key);
+        if self.allows_plays() {
+            let fates = plays.add(&archive.plays);
+            for (play, fate) in archive.plays.iter().zip(fates) {
+                match fate {
+                    Fate::New => {
+                        result.plays += 1;
+                        used.insert(("song", play.song.as_str()));
+                    }
+                    Fate::Already => result.already += 1,
+                    Fate::Removed => result.skipped += 1,
+                }
             }
+        } else {
+            result.skipped += archive.plays.len();
         }
+        changes.extend(plays.changes());
 
         // An archive can be old, so it completes names but does not replace them.
         // Only descriptions that something refers to, and the albums behind the songs.

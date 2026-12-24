@@ -1,11 +1,11 @@
 use crate::{
     convert::{self, Page},
     http::{encode, get},
-    session::access_token,
+    session::{self, access_token},
 };
 use analytify_core::{
-    Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, Owner, Pending, Period,
-    PlayLog, Playlist, PlaylistSong, Ranking, SourceError, SourceId, Track, ready,
+    Account, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, Owner, Pending,
+    Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, SourceId, Track, ready,
 };
 use analytify_platform as platform;
 use serde::{Deserialize, de::DeserializeOwned};
@@ -108,6 +108,10 @@ impl MusicSource for SpotifySource {
         }
     }
 
+    fn account(&self) -> Pending<Account> {
+        Box::pin(session::account())
+    }
+
     fn today(&self) -> Date {
         platform::now().date
     }
@@ -141,15 +145,11 @@ impl MusicSource for SpotifySource {
 
     fn playlists(&self) -> Pending<Vec<Playlist>> {
         #[derive(Deserialize)]
-        struct Me {
-            id: String,
-        }
-        #[derive(Deserialize)]
         struct Saved {
             total: Option<u32>,
         }
         Box::pin(async {
-            let me: Me = read(API).await?;
+            let me = session::me().await?;
             let saved: Saved = read(&format!("{API}/tracks?limit=1")).await?;
             let mut lists = vec![Playlist {
                 id: FAVOURITES.into(),

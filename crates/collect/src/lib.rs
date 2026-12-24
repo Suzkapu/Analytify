@@ -3,4 +3,4 @@
 mod kept;
 mod window;
 
-pub use kept::{KeptSource, Report};
+pub use kept::{KeptSource, NotKept, Report};

@@ -72,12 +72,15 @@ mod tests {
             seconds: 200,
             explicit: false,
             url: None,
+            isrc: None,
         };
         let play = Play {
             source: SourceId::Spotify,
             id: "local".into(),
             track: Rc::new(track),
             at: at(hour),
+            time: Default::default(),
+            heard_ms: None,
         };
         PlayLog::new(vec![play], vec![], at(12))
     }

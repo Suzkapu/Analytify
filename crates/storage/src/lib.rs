@@ -14,6 +14,7 @@ mod forget;
 mod key;
 mod library;
 mod memory;
+mod plays;
 mod record;
 
 pub use archive::{Archive, Imported};
@@ -21,7 +22,7 @@ pub use coverage::merged;
 pub use engine::{Change, Engine, StoreError, Task};
 #[cfg(not(target_arch = "wasm32"))]
 pub use file::FileEngine;
-pub use library::{Account, Kept, Library, PlaysKept};
+pub use library::{Kept, Library, PlaysKept};
 pub use memory::MemoryEngine;
 pub use record::{
     AlbumRecord, ArtistRecord, CoverageRecord, DeletionRecord, Item, List, Name, Origin,

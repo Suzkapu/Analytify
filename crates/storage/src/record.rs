@@ -5,7 +5,7 @@
 
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Basis, Completeness, CoverageResult, Date, Moment, Period,
-    SourceId, Track,
+    PlayTime, SourceId, Track,
 };
 use serde::{Deserialize, Serialize};
 use std::rc::Rc;
@@ -33,6 +33,9 @@ names!(completeness_name, completeness_from, Completeness,
     Completeness::Unknown => "unknown");
 names!(coverage_name, coverage_from, CoverageResult,
     CoverageResult::Recorded => "recorded", CoverageResult::Gap => "gap");
+
+names!(time_name, time_from, PlayTime,
+    PlayTime::Unknown => "unknown", PlayTime::Started => "started", PlayTime::Ended => "ended");
 
 /// The two lists that are saved as rankings.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -119,6 +122,32 @@ pub struct PlayRecord {
     pub song: String,
     #[serde(default)]
     pub origin: Origin,
+    /// `unknown`, `started` or `ended`. Says what `at` means.
+    #[serde(default = "unknown")]
+    pub time: String,
+    /// How long the song was heard.
+    #[serde(default)]
+    pub heard_ms: Option<u32>,
+    /// The time that another delivery gave this same play. Each play has at most one.
+    #[serde(default)]
+    pub twin_ms: Option<i64>,
+}
+
+fn unknown() -> String {
+    time_name(PlayTime::Unknown).into()
+}
+
+impl Default for PlayRecord {
+    fn default() -> Self {
+        Self {
+            at: Moment::from_utc(0, 0).into(),
+            song: String::new(),
+            origin: Origin::default(),
+            time: unknown(),
+            heard_ms: None,
+            twin_ms: None,
+        }
+    }
 }
 
 /// A time range with a start and without its end. Nothing is known outside of all ranges.
@@ -130,10 +159,13 @@ pub struct CoverageRecord {
 }
 
 /// Stops an older device or export from bringing a removed record back.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub struct DeletionRecord {
     pub record: String,
     pub at_ms: i64,
+    /// The removed play, to recognise it if it arrives with another time.
+    #[serde(default)]
+    pub play: Option<PlayRecord>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -268,7 +300,7 @@ pub fn describe_song(track: &Track) -> Vec<Item> {
         seconds: track.seconds,
         explicit: track.explicit,
         url: track.url.clone(),
-        isrc: None,
+        isrc: track.isrc.clone(),
     })];
     if known {
         items.push(Item::Album(AlbumRecord {
@@ -325,6 +357,7 @@ pub fn track(song: SongRecord, album: Option<AlbumRecord>) -> Track {
         seconds: song.seconds,
         explicit: song.explicit,
         url: song.url,
+        isrc: song.isrc,
     }
 }
 

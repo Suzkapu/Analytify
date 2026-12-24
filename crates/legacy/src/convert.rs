@@ -1,5 +1,5 @@
 use crate::row::Row;
-use analytify_core::Date;
+use analytify_core::{Date, isrc};
 use analytify_storage::{Archive, Item, Origin, PlayRecord, Precision, RankingRecord, Stamp};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -100,7 +100,7 @@ impl Person {
     }
 
     fn archive(mut self, account: &str, items: &HashMap<(&str, &str), &Item>) -> (Archive, Report) {
-        let mut archive = Archive::new("spotify", account);
+        let mut archive = Archive::of_previous_app("spotify", account);
         let mut add = |place: &Place, at: Stamp, entries: Vec<String>| {
             archive.rankings.push(RankingRecord {
                 list: place.0.clone(),
@@ -162,6 +162,8 @@ impl Person {
                 },
                 song: song.clone(),
                 origin: Origin::PreviousApp,
+                // Spotify never said what this time means.
+                ..PlayRecord::default()
             });
         }
 
@@ -254,7 +256,12 @@ pub fn convert(text: &str) -> Result<Vec<(Archive, Report)>, Problem> {
                 let person = people.get_mut(&account).ok_or_else(bad)?;
                 person.plays.insert((utc_ms, song, offset));
             }
-            Row::Item { item } => items.push(item),
+            Row::Item { mut item } => {
+                if let Item::Song(song) = &mut item {
+                    song.isrc = song.isrc.as_deref().and_then(isrc);
+                }
+                items.push(item);
+            }
         }
     }
     let items: HashMap<_, _> = items.iter().map(|i| ((i.kind(), i.id()), i)).collect();

@@ -63,7 +63,10 @@ fn the_old_tables_become_archives() {
     let song = song.unwrap();
     let artists: Vec<_> = song.artists.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(artists, ["Mira \"Vale\"", "Tom\nUfer"]);
-    assert_eq!((song.seconds, song.isrc.as_deref()), (200, Some("XX1")));
+    assert_eq!(
+        (song.seconds, song.isrc.as_deref()),
+        (200, Some("XXX012600001"))
+    );
     let album = |wanted: &str| {
         me.items.iter().find_map(|item| match item {
             Item::Album(album) if album.id == wanted => Some(album.artist.clone()),
