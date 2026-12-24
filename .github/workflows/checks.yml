@@ -23,6 +23,7 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo test -p analytify-platform --features native --locked
       - run: cargo test -p analytify-spotify --features native --locked
+      - run: cargo test -p analytify-rules --test maven --locked -- --ignored
 
   lint:
     name: Format and lint

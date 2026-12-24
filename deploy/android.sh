@@ -4,6 +4,7 @@ set -euo pipefail
 rustup target add "$TARGET"
 export ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:?}}
 sed -i "0,/^version = .*/s//version = \"$VERSION\"/" Cargo.toml
+install -D deploy/maven.gradle "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven.gradle"
 # dx also makes a debug package on the way. The release package is made from the same project.
 bash deploy/when-refused.sh dx build --android --release --package analytify-client --target "$TARGET"
 
