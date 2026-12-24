@@ -121,6 +121,62 @@ open_address 'net.dynv6.analytify://callback?code=x&state=forged'
 find_text "The sign-in was cancelled"
 picture refused
 
+# A sign-in that was started several times still gets its answer, also after Android closed the window
+# behind the browser. The app removes the open sign-in as soon as it uses the answer. The client ID and
+# the code are made up, so Spotify then refuses them.
+files=/data/data/$app/files
+open_sign_in() {
+  adb shell su 0 cat "$files/session.json" | grep -oE 'state[\\":]+[A-Za-z0-9_-]{43}' | grep -oE '[A-Za-z0-9_-]{43}$' || true
+}
+start_sign_in() {
+  adb shell input tap $(find_text 'text="Connect Spotify')
+  sleep 3
+  if ! adb shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -vq "$app"; then
+    echo "The browser did not open." >&2
+    return 1
+  fi
+}
+answer_sign_in() {
+  local state
+  state=$(open_sign_in)
+  test -n "$state"
+  open_address "net.dynv6.analytify://callback?code=x&state=$state"
+  for _ in $(seq 10); do
+    sleep 2
+    if [ -z "$(open_sign_in)" ]; then return; fi
+  done
+  echo "The app did not use the answer: $1" >&2
+  return 1
+}
+adb shell am force-stop "$app"
+owner=$(adb shell su 0 stat -c %u:%g "$files")
+terms=$(grep -rhoE 'AGREEMENT_VERSION: &str = "[^"]+' crates/features/settings/src | cut -d'"' -f2)
+echo "{\"spotify.client\":\"0123456789abcdef0123456789abcdef\",\"agreement\":\"$terms x\"}" > settings.json
+adb push settings.json /data/local/tmp/settings.json
+adb shell su 0 cp /data/local/tmp/settings.json "$files/settings.json"
+adb shell su 0 chown "$owner" "$files/settings.json"
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+for _ in 1 2 3 4 5; do
+  start_sign_in
+  adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+done
+start_sign_in
+answer_sign_in "after several attempts"
+picture answered
+
+running=$(adb shell pidof "$app")
+adb shell settings put global always_finish_activities 1
+adb logcat -b events -c
+start_sign_in
+adb logcat -b events -d | grep -E "wm_destroy_activity.*$app"
+test "$(adb shell pidof "$app")" = "$running"
+answer_sign_in "after the window was closed"
+adb shell settings put global always_finish_activities 0
+picture reopened
+adb shell am force-stop "$app"
+adb shell su 0 rm "$files/settings.json"
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+
 sample=$(find_text "Try it with sample data")
 adb shell input tap $sample
 find_text "Aurora, Slowly"
