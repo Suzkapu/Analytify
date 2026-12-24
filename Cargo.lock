@@ -200,9 +200,13 @@ name = "analytify-storage"
 version = "0.0.1"
 dependencies = [
  "analytify-core",
+ "js-sys",
  "serde",
  "serde_json",
  "sha2",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

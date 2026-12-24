@@ -5,6 +5,8 @@
 //! `Library` and exist once.
 
 mod archive;
+#[cfg(target_arch = "wasm32")]
+mod browser;
 pub mod contract;
 mod coverage;
 mod engine;
@@ -18,6 +20,8 @@ mod plays;
 mod record;
 
 pub use archive::{Archive, Imported};
+#[cfg(target_arch = "wasm32")]
+pub use browser::BrowserEngine;
 pub use coverage::merged;
 pub use engine::{Change, Engine, StoreError, Task};
 #[cfg(not(target_arch = "wasm32"))]

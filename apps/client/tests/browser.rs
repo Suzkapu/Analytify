@@ -1,6 +1,7 @@
 //! Exercise the release build with an isolated Chrome profile and invented data.
 #![cfg(unix)]
 mod look;
+mod storage;
 mod support;
 use serde_json::json;
 use support::{Browser, site::Release};
@@ -214,7 +215,7 @@ const READY: &str = "window.kept===true";
 #[ignore = "requires a release web build"]
 fn the_test_server_answers_with_the_release_of_the_request() {
     use std::io::{Read, Write};
-    let site = support::site::serve();
+    let site = support::site::serve(support::site::WEBSITE);
     let address = site.origin.trim_start_matches("http://");
     let mut early = std::net::TcpStream::connect(address).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(200));

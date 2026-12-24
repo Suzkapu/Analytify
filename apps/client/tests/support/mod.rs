@@ -37,7 +37,10 @@ impl Browser {
 
     /// Opens an empty page, so that a test can prepare the site first.
     pub fn start(pixels: u32) -> Self {
-        let site = site::serve();
+        Self::start_with(pixels, site::serve(site::WEBSITE))
+    }
+
+    pub fn start_with(pixels: u32, site: site::Site) -> Self {
         let profile =
             std::env::temp_dir().join(format!("analytify-{}-{}", std::process::id(), name()));
         fs::create_dir(&profile).unwrap();
