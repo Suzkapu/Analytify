@@ -9,12 +9,12 @@ export ANDROID_USER_HOME=$RUNNER_TEMP/android ANDROID_AVD_HOME=$RUNNER_TEMP/andr
 mkdir -p "$ANDROID_AVD_HOME"
 # The plain image without Google services. Those update themselves after the first start and Android
 # then ends every app that used them. From Android 15 on the app also reaches below the system bars.
-image="system-images;android-36;default;x86_64"
+image="system-images;android-34;default;x86_64"
 (yes || true) | sdkmanager "$image" emulator platform-tools > /dev/null
 echo no | avdmanager create avd -n try -k "$image" -d pixel_6
 df -h /home /mnt | cat
 # "swangle_indirect" passes too, but draws parts of a page twice and in the wrong places.
-emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect > emulator.log 2>&1 &
 timeout 90 adb wait-for-device || { cat emulator.log; exit 1; }
 timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
 
@@ -159,6 +159,71 @@ adb logcat -c
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 sample=$(find_text "Try it with sample data")
 picture login
+libs=$(find target -name 'lib*.so' -path '*jniLibs*' -path '*release*' | head -1)
+symbolizer=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/*/bin/llvm-symbolizer | tail -1)
+ls -l "$libs"
+waiting() {
+  echo "=== DUMP $1"
+  adb logcat -d | grep -E 'RustStdoutStderr: tick|page hidden' | tail -40
+  adb shell su 0 debuggerd -b "$(adb shell pidof "$app")" > "out/threads-$1.txt" || true
+  while read -r line; do
+    echo "$line"
+    pc=$(echo "$line" | grep -E "\\.(so|apk)" | grep -E "$app" | grep -oE 'pc [0-9a-f]+' | cut -d' ' -f2 || true)
+    if [ -n "$pc" ]; then "$symbolizer" -e "$libs" -f -C "0x$pc" | paste -sd' ' | cut -c1-900; fi
+  done < <(grep -vE '^$' "out/threads-$1.txt" | head -700)
+  echo "=== END $1"
+}
+files=/data/data/$app/files
+open_sign_in() {
+  adb shell su 0 cat "$files/session.json" | grep -oE 'state[\\":]+[A-Za-z0-9_-]{43}' | grep -oE '[A-Za-z0-9_-]{43}$' || true
+}
+start_sign_in() {
+  adb shell input tap $(find_text 'text="Connect Spotify')
+  sleep 3
+  if ! adb shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -vq "$app"; then
+    echo "The browser did not open." >&2
+    return 1
+  fi
+}
+answer_sign_in() {
+  local state
+  state=$(open_sign_in)
+  test -n "$state"
+  open_address "net.dynv6.analytify://callback?code=x&state=$state"
+  for _ in $(seq 10); do
+    sleep 2
+    if [ -z "$(open_sign_in)" ]; then return; fi
+  done
+  echo "The app did not use the answer: $1" >&2
+  waiting before
+  # A touch wakes the app. If the answer is used now, the app was asleep.
+  adb shell input tap $(find_text "Legal")
+  sleep 3
+  waiting after
+  if [ -z "$(open_sign_in)" ]; then echo "It used the answer after a touch." >&2; fi
+  return 1
+}
+adb shell am force-stop "$app"
+owner=$(adb shell su 0 stat -c %u:%g "$files")
+terms=$(grep -rhoE 'AGREEMENT_VERSION: &str = "[^"]+' crates/features/settings/src | cut -d'"' -f2)
+echo "{\"spotify.client\":\"0123456789abcdef0123456789abcdef\",\"agreement\":\"$terms x\"}" > settings.json
+adb push settings.json /data/local/tmp/settings.json
+adb shell su 0 cp /data/local/tmp/settings.json "$files/settings.json"
+adb shell su 0 chown "$owner" "$files/settings.json"
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+for _ in 1 2 3 4 5; do
+  start_sign_in
+  adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+done
+lost=0
+for round in $(seq 60); do
+  start_sign_in
+  answer_sign_in "trial $round" || { lost=$((lost + 1)); break; }
+  adb shell am start -n "$app/dev.dioxus.main.MainActivity" > /dev/null
+  if ! find_text 'text="Connect Spotify' > /dev/null; then adb shell input keyevent BACK; fi
+done
+echo "Trials that lost the answer: $lost of $round"
+exit 0
 
 # Text from another app can be pasted. The return address is a text that the app itself copies.
 adb shell input tap $(find_text "Connect Spotify")

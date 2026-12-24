@@ -85,7 +85,10 @@ pub fn use_text_menu() {
 pub fn use_wakefulness() {
     use_future(|| async {
         let mut page = document::eval(
-            "setInterval(() => { if (!document.hidden) dioxus.send(true); }, 1000);
+            "let asked = 0, drawn = 0; const next = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = (f) => { asked++; return next((t) => { drawn++; f(t); }); };
+            setInterval(() => console.log('page hidden ' + document.hidden + ' frames ' + drawn + ' of '
+                + asked + ' line ' + window.interpreter?.edits?.readyState), 1000);
             await new Promise(() => {});",
         );
         while page.recv::<bool>().await.is_ok() {}
