@@ -87,26 +87,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+          # Only for the test in the emulator, not published.
           - abi: x86_64
             target: x86_64-linux-android
-            android: 34
-            gpu: swangle_indirect
-            run: 1
-          - abi: x86_64
-            target: x86_64-linux-android
-            android: 34
-            gpu: swangle_indirect
-            run: 2
-          - abi: x86_64
-            target: x86_64-linux-android
-            android: 36
-            gpu: swiftshader_indirect
-            run: 1
-          - abi: x86_64
-            target: x86_64-linux-android
-            android: 36
-            gpu: swiftshader_indirect
-            run: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -117,15 +102,12 @@ jobs:
           TARGET: ${{ matrix.target }}
       - name: Try it in the emulator
         if: matrix.abi == 'x86_64'
-        timeout-minutes: 25
+        timeout-minutes: 18
         run: bash deploy/try-android.sh
-        env:
-          ANDROID: ${{ matrix.android }}
-          GPU: ${{ matrix.gpu }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: android-${{ matrix.abi }}-${{ matrix.android }}-${{ matrix.run }}
+          name: android-${{ matrix.abi }}
           path: out
           if-no-files-found: error
           retention-days: 14

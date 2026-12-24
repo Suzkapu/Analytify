@@ -27,20 +27,6 @@ pub fn launch() {
         .with_menu(None)
         .with_background_color((red, green, blue, 0xff))
         .with_disable_context_menu(!cfg!(debug_assertions))
-        .with_custom_event_handler({
-            let mut slow = std::process::Command::new("getprop")
-                .arg("debug.slow")
-                .output()
-                .is_ok_and(|answer| answer.stdout.starts_with(b"1"));
-            move |event, _| {
-                if slow && matches!(event, dioxus::mobile::tao::event::Event::Resumed) {
-                    slow = false;
-                    eprintln!("the loop is busy now");
-                    std::thread::sleep(std::time::Duration::from_secs(6));
-                    eprintln!("the loop goes on");
-                }
-            }
-        })
         .with_custom_index(crate::installed::page(&prefs, cfg!(feature = "mobile")));
     LaunchBuilder::new()
         .with_cfg(config)

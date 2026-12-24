@@ -9,7 +9,8 @@ use analytify_ui::{Preferences, start_style};
 /// part of the page, because a start that hangs never gets to run anything of the app itself.
 ///
 /// tao 0.37.1 fixes this and comes with Dioxus 0.8, so this can go then. In the emulator with Android 14
-/// about one sign-in in eleven stood still without a message, with it 0 of 60.
+/// about one sign-in in eleven stood still without a message, with it 0 of 60. When the coincidence was
+/// forced at the start, every start stayed on the logo without it and none with it.
 const AWAKE: &str = r#"<script>
 setInterval(() => {
   if (!document.hidden) window.ipc.postMessage('{"method":"user_event","params":null}');
