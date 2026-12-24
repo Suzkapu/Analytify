@@ -37,7 +37,10 @@ impl Browser {
 
     /// Opens an empty page, so that a test can prepare the site first.
     pub fn start(pixels: u32) -> Self {
-        let site = site::serve();
+        Self::start_with(pixels, site::serve(site::WEBSITE))
+    }
+
+    pub fn start_with(pixels: u32, site: site::Site) -> Self {
         let profile =
             std::env::temp_dir().join(format!("analytify-{}-{}", std::process::id(), name()));
         fs::create_dir(&profile).unwrap();
@@ -304,8 +307,18 @@ impl Browser {
     }
 }
 
+/// The running test. A test in a module has colons in its name, and GitHub takes no such files.
 fn name() -> String {
-    thread::current().name().unwrap_or("browser").to_owned()
+    let thread = thread::current();
+    thread.name().unwrap_or("browser").replace("::", "-")
+}
+
+#[test]
+fn a_failure_file_can_be_uploaded_for_a_test_in_a_module() {
+    assert_eq!(
+        name(),
+        "support-a_failure_file_can_be_uploaded_for_a_test_in_a_module"
+    );
 }
 
 impl Drop for Browser {

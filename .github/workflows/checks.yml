@@ -62,6 +62,8 @@ jobs:
           test -s index.html
           ls -l assets/*.wasm assets/*.js
           test -s ngsw-worker.js
+      - name: Build the storage checks for the browser
+        run: dx build --web --locked --package analytify-storage --example browser
       - name: Use the site in Chrome
         run: cargo test --locked -p analytify-client --test browser -- --ignored
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

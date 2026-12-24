@@ -18,8 +18,8 @@ const ACCOUNT: &str = r#"{"row":"account","account":"me","today":"2026-05-09"}"#
 const ITEMS: &str = r#"
 {"row":"item","item":{"kind":"artist","id":"mira","name":"Mira Vale","picture":null,"url":null}}
 {"row":"item","item":{"kind":"album","id":"n","title":"Nordwind","artist":"","released":"2024-02-29","total":3,"picture":null,"url":null}}
-{"row":"item","item":{"kind":"song","id":"a","title":"Uferlicht","album":"n","seconds":200,"explicit":false,"url":null,"isrc":null,"artists":[{"id":"mira","name":"Mira Vale"}]}}
-{"row":"item","item":{"kind":"song","id":"b","title":"Halbmond","album":null,"seconds":180,"explicit":false,"url":null,"isrc":null,"artists":[]}}
+{"row":"item","item":{"kind":"song","id":"a","title":"Uferlicht","album":"n","seconds":200,"explicit":false,"url":null,"isrc":"at-x01-26-00001","artists":[{"id":"mira","name":"Mira Vale"}]}}
+{"row":"item","item":{"kind":"song","id":"b","title":"Halbmond","album":null,"seconds":180,"explicit":false,"url":null,"isrc":"?","artists":[]}}
 {"row":"item","item":{"kind":"song","id":"unused","title":"Never heard","album":null,"seconds":1,"explicit":false,"url":null,"isrc":null,"artists":[]}}"#;
 
 fn entries(ids: &[&str]) -> String {
@@ -149,17 +149,22 @@ fn both_lists_survive_the_import_even_if_only_the_day_is_known() {
     assert_eq!(wait(library.export()).unwrap().rankings.len(), 2);
 }
 
-fn library() -> Library {
-    let account = Account {
-        source: SourceId::Spotify,
-        id: "me".into(),
-    };
-    let rules = StorageRules {
+fn library_rules() -> StorageRules {
+    StorageRules {
         song_rankings: Retention::Unlimited,
         artist_rankings: Retention::Unlimited,
         plays: Retention::Unlimited,
         playlists: Retention::Denied,
+    }
+}
+
+fn library() -> Library {
+    let account = Account {
+        source: SourceId::Spotify,
+        id: "permanent".into(),
+        former: Some("me".into()),
     };
+    let rules = library_rules();
     let engine = Rc::new(MemoryEngine::default());
     wait(Library::open(engine, account, rules)).unwrap()
 }
@@ -316,4 +321,72 @@ fn repeating_the_import_while_the_old_collector_runs_never_counts_twice() {
         .unwrap()
         .unwrap();
     assert_eq!(list.entries[0].title, "Halbmond");
+}
+
+#[test]
+fn only_the_owner_of_the_older_id_can_import() {
+    let (archive, _) = run(&[snapshot("2026-05-03", &["a"]), play("a", 1)]);
+    let open = |id: &str, former: Option<&str>| {
+        let account = Account {
+            source: SourceId::Spotify,
+            id: id.into(),
+            former: former.map(Into::into),
+        };
+        let rules = library_rules();
+        wait(Library::open(
+            Rc::new(MemoryEngine::default()),
+            account,
+            rules,
+        ))
+        .unwrap()
+    };
+    let mine = open("permanent", Some("me"));
+    let first = wait(mine.import(archive.clone())).unwrap();
+    assert_eq!((first.rankings, first.plays), (1, 1));
+    let second = wait(mine.import(archive.clone())).unwrap();
+    assert_eq!((second.rankings, second.plays, second.already), (0, 0, 2));
+    // From here on it is an ordinary archive of the permanent account.
+    let moved = wait(mine.export()).unwrap();
+    assert_eq!(moved.account, "permanent");
+    let text = moved.to_text();
+    assert!(wait(open("permanent", None).import(moved)).is_ok());
+    assert!(!text.contains(r#""me""#));
+
+    // Someone else, someone whose older ID is unknown, and a permanent ID that only looks the same.
+    for other in [open("x", Some("other")), open("x", None), open("me", None)] {
+        assert_eq!(
+            wait(other.import(archive.clone())),
+            Err(StoreError::OtherAccount)
+        );
+        assert_eq!(wait(other.export()).unwrap().plays, []);
+    }
+}
+
+/// The old tables only say when Spotify recorded a play, not what that time means.
+#[test]
+fn a_play_brings_its_time_and_where_it_comes_from() {
+    let (archive, _) = run(&[play("a", 1_777_788_000_123)]);
+    let expected = PlayRecord {
+        at: Moment::from_utc(1_777_788_000_123, 120).into(),
+        song: "a".into(),
+        origin: Origin::PreviousApp,
+        time: "unknown".into(),
+        heard_ms: None,
+        twin_ms: None,
+    };
+    assert_eq!(archive.plays, [expected]);
+}
+
+#[test]
+fn recording_codes_become_usable_or_go() {
+    let (archive, _) = run(&[snapshot("2026-05-03", &["a", "b"])]);
+    let codes: Vec<_> = archive
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Song(song) => Some(song.isrc.as_deref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(codes, [Some("ATX012600001"), None]);
 }

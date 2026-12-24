@@ -1,7 +1,7 @@
 //! Sign-in with PKCE. The app never sees a password and never asks for a client secret.
 
 use crate::http::{form, get, post_form, query_value};
-use analytify_core::SourceError;
+use analytify_core::{Account, SourceError, SourceId};
 use analytify_platform as platform;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use platform::Store;
@@ -49,6 +49,28 @@ impl PendingSignIn {
     }
 }
 
+/// The two IDs that Spotify has for the person who signed in.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Me {
+    /// Can change. The previous Analytify saved everything under it.
+    pub id: String,
+    /// Never changes. Spotify made it for linking accounts.
+    #[serde(default)]
+    account_id: Option<String>,
+}
+
+impl Me {
+    /// Without the permanent ID nobody could tell later whose data it was.
+    fn account(self) -> Result<Account, SourceError> {
+        let id = self.account_id.filter(|id| !id.is_empty());
+        Ok(Account {
+            source: SourceId::Spotify,
+            id: id.ok_or(SourceError::Unsupported)?,
+            former: Some(self.id),
+        })
+    }
+}
+
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Session {
     client: String,
@@ -56,6 +78,9 @@ struct Session {
     refresh: String,
     /// Milliseconds since 1970.
     expires: f64,
+    /// Missing in a session that an earlier version saved.
+    #[serde(default)]
+    me: Option<Me>,
 }
 
 #[derive(Deserialize)]
@@ -188,29 +213,44 @@ pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
     )
     .await
     .map_err(AuthError::Source)?;
+    // A working sign-in proves the ID, so it can be kept for next time.
+    let me = verify(&answer.access_token)
+        .await
+        .map_err(AuthError::Source)?;
     let session = Session {
+        me: Some(me),
         client: pending.client.clone(),
         access: answer.access_token,
         refresh: answer.refresh_token.unwrap_or_default(),
         expires: platform::millis() + answer.expires_in * 1000.0,
     };
-    // A working sign-in proves the ID, so it can be kept for next time.
-    verify(&session.access).await.map_err(AuthError::Source)?;
     save(SESSION, &session)?;
     platform::remove(Store::Tab, DRAFT);
     platform::write(Store::Device, CLIENT, &pending.client).map_err(|_| AuthError::Storage)
 }
 
-async fn verify(token: &str) -> Result<(), SourceError> {
-    #[derive(Deserialize)]
-    struct Profile {
-        id: String,
-    }
-    let profile: Profile = get("https://api.spotify.com/v1/me", token).await?;
-    if profile.id.is_empty() {
+async fn verify(token: &str) -> Result<Me, SourceError> {
+    known(get("https://api.spotify.com/v1/me", token).await?)
+}
+
+fn known(me: Me) -> Result<Me, SourceError> {
+    if me.id.is_empty() {
         return Err(SourceError::Denied);
     }
-    Ok(())
+    Ok(me)
+}
+
+/// Who is signed in. Works offline, because the session remembers it.
+pub async fn me() -> Result<Me, SourceError> {
+    let session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    match session.me {
+        Some(me) => Ok(me),
+        None => verify(&access_token().await?).await,
+    }
+}
+
+pub async fn account() -> Result<Account, SourceError> {
+    me().await?.account()
 }
 
 /// Ends the session on this device. The client ID stays for the next sign-in.
@@ -252,6 +292,7 @@ pub async fn access_token() -> Result<String, SourceError> {
         refresh: answer.refresh_token.unwrap_or(session.refresh),
         expires: platform::millis() + answer.expires_in * 1000.0,
         client: session.client,
+        me: session.me,
     };
     save(SESSION, &renewed).map_err(|_| SourceError::Reconnect)?;
     Ok(renewed.access)
@@ -348,6 +389,49 @@ mod tests {
         let denied = "error=access_denied&state=right";
         assert_eq!(refused(denied), Some(AuthError::Cancelled));
         assert_eq!(open_proof(), None);
+    }
+
+    fn session(me: &str) -> String {
+        format!(r#"{{"client": "c", "access": "a", "refresh": "r", "expires": 9e15{me}}}"#)
+    }
+
+    /// With `native` all tests share one device, so only this one may touch the session.
+    #[test]
+    fn data_belongs_to_the_permanent_id_and_the_older_one_is_known() {
+        let sign_in = |me: &str| {
+            platform::write(Store::Tab, SESSION, &session(me)).unwrap();
+            at_once(account())
+        };
+        let me = sign_in(r#", "me": {"id": "old", "account_id": "permanent"}"#);
+        let expected = Account {
+            source: SourceId::Spotify,
+            id: "permanent".into(),
+            former: Some("old".into()),
+        };
+        assert_eq!(me, Ok(expected));
+        for missing in [
+            r#", "me": {"id": "old"}"#,
+            r#", "me": {"id": "old", "account_id": null}"#,
+            r#", "me": {"id": "old", "account_id": ""}"#,
+        ] {
+            assert_eq!(sign_in(missing), Err(SourceError::Unsupported), "{missing}");
+        }
+        // An update of the app must not sign anyone out, although the IDs are not known yet.
+        platform::write(Store::Tab, SESSION, &session("")).unwrap();
+        assert!(has_session());
+        assert_eq!(at_once(access_token()), Ok("a".into()));
+        platform::remove(Store::Tab, SESSION);
+        assert_eq!(at_once(account()), Err(SourceError::Reconnect));
+    }
+
+    #[test]
+    fn a_profile_without_an_id_is_refused() {
+        let me = |id: &str| Me {
+            id: id.into(),
+            account_id: Some("permanent".into()),
+        };
+        assert_eq!(known(me("")).err(), Some(SourceError::Denied));
+        assert!(known(me("old")).is_ok());
     }
 
     #[test]

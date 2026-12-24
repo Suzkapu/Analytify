@@ -6,7 +6,7 @@ use crate::{
     StoreError, key, library::to_text, record,
 };
 use analytify_core::{Date, Moment, Period, Retention};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 impl Library {
     /// Removes all lists of one day. They do not come back from another device or an old export.
@@ -31,9 +31,12 @@ impl Library {
 
     async fn remove(&self, keys: Vec<String>, now: Moment) -> Result<(), StoreError> {
         let mut changes = self.without(&keys).await?;
+        let plays: Vec<(String, PlayRecord)> = self.scan(key::PLAYS).await?;
+        let mut plays: HashMap<_, _> = plays.into_iter().collect();
         changes.extend(keys.into_iter().map(|record| {
             let note = DeletionRecord {
                 at_ms: now.utc_ms,
+                play: plays.remove(&record),
                 record,
             };
             Change::Put(key::deleted(&note.record), to_text(&note))
