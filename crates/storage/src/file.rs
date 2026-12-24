@@ -23,6 +23,8 @@ struct State {
     length: u64,
     /// The size after the last clean-up.
     compact: u64,
+    /// Whether older lines may still tell about something that was removed.
+    leftovers: bool,
 }
 
 /// Small files are never worth a clean-up.
@@ -63,10 +65,15 @@ fn changes(line: &str) -> Option<Vec<Change>> {
     Some(list.into_iter().map(change).collect())
 }
 
-/// Reads all complete lines. Returns the length up to the last one.
-fn replay(bytes: &[u8]) -> Result<(memory::Map, u64), StoreError> {
+fn removes(changes: &[Change]) -> bool {
+    changes.iter().any(|c| matches!(c, Change::Remove(_)))
+}
+
+/// Reads all complete lines. Returns the length up to the last one and whether one removes something.
+fn replay(bytes: &[u8]) -> Result<(memory::Map, u64, bool), StoreError> {
     let mut map = memory::Map::new();
     let mut length = 0;
+    let mut leftovers = false;
     for (index, line) in bytes.split_inclusive(|b| *b == b'\n').enumerate() {
         let Some(line) = line.strip_suffix(b"\n") else {
             break;
@@ -75,10 +82,11 @@ fn replay(bytes: &[u8]) -> Result<(memory::Map, u64), StoreError> {
         let Some(batch) = batch else {
             return Err(StoreError::Damaged(format!("line {}", index + 1)));
         };
+        leftovers |= removes(&batch);
         memory::apply(&mut map, batch);
         length += line.len() as u64 + 1;
     }
-    Ok((map, length))
+    Ok((map, length, leftovers))
 }
 
 /// Where a clean-up is prepared. The whole name stays in front, so that no other file is meant.
@@ -125,7 +133,7 @@ impl FileEngine {
         let mut file = open_locked(&path)?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).map_err(blocked)?;
-        let (map, length) = replay(&bytes)?;
+        let (map, length, leftovers) = replay(&bytes)?;
         file.set_len(length).map_err(blocked)?;
         sync_folder(&path);
         Ok(Self(RefCell::new(State {
@@ -134,6 +142,7 @@ impl FileEngine {
             file,
             length,
             compact: length,
+            leftovers,
         })))
     }
 }
@@ -155,6 +164,7 @@ impl State {
             return Err(StoreError::Blocked);
         }
         self.length += line.len() as u64;
+        self.leftovers |= removes(&changes);
         memory::apply(&mut self.map, changes);
         if is_wasteful(self.length, self.compact) {
             // The data is safe either way. A failed clean-up is simply tried again later.
@@ -181,6 +191,7 @@ impl State {
         self.file = fresh;
         self.length = length;
         self.compact = length;
+        self.leftovers = false;
         Ok(())
     }
 }
@@ -199,7 +210,13 @@ impl Engine for FileEngine {
         Box::pin(ready(self.0.borrow_mut().append(changes)))
     }
     fn erase(&self) -> Task<'_, ()> {
-        Box::pin(ready(self.0.borrow_mut().clean_up()))
+        let mut state = self.0.borrow_mut();
+        let done = if state.leftovers {
+            state.clean_up()
+        } else {
+            Ok(())
+        };
+        Box::pin(ready(done))
     }
 }
 
@@ -207,7 +224,7 @@ impl Engine for FileEngine {
 mod tests {
     use super::*;
     use crate::contract::{self, now};
-    use crate::{Archive, DeletionRecord, Item, Library, PlayRecord, SongRecord};
+    use crate::{Archive, CoverageRecord, DeletionRecord, Item, Library, PlayRecord, SongRecord};
     use analytify_core::{Account, Moment, Retention, SourceId, StorageRules};
     use std::rc::Rc;
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -316,20 +333,22 @@ mod tests {
         }
     }
 
-    /// Someone who deletes a play expects that no older line in the file still tells about it.
-    #[test]
-    fn what_is_removed_is_not_left_in_the_file() {
-        let account = Account {
+    fn account() -> Account {
+        Account {
             source: SourceId::Spotify,
             id: "me".into(),
             former: None,
-        };
-        let day = Retention::Limited(std::time::Duration::from_secs(86_400));
-        let rules = |plays| StorageRules {
+        }
+    }
+    fn library(engine: &Rc<FileEngine>, plays: Retention) -> Library {
+        let rules = StorageRules {
             plays,
             ..Default::default()
         };
-        let time = Moment::from_utc(1_777_788_000_000, 0);
+        now(Library::open(engine.clone(), account(), rules)).unwrap()
+    }
+    /// One play of a song called Uferlicht.
+    fn one_play() -> Archive {
         let mut archive = Archive::new("spotify", "me");
         archive.items = vec![Item::Song(SongRecord {
             id: "a".into(),
@@ -337,37 +356,123 @@ mod tests {
             ..Default::default()
         })];
         archive.plays = vec![PlayRecord {
-            at: time.into(),
+            at: Moment::from_utc(PLAYED, 0).into(),
             song: "a".into(),
             ..Default::default()
         }];
+        archive
+    }
+    const PLAYED: i64 = 1_777_788_000_000;
+    const DAY: Retention = Retention::Limited(std::time::Duration::from_secs(86_400));
+
+    fn tells_the_title(engine: &FileEngine) -> bool {
+        tells(engine, "Uferlicht")
+    }
+    /// Reads through the open file, because Windows locks everyone else out.
+    fn tells(engine: &FileEngine, what: &str) -> bool {
+        let mut text = String::new();
+        let file = &mut engine.0.borrow_mut().file;
+        file.seek(SeekFrom::Start(0)).unwrap();
+        file.read_to_string(&mut text).unwrap();
+        text.contains(what)
+    }
+
+    #[test]
+    fn expired_times_are_not_left_in_the_file() {
+        let place = Place::new();
+        let engine = Rc::new(place.open());
+        let times = [PLAYED, PLAYED + 100_000_000].map(|from| CoverageRecord {
+            from: Moment::from_utc(from, 0).into(),
+            to: Moment::from_utc(from + 1_000, 0).into(),
+            result: "recorded".into(),
+        });
+        let mut archive = Archive::new("spotify", "me");
+        archive.coverage = times.to_vec();
+        let kept = library(&engine, DAY);
+        now(kept.import(archive)).unwrap();
+        let (old, new) = (PLAYED.to_string(), times[1].from.utc_ms.to_string());
+        assert!(tells(&engine, &old) && tells(&engine, &new));
+        let later = Moment::from_utc(PLAYED + 100_002_000, 0);
+        assert_eq!(now(kept.forget_expired(later)), Ok(0));
+        assert!(!tells(&engine, &old) && tells(&engine, &new));
+    }
+
+    /// Someone who deletes a play expects that no older line in the file still tells about it.
+    #[test]
+    fn what_is_removed_is_not_left_in_the_file() {
+        let later = Moment::from_utc(PLAYED + 100_000_000, 0);
         let mut removal = Archive::new("spotify", "me");
         removal.deleted = vec![DeletionRecord {
-            record: crate::key::play(&archive.plays[0]),
+            record: crate::key::play(&one_play().plays[0]),
             ..Default::default()
         }];
         for way in 0..5 {
             let place = Place::new();
-            let engine: Rc<dyn Engine> = Rc::new(place.open());
-            let open = |plays| now(Library::open(engine.clone(), account.clone(), rules(plays)));
-            let library = open(Retention::Unlimited).unwrap();
-            now(library.import(archive.clone())).unwrap();
-            let text = || fs::read_to_string(place.file()).unwrap();
-            assert!(text().contains("Uferlicht"));
-            let later = Moment::from_utc(time.utc_ms + 100_000_000, 0);
+            let engine = Rc::new(place.open());
+            let kept = library(&engine, Retention::Unlimited);
+            now(kept.import(one_play())).unwrap();
+            assert!(tells_the_title(&engine));
             match way {
-                0 => now(library.clear()).unwrap(),
+                0 => now(kept.clear()).unwrap(),
                 1 => {
-                    let id = now(library.plays(later)).unwrap().plays[0].id.clone();
-                    now(library.remove_play(&id, later)).unwrap();
+                    let id = now(kept.plays(later)).unwrap().plays[0].id.clone();
+                    now(kept.remove_play(&id, later)).unwrap();
                 }
-                2 => assert_eq!(now(open(day).unwrap().forget_expired(later)), Ok(1)),
-                3 => assert_eq!(now(library.import(removal.clone())).unwrap().plays, 0),
+                2 => assert_eq!(now(library(&engine, DAY).forget_expired(later)), Ok(1)),
+                3 => assert_eq!(now(kept.import(removal.clone())).unwrap().plays, 0),
                 _ => now(crate::wipe(&*engine)).unwrap(),
             }
-            assert!(!text().contains("Uferlicht"), "way {way}");
-            assert_eq!(text().is_empty(), way == 4);
+            assert!(!tells_the_title(&engine), "way {way}");
         }
+    }
+
+    /// A full disk can stop the clean-up after the removal itself was saved.
+    #[test]
+    fn a_failed_clean_up_is_reported_until_it_works() {
+        for restart in [false, true] {
+            let place = Place::new();
+            let mut engine = Rc::new(place.open());
+            let kept = library(&engine, Retention::Unlimited);
+            now(kept.import(one_play())).unwrap();
+            // A folder in the place of the second file, so that it can't be written.
+            let obstacle = draft(&place.file());
+            fs::create_dir(&obstacle).unwrap();
+            assert_eq!(now(kept.clear()), Err(StoreError::Blocked));
+            assert_eq!(now(kept.clear()), Err(StoreError::Blocked));
+            assert!(tells_the_title(&engine));
+            fs::remove_dir(&obstacle).unwrap();
+            drop(kept);
+            if restart {
+                drop(engine);
+                engine = Rc::new(place.open());
+            }
+            // Runs at every start of the app and finds nothing that is too old.
+            let kept = library(&engine, Retention::Unlimited);
+            assert_eq!(now(kept.forget_expired(Moment::from_utc(PLAYED, 0))), Ok(0));
+            assert!(!tells_the_title(&engine), "restart: {restart}");
+        }
+    }
+
+    #[test]
+    fn a_file_without_removals_is_not_written_again() {
+        let place = Place::new();
+        let engine = Rc::new(place.open());
+        for value in ["1", "2"] {
+            now(engine.commit(vec![put("a", value)])).unwrap();
+        }
+        let length = engine.0.borrow().length;
+        now(engine.erase()).unwrap();
+        assert_eq!(engine.0.borrow().length, length);
+        now(engine.commit(vec![Change::Remove("a".into())])).unwrap();
+        now(engine.erase()).unwrap();
+        assert_eq!(engine.0.borrow().length, 0);
+        // The clean-up is done, so later lines are left alone as well.
+        for value in ["1", "2"] {
+            now(engine.commit(vec![put("a", value)])).unwrap();
+        }
+        let length = engine.0.borrow().length;
+        now(engine.erase()).unwrap();
+        assert_eq!(engine.0.borrow().length, length);
     }
 
     #[test]

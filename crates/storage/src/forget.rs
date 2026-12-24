@@ -80,10 +80,12 @@ impl Library {
             .filter(|range| !expired(rule, range.to.utc_ms))
             .cloned()
             .collect();
-        if left.is_empty() && !known.is_empty() {
+        if left != known {
+            // Always a removal, so that the earlier times are erased too.
             changes.push(Change::Remove(key::COVERAGE.into()));
-        } else if left != known {
-            changes.push(Change::Put(key::COVERAGE.into(), to_text(&left)));
+            if !left.is_empty() {
+                changes.push(Change::Put(key::COVERAGE.into(), to_text(&left)));
+            }
         }
         self.commit_removal(changes).await?;
         Ok(keys.len())
@@ -130,10 +132,9 @@ impl Library {
             .await
     }
 
-    /// Without something to remove, the place is not touched.
+    /// Asks for the clean-up even without a change, because an earlier one may have failed.
     pub(crate) async fn commit_removal(&self, changes: Vec<Change>) -> Result<(), StoreError> {
-        let removes = changes.iter().any(|c| matches!(c, Change::Remove(_)));
         self.commit(changes).await?;
-        if removes { self.erase().await } else { Ok(()) }
+        self.erase().await
     }
 }

@@ -39,8 +39,8 @@ pub trait Engine {
     fn scan(&self, prefix: String) -> Task<'_, Vec<(String, String)>>;
     /// Saves all changes in their order or none of them, even if the device stops in between.
     fn commit(&self, changes: Vec<Change>) -> Task<'_, ()>;
-    /// Makes sure that nothing of a removed record is left, such as an older line in a file. A
-    /// failure leaves everything as it was.
+    /// Makes sure that nothing of a removed record is left, such as an older line in a file.
+    /// After a failure the records stay removed, and the next call tries again.
     fn erase(&self) -> Task<'_, ()> {
         Box::pin(std::future::ready(Ok(())))
     }
