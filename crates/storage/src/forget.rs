@@ -41,7 +41,7 @@ impl Library {
             };
             Change::Put(key::deleted(&note.record), to_text(&note))
         }));
-        self.commit(changes).await
+        self.commit_removal(changes).await
     }
 
     /// Drops what may not be kept any longer and returns how many rankings and plays that were.
@@ -85,7 +85,7 @@ impl Library {
         } else if left != known {
             changes.push(Change::Put(key::COVERAGE.into(), to_text(&left)));
         }
-        self.commit(changes).await?;
+        self.commit_removal(changes).await?;
         Ok(keys.len())
     }
 
@@ -126,7 +126,14 @@ impl Library {
     /// Deletes everything of this account, including the notes about removed records.
     pub async fn clear(&self) -> Result<(), StoreError> {
         let keys = self.keys("").await?;
-        self.commit(keys.into_iter().map(Change::Remove).collect())
+        self.commit_removal(keys.into_iter().map(Change::Remove).collect())
             .await
+    }
+
+    /// Without something to remove, the place is not touched.
+    pub(crate) async fn commit_removal(&self, changes: Vec<Change>) -> Result<(), StoreError> {
+        let removes = changes.iter().any(|c| matches!(c, Change::Remove(_)));
+        self.commit(changes).await?;
+        if removes { self.erase().await } else { Ok(()) }
     }
 }

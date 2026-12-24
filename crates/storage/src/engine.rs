@@ -20,6 +20,15 @@ pub enum Change {
     Remove(String),
 }
 
+/// Deletes the data of every account and source.
+pub async fn wipe(engine: &dyn Engine) -> Result<(), StoreError> {
+    let keys = engine.keys(String::new()).await?;
+    engine
+        .commit(keys.into_iter().map(Change::Remove).collect())
+        .await?;
+    engine.erase().await
+}
+
 /// A place that keeps text under keys. `contract::check` describes what each one has to do.
 pub trait Engine {
     /// The values in the order of the keys. `None` where nothing is saved.
@@ -30,4 +39,9 @@ pub trait Engine {
     fn scan(&self, prefix: String) -> Task<'_, Vec<(String, String)>>;
     /// Saves all changes in their order or none of them, even if the device stops in between.
     fn commit(&self, changes: Vec<Change>) -> Task<'_, ()>;
+    /// Makes sure that nothing of a removed record is left, such as an older line in a file. A
+    /// failure leaves everything as it was.
+    fn erase(&self) -> Task<'_, ()> {
+        Box::pin(std::future::ready(Ok(())))
+    }
 }

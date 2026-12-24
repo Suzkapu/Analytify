@@ -158,6 +158,10 @@ impl Library {
         Ok(())
     }
 
+    pub(crate) async fn erase(&self) -> Result<(), StoreError> {
+        self.engine.erase().await
+    }
+
     /// Adds new descriptions and completes the ones that are already there.
     /// `current` says whether these are newer than the saved ones.
     pub(crate) async fn describe(

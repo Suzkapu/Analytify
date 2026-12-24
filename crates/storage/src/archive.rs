@@ -278,9 +278,9 @@ impl Library {
                 changes.push(Change::Put(key::COVERAGE.into(), to_text(&all)));
             }
         }
-        self.commit(changes).await?;
+        self.commit_removal(changes).await?;
         // Removals from another device can leave names that nothing needs any more.
-        self.commit(self.without(&[]).await?).await?;
+        self.commit_removal(self.without(&[]).await?).await?;
         Ok(result)
     }
 }

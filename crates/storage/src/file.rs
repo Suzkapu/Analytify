@@ -198,12 +198,18 @@ impl Engine for FileEngine {
     fn commit(&self, changes: Vec<Change>) -> Task<'_, ()> {
         Box::pin(ready(self.0.borrow_mut().append(changes)))
     }
+    fn erase(&self) -> Task<'_, ()> {
+        Box::pin(ready(self.0.borrow_mut().clean_up()))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::contract::{self, now};
+    use crate::{Archive, DeletionRecord, Item, Library, PlayRecord, SongRecord};
+    use analytify_core::{Account, Moment, Retention, SourceId, StorageRules};
+    use std::rc::Rc;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     /// A folder of its own for each test, removed at the end.
@@ -307,6 +313,60 @@ mod tests {
         for (path, value) in [(neighbour, "neighbour"), (place.file(), "mine")] {
             let engine = FileEngine::open(path).unwrap();
             assert_eq!(all(&engine), [("a".into(), value.into())]);
+        }
+    }
+
+    /// Someone who deletes a play expects that no older line in the file still tells about it.
+    #[test]
+    fn what_is_removed_is_not_left_in_the_file() {
+        let account = Account {
+            source: SourceId::Spotify,
+            id: "me".into(),
+            former: None,
+        };
+        let day = Retention::Limited(std::time::Duration::from_secs(86_400));
+        let rules = |plays| StorageRules {
+            plays,
+            ..Default::default()
+        };
+        let time = Moment::from_utc(1_777_788_000_000, 0);
+        let mut archive = Archive::new("spotify", "me");
+        archive.items = vec![Item::Song(SongRecord {
+            id: "a".into(),
+            title: "Uferlicht".into(),
+            ..Default::default()
+        })];
+        archive.plays = vec![PlayRecord {
+            at: time.into(),
+            song: "a".into(),
+            ..Default::default()
+        }];
+        let mut removal = Archive::new("spotify", "me");
+        removal.deleted = vec![DeletionRecord {
+            record: crate::key::play(&archive.plays[0]),
+            ..Default::default()
+        }];
+        for way in 0..5 {
+            let place = Place::new();
+            let engine: Rc<dyn Engine> = Rc::new(place.open());
+            let open = |plays| now(Library::open(engine.clone(), account.clone(), rules(plays)));
+            let library = open(Retention::Unlimited).unwrap();
+            now(library.import(archive.clone())).unwrap();
+            let text = || fs::read_to_string(place.file()).unwrap();
+            assert!(text().contains("Uferlicht"));
+            let later = Moment::from_utc(time.utc_ms + 100_000_000, 0);
+            match way {
+                0 => now(library.clear()).unwrap(),
+                1 => {
+                    let id = now(library.plays(later)).unwrap().plays[0].id.clone();
+                    now(library.remove_play(&id, later)).unwrap();
+                }
+                2 => assert_eq!(now(open(day).unwrap().forget_expired(later)), Ok(1)),
+                3 => assert_eq!(now(library.import(removal.clone())).unwrap().plays, 0),
+                _ => now(crate::wipe(&*engine)).unwrap(),
+            }
+            assert!(!text().contains("Uferlicht"), "way {way}");
+            assert_eq!(text().is_empty(), way == 4);
         }
     }
 
