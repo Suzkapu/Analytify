@@ -40,6 +40,8 @@ const LOST: &str = r#"(() => {
     for (const e of document.querySelectorAll('.app *')) {
         if (!e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
         if (e.closest('.dots, svg, [aria-hidden=true]')) continue;
+        // Only for a screen reader.
+        if (e.closest('thead') && getComputedStyle(e.closest('thead')).clipPath !== 'none') continue;
         const text = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
         const acts = e.matches('a, button, input, select, summary');
         if (!text && !acts) continue;
@@ -93,4 +95,46 @@ fn every_page_stays_readable_with_double_text() {
         }
     }
     assert_eq!(json!(problems), json!([]), "{problems:#?}");
+}
+
+/// Below ten letters the parts of a table lie below each other. A screen reader still has to announce
+/// them as a table, with the names of its columns. Some browsers need the roles for that.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_table_stays_a_table_for_a_screen_reader_on_a_narrow_page() {
+    let mut page = Browser::open_with_text(32);
+    page.click("Try it with sample data");
+    page.wait("!!document.querySelector('.ranking .entry strong')");
+    for (path, opener) in [
+        ("/settings/privacy", "main"),
+        ("/league", ".standings .panel-head button"),
+        ("/league", ".item button.entry"),
+    ] {
+        page.visit(path);
+        page.wait(&format!("!!document.querySelector('{opener}')"));
+        page.js(&format!("document.querySelector('{opener}').click()"));
+        page.wait("!!document.querySelector('table td')");
+        let nameless = page.js(
+            "[...document.querySelectorAll('table, table :is(thead,tbody,tfoot,tr,th,td)')]
+                .filter((e) => !e.role).map((e) => e.outerHTML.slice(0, 80))",
+        );
+        assert_eq!(nameless, json!([]), "{path} {opener}");
+        let mut announced = |width| {
+            page.resize(width, 874);
+            page.settle();
+            let lost = page.js(LOST);
+            assert_eq!(lost, json!([]), "{path} {opener} at {width}");
+            let tree = page.call("Accessibility.getFullAXTree", json!({}));
+            let nodes = tree["nodes"].as_array().unwrap();
+            ["table", "columnheader", "row", "cell"].map(|role| {
+                nodes
+                    .iter()
+                    .filter(|node| node["ignored"] == false && node["role"]["value"] == role)
+                    .count()
+            })
+        };
+        let wide = announced(1440);
+        assert!(wide.iter().all(|count| *count > 0), "{path}: {wide:?}");
+        assert_eq!(announced(320), wide, "{path} {opener}");
+    }
 }

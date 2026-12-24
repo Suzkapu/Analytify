@@ -100,7 +100,20 @@ fn cancelled_sign_in_can_retry_and_sign_out() {
     connect(&mut page, true);
     page.expect_page("/stats", "Stats");
     page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
+    // Without permission to save, the browser holds no database, not even an empty one.
+    assert_eq!(page.js("indexedDB.databases().then(all => all.length)"), 0);
     page.click("Settings");
+    page.click("Privacy & data");
+    // Export and import wait for the same permission.
+    page.wait("document.querySelector('tbody')?.innerText.includes('are not saved')");
+    assert_eq!(
+        page.js("document.querySelectorAll('input[type=file]').length"),
+        0
+    );
+    assert_eq!(
+        page.js("document.body.innerText.includes('Saved music')"),
+        false
+    );
     page.click("Account & connections");
     page.click("Sign out");
     page.wait("location.pathname==='/' && !!document.querySelector('.login-card')");
@@ -379,4 +392,14 @@ fn the_site_can_be_installed() {
         .filter(|e| e["errorId"] != "in-incognito")
         .collect();
     assert!(errors.is_empty(), "{errors:?}");
+}
+
+/// The way to Spotify and back swaps the page while a test looks at it.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn waiting_goes_on_while_the_page_is_replaced() {
+    let mut page = Browser::open();
+    page.js("setTimeout(()=>location.href='/setup',200)");
+    // The old page never answers, so the question is still open when it goes.
+    page.wait("location.pathname==='/setup' || new Promise(()=>{})");
 }

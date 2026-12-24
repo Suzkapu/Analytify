@@ -39,6 +39,41 @@ pub async fn share_link(_title: &str, url: &str) -> Handover {
     }
 }
 
+/// Puts a file into the downloads and never over another one.
+pub fn save_file(name: &str, text: &str) -> FileSaved {
+    let saved = dirs::download_dir()
+        .or_else(dirs::home_dir)
+        .and_then(|folder| write_new(&folder, name, text).ok());
+    saved.map_or(FileSaved::Failed, FileSaved::Downloads)
+}
+
+/// Returns the name that was still free, such as `plays (2).json`.
+fn write_new(folder: &std::path::Path, name: &str, text: &str) -> std::io::Result<String> {
+    let (stem, ending) = name.rsplit_once('.').unwrap_or((name, ""));
+    let mut number = 1;
+    loop {
+        let name = match number {
+            1 => name.to_string(),
+            _ => format!("{stem} ({number}).{ending}"),
+        };
+        let path = folder.join(&name);
+        match std::fs::File::create_new(&path) {
+            Ok(mut file) => {
+                let written = std::io::Write::write_all(&mut file, text.as_bytes())
+                    .and_then(|()| file.sync_all());
+                if written.is_err() {
+                    // Half an export looks like a whole one.
+                    drop(file);
+                    let _ = std::fs::remove_file(&path);
+                }
+                return written.map(|()| name);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => number += 1,
+            Err(error) => return Err(error),
+        }
+    }
+}
+
 pub fn path_and_query() -> (String, String) {
     ("/".into(), String::new())
 }
@@ -166,5 +201,18 @@ mod tests {
         };
         let (answer, ()) = tokio::join!(way.answer("state=abc"), visits);
         assert_eq!(answer.as_deref(), Some("code=1&state=abc"));
+    }
+
+    #[test]
+    fn a_file_never_replaces_another_one() {
+        let folder = std::env::temp_dir().join(format!("analytify-files-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let names = ["1", "2", "3"].map(|text| write_new(&folder, "music.json", text).unwrap());
+        assert_eq!(names, ["music.json", "music (2).json", "music (3).json"]);
+        for (name, text) in names.iter().zip(["1", "2", "3"]) {
+            assert_eq!(std::fs::read_to_string(folder.join(name)).unwrap(), text);
+        }
+        assert!(write_new(&folder.join("missing"), "music.json", "").is_err());
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

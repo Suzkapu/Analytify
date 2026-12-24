@@ -1,7 +1,7 @@
 //! What the desktop and Android apps have in common. The differences are in `desktop.rs` and
 //! `android.rs`.
 
-use crate::{Handover, StorageBlocked, Store};
+use crate::{FileSaved, Handover, StorageBlocked, Store};
 use analytify_core::Moment;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
@@ -20,7 +20,7 @@ mod system;
 #[path = "returns.rs"]
 mod returns;
 
-pub use system::{WayBack, copy_text, leave_app, path_and_query, share_link};
+pub use system::{WayBack, copy_text, folder, leave_app, path_and_query, save_file, share_link};
 
 /// Links that leave the app lead to the website.
 const WEBSITE: &str = "https://analytify.dynv6.net";

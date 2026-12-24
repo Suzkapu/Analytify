@@ -46,7 +46,16 @@ fn render(path: &str, change: impl FnOnce(&mut Preferences)) -> Node {
     };
     change(&mut prefs);
     let _ = write(Store::Device, "preferences", &prefs.to_text());
-    let mut dom = VirtualDom::new(App);
+    draw(App, path)
+}
+
+/// Draws one part of the app on its own.
+pub fn draw_part(part: fn() -> Element) -> Node {
+    draw(part, "/")
+}
+
+fn draw(root: fn() -> Element, path: &str) -> Node {
+    let mut dom = VirtualDom::new(root);
     let history: Rc<dyn History> = Rc::new(MemoryHistory::with_initial_path(path));
     dom.provide_root_context(history);
     dom.rebuild_in_place();

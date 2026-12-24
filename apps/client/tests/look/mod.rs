@@ -334,26 +334,29 @@ fn bars_stay_clear_of_the_system_bars_of_a_phone() {
     assert!(words >= 40.0, "the offline note starts at {words}");
 }
 
-/// Opens the page like an installed app does and returns whether the strike covers the finished page,
-/// first at once and then after it had the time to end.
-fn strike(page: &mut Browser, installed: bool) -> [bool; 2] {
-    let mark = if installed {
-        "new MutationObserver((_,o)=>{document.documentElement.classList.add('installed');o.disconnect()}).observe(document,{childList:true})"
-    } else {
-        ""
-    };
+/// Marks every page from now on like an installed app does. Returns what ends that again.
+fn as_installed(page: &mut Browser) -> serde_json::Value {
+    let mark = "new MutationObserver((_,o)=>{document.documentElement.classList.add('installed');o.disconnect()}).observe(document,{childList:true})";
     page.call("Page.enable", json!({}));
     let script = page.call(
         "Page.addScriptToEvaluateOnNewDocument",
         json!({ "source": mark }),
     );
+    json!({ "identifier": script["identifier"] })
+}
+
+/// Opens the page like an installed app does and returns whether the strike covers the finished page,
+/// first at once and then after it had the time to end.
+fn strike(page: &mut Browser, installed: bool) -> [bool; 2] {
+    let mark = installed.then(|| as_installed(page));
     // Slowly, so that the page is ready long before the strike ends.
     page.call("Animation.enable", json!({}));
     page.call("Animation.setPlaybackRate", json!({ "playbackRate": 0.05 }));
     page.js("window.before = true");
     page.visit("/");
     page.wait("!window.before && !!document.querySelector('.login-card')");
-    let shown = "(s=>s.display!=='none'&&s.visibility==='visible'&&s.opacity>.9)(getComputedStyle(document.querySelector('#splash')))";
+    // On the website only the A is left, on its way over a page that already works.
+    let shown = "(s=>s.display!=='none'&&s.visibility==='visible'&&s.opacity>.9&&!/, 0(\\.\\d+)?\\)$/.test(s.backgroundColor))(getComputedStyle(document.querySelector('#splash')))";
     let gone = "(s=>s.display==='none'||s.visibility==='hidden')(getComputedStyle(document.querySelector('#splash')))";
     let first = page.js(shown) == json!(true);
     if first {
@@ -363,10 +366,9 @@ fn strike(page: &mut Browser, installed: bool) -> [bool; 2] {
     page.js("Promise.all(document.querySelector('#splash').getAnimations({subtree:true}).map(a=>a.finish()))");
     page.wait(gone);
     let last = page.js(shown) == json!(true);
-    page.call(
-        "Page.removeScriptToEvaluateOnNewDocument",
-        json!({ "identifier": script["identifier"] }),
-    );
+    if let Some(mark) = mark {
+        page.call("Page.removeScriptToEvaluateOnNewDocument", mark);
+    }
     [first, last]
 }
 
@@ -456,4 +458,108 @@ fn the_start_already_has_the_chosen_colours() {
         );
         assert_eq!(first_picture(&mut page)[0], expected, "{scheme}");
     }
+}
+
+/// The middle and the width of an A: of the one that flies, or of the one in the name.
+const A: &str = "((all)=>{const r=all.map(e=>e.getBoundingClientRect()),
+    left=Math.min(...r.map(r=>r.left)),right=Math.max(...r.map(r=>r.right)),
+    top=Math.min(...r.map(r=>r.top)),bottom=Math.max(...r.map(r=>r.bottom));
+    return [(left+right)/2,(top+bottom)/2,right-left]})";
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_a_of_the_start_flies_into_the_name() {
+    let mut page = Browser::open();
+    let shown = "(s=>s.display!=='none'&&s.visibility==='visible')(getComputedStyle(document.querySelector('#splash')))";
+    let hidden =
+        "getComputedStyle(document.querySelector('.wordmark path')).opacity==='0'".to_string();
+    page.call("Page.enable", json!({}));
+    page.call("Animation.enable", json!({}));
+    for (width, path) in [(390, "/"), (1280, "/"), (390, "/stats"), (1280, "/stats")] {
+        page.resize(width, 844);
+        // Phones draw their scroll bar over the page.
+        page.call(
+            "Emulation.setScrollbarsHidden",
+            json!({ "hidden": width == 390 }),
+        );
+        page.js("sessionStorage.clear()");
+        if path == "/stats" {
+            page.js("void sessionStorage.setItem('analytify.sample','1')");
+        }
+        // Slowly, so that the flight is still on when the test looks.
+        page.call("Animation.setPlaybackRate", json!({ "playbackRate": 0.01 }));
+        page.js("window.before = true");
+        page.visit(path);
+        page.wait("!window.before && !!document.querySelector('.flying')");
+        let at = format!("{path} at {width}");
+        assert_eq!(page.js(shown), json!(true), "{at}");
+        assert_eq!(page.js(&hidden), json!(true), "only one A, {at}");
+        let covers = "!!document.elementFromPoint(innerWidth/2,innerHeight/2).closest('#splash')";
+        assert_eq!(page.js(covers), json!(false), "it stops no click, {at}");
+
+        // To the last moment of the flight.
+        page.js(
+            "document.querySelector('#splash .mark').getAnimations().forEach(a=>{a.pause();a.currentTime=499.99})",
+        );
+        let flying = page.js(&format!(
+            "{A}([...document.querySelectorAll('#splash .mark > g:first-child path')])"
+        ));
+        let name = page.js(&format!(
+            "{A}([1,6].map(n=>document.querySelector(`.wordmark path:nth-child(${{n}})`)))"
+        ));
+        for part in 0..3 {
+            let [flying, name] = [&flying, &name].map(|a| a[part].as_f64().unwrap());
+            assert!((flying - name).abs() < 1.0, "{flying} for {name}, {at}");
+        }
+
+        page.js("document.getAnimations().forEach(a=>{try{a.finish()}catch{}})");
+        page.wait("!document.querySelector('.flying, .arriving')");
+        assert_eq!(page.js(shown), json!(false), "{at}");
+        assert_eq!(page.js(&hidden), json!(false), "{at}");
+        // A name on a later page simply shows.
+        page.call("Animation.setPlaybackRate", json!({ "playbackRate": 1 }));
+        if path == "/" {
+            page.click("Try it with sample data");
+            page.wait("!!document.querySelector('.home .wordmark')");
+            assert_eq!(
+                page.js("!!document.querySelector('.home .flying, .home .arriving')"),
+                json!(false)
+            );
+        }
+    }
+
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({less_motion:true}))");
+    page.js("window.before = true");
+    page.visit("/stats");
+    page.wait("!window.before && !!document.querySelector('.wordmark')");
+    assert_eq!(page.js(shown), json!(false), "with less motion");
+    assert_eq!(page.js(&hidden), json!(false), "with less motion");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_start_of_an_installed_app_never_comes_back() {
+    let mut page = Browser::open();
+    as_installed(&mut page);
+    page.js("window.before = true");
+    page.visit("/");
+    page.wait("!window.before && !!document.querySelector('.flying')");
+    page.wait("!document.querySelector('.flying')");
+    let covered = "(s=>s.display!=='none'&&s.visibility==='visible')(getComputedStyle(document.querySelector('#splash')))";
+    assert_eq!(page.js(covered), json!(false), "after the flight");
+    // The name that took over the A leaves with the login page.
+    page.js("[...document.querySelectorAll('.login-card button')].find(b=>b.innerText==='Try it with sample data').click()");
+    page.wait("!!document.querySelector('.home .wordmark')");
+    assert_eq!(page.js(covered), json!(false), "on the next page");
+
+    // The same when that happens in the middle of the flight.
+    page.js("sessionStorage.clear()");
+    page.call("Animation.enable", json!({}));
+    page.call("Animation.setPlaybackRate", json!({ "playbackRate": 0.01 }));
+    page.js("window.before = true");
+    page.visit("/");
+    page.wait("!window.before && !!document.querySelector('.flying')");
+    page.js("[...document.querySelectorAll('.login-card button')].find(b=>b.innerText==='Try it with sample data').click()");
+    page.wait("!!document.querySelector('.home .wordmark')");
+    assert_eq!(page.js(covered), json!(false), "during the flight");
 }

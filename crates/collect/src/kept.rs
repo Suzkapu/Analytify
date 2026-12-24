@@ -4,7 +4,7 @@ use analytify_core::{
     Obstacle, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, Track,
     is_verified, ready,
 };
-use analytify_storage::{Engine, Kept, Library, List, Origin, StoreError};
+use analytify_storage::{Archive, Engine, Imported, Kept, Library, List, Origin, StoreError};
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
@@ -68,6 +68,17 @@ fn skip_missing<T>(answer: Result<T, SourceError>) -> Result<bool, SourceError> 
     }
 }
 
+async fn saved_days(library: &Library) -> Result<Days, StoreError> {
+    let mut days = Days::new();
+    for list in LISTS {
+        for period in Period::ALL {
+            let saved = library.days(list, period).await?;
+            days.insert((list, period), saved.into_iter().collect());
+        }
+    }
+    Ok(days)
+}
+
 impl KeptSource {
     /// Finds out whose data it is, drops what may not stay any longer and saves from then on.
     pub async fn start(
@@ -94,13 +105,7 @@ impl KeptSource {
         library: Library,
         origin: Origin,
     ) -> Result<Self, StoreError> {
-        let mut days = Days::new();
-        for list in LISTS {
-            for period in Period::ALL {
-                let saved = library.days(list, period).await?;
-                days.insert((list, period), saved.into_iter().collect());
-            }
-        }
+        let days = saved_days(&library).await?;
         Ok(Self(Rc::new(Inner {
             live,
             library,
@@ -114,6 +119,26 @@ impl KeptSource {
 
     pub fn library(&self) -> &Library {
         &self.0.library
+    }
+
+    /// Adds what is missing here, see `Library::import`.
+    pub async fn import(&self, archive: Archive) -> Result<Imported, StoreError> {
+        let result = self.0.library.import(archive).await;
+        self.refresh().await?;
+        result
+    }
+
+    /// Deletes everything saved of this account. New answers are saved again.
+    pub async fn clear(&self) -> Result<(), StoreError> {
+        let result = self.0.library.clear().await;
+        self.refresh().await?;
+        result
+    }
+
+    async fn refresh(&self) -> Result<(), StoreError> {
+        let days = saved_days(&self.0.library).await?;
+        *self.0.days.borrow_mut() = days;
+        Ok(())
     }
 
     /// Why the last answer could not be saved. Showing it still worked.
