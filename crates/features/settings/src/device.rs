@@ -24,8 +24,8 @@ pub fn AccessibilitySettings() -> Element {
             }
             p {
                 {l.t(
-                    "So liest sich Text in Analytify. Der Zoom deines Browsers wirkt zusätzlich.",
-                    "This is how text reads in Analytify. Your browser zoom applies on top.",
+                    "So liest sich Text in Analytify. Der Zoom im Browser wirkt zusätzlich.",
+                    "This is how text reads in Analytify. The zoom of a browser applies on top.",
                 )}
             }
         }

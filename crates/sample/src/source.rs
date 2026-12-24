@@ -1,7 +1,8 @@
 use crate::catalogue::{Catalogue, noise, pick};
 use analytify_core::{
-    Art, Artist, Capabilities, Date, Moment, MusicSource, Owner, Pending, Period, Play, PlayLog,
-    Playlist, PlaylistSong, Ranked, Ranking, SourceError, Track, ready,
+    Art, Artist, Basis, Capabilities, Completeness, Coverage, CoverageResult, Date, Moment,
+    MusicSource, Owner, Pending, Period, Play, PlayLog, Playlist, PlaylistSong, Ranked, Ranking,
+    SourceError, SourceId, Track, ready,
 };
 use std::rc::Rc;
 
@@ -76,11 +77,12 @@ impl SampleSource {
     fn log(&self) -> PlayLog {
         let now = Moment::new(self.today, 12, 24);
         let since = self.today.plus(-34);
-        let gaps = vec![self.today.plus(-11), self.today.plus(-10)];
+        let gap_start = Moment::new(self.today.plus(-11), 0, 0);
+        let gap_end = Moment::new(self.today.plus(-9), 0, 0);
         let mut plays = Vec::new();
         for back in 0..=34 {
             let date = self.today.plus(-back);
-            if gaps.contains(&date) {
+            if (gap_start.date..gap_end.date).contains(&date) {
                 continue;
             }
             let songs = self.songs(Period::FourWeeks, date);
@@ -103,6 +105,7 @@ impl SampleSource {
                     break;
                 }
                 plays.push(Play {
+                    source: SourceId::Sample,
                     id: format!("play-{back}-{n}"),
                     track,
                     at,
@@ -115,13 +118,25 @@ impl SampleSource {
                 minute += length + pause;
             }
         }
-        plays.sort_by_key(|play| std::cmp::Reverse(play.at));
-        PlayLog {
+        let range = |start, end, result| Coverage {
+            source: SourceId::Sample,
+            start,
+            end,
+            result,
+        };
+        PlayLog::new(
             plays,
-            since: Some(since),
-            gaps,
-            updated: now,
-        }
+            vec![
+                range(
+                    Moment::new(since, 0, 0),
+                    gap_start,
+                    CoverageResult::Recorded,
+                ),
+                range(gap_start, gap_end, CoverageResult::Gap),
+                range(gap_end, now, CoverageResult::Recorded),
+            ],
+            now,
+        )
     }
 
     fn list(&self) -> Vec<Playlist> {
@@ -200,6 +215,8 @@ impl MusicSource for SampleSource {
             saved_rankings: true,
             analysis: true,
             online: true,
+            games: true,
+            storage: Default::default(),
         }
     }
 
@@ -224,7 +241,10 @@ impl MusicSource for SampleSource {
     fn top_songs(&self, period: Period, date: Date) -> Pending<Ranking<Track>> {
         ready(Ok(Ranking {
             period,
-            date,
+            captured: Moment::new(date, 12, 0),
+            source: SourceId::Sample,
+            completeness: Completeness::Complete,
+            basis: Basis::Reported,
             entries: self.songs(period, date),
         }))
     }
@@ -235,7 +255,10 @@ impl MusicSource for SampleSource {
         entries.truncate(30);
         ready(Ok(Ranking {
             period,
-            date,
+            captured: Moment::new(date, 12, 0),
+            source: SourceId::Sample,
+            completeness: Completeness::Complete,
+            basis: Basis::Reported,
             entries,
         }))
     }
@@ -279,8 +302,24 @@ mod tests {
         let ids: HashSet<_> = log.plays.iter().map(|p| &p.id).collect();
         assert_eq!(ids.len(), log.plays.len());
         assert!(log.plays.is_sorted_by(|a, b| a.at >= b.at));
-        assert!(log.plays.iter().all(|p| !log.gaps.contains(&p.at.date)));
+        let gaps: Vec<_> = log.gap_days().collect();
+        assert_eq!(
+            gaps,
+            [log.updated.date.plus(-11), log.updated.date.plus(-10)]
+        );
+        assert!(log.plays.iter().all(|p| !gaps.contains(&p.at.date)));
         assert!(log.plays.iter().all(|p| p.at <= log.updated));
+        let first_day = log.updated.date.plus(-34);
+        assert_eq!(log.since(), Some(first_day));
+        assert_eq!(log.coverage[0].start.date, first_day);
+        assert_eq!(log.plays.last().map(|p| p.at.date), Some(first_day));
+    }
+
+    #[test]
+    fn the_sample_shows_every_page() {
+        let can = SampleSource::default().capabilities();
+        assert!(can.history && can.playlists && can.saved_rankings);
+        assert!(can.analysis && can.online && can.games);
     }
 
     #[test]

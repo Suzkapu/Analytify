@@ -1,0 +1,28 @@
+# English is checked everywhere. German stands next to it in the code, so the German half is left out.
+[files]
+ignore-hidden = false
+extend-exclude = [
+    ".git/",
+    "docs/offene-fragen.md",
+    # Invented music in both languages
+    "crates/sample/src/source.rs",
+    "crates/sample/src/catalogue.rs",
+    "apps/client/icons/analytify.desktop",
+]
+
+[default]
+extend-ignore-re = [
+    # l.t("Verlauf", "History"): the first text is German.
+    '\.t\(\s*"(?:[^"\\]|\\.)*"',
+    # Language::De => format!("…")
+    'Language::De => (?:format!\(\s*)?"(?:[^"\\]|\\.)*"',
+    # A longer German block that ends where the English one starts.
+    '(?s)Language::De => \(.*?Language::En',
+    '(?s)const DE: .*?\];',
+    '(?s)Language::De\) => format!\(\s*"(?:[^"\\]|\\.)*"',
+]
+
+[default.extend-words]
+# Course material the skills refer to
+ue = "ue"
+ba = "ba"

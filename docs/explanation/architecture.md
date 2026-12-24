@@ -4,18 +4,57 @@ Plan for one Cargo workspace with two entry points. The client should work on it
 
 ## Where does the code go?
 
-| Planned workspace area | Responsibility |
-| --- | --- |
-| `apps/client` | Start the app, select platform adapters, restore the session and route between features. |
-| `apps/server` | Authorise online requests, run scheduled work and expose administration separately from the website. |
-| `crates/core` | Shared types and Rust traits for reading data, storing it and requesting system services. |
-| `crates/ui` | Shared Dioxus components, theme roles, accessibility and common loading and error states. |
-| `crates/spotify` | Spotify authorisation, scopes, pagination, rate limits and conversion to app types. |
-| `crates/storage` | Local database, migrations, sync checkpoints and account separation. See the [data model](../reference/data-model.md). |
-| `crates/platform` | Browser and operating system adapters for login callbacks, credentials, sharing and notifications. |
-| `crates/features/` | Start with auth, stats and history. Add playlists, friends, sharing, compare, league and admin as they become relevant. |
+The website and all apps are one project. They share everything except the small files in `crates/platform` that talk to one system.
 
-Keep dependency versions and the lockfile at workspace level. Add a crate when it has a job. Keep the server and its privileged dependencies out of client builds.
+| Layer | Folder | Responsibility | May use |
+| --- | --- | --- | --- |
+| Core | `crates/core` | Types and rules, such as rankings, plays and what a source allows. Uses no library. | nothing |
+| Data | `crates/storage` | Keeps rankings and plays, exports and imports them, separates accounts and sources. | Core, Data |
+| Data | `crates/collect` | Remembers what a source forgets and notes the gaps. | Core, Data |
+| Data | `crates/legacy` | Converts the tables of the previous Analytify. Can be deleted when nobody needs it. | Core, Data |
+| Device | `crates/platform` | Browser and operating system: login callback, credentials, sharing, clipboard. | Core |
+| Source | `crates/spotify`, `crates/sample` | Talk to one provider and convert its answers. | Core, Device |
+| Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
+| Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
+| App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
+| Server | `apps/server` (planned) | Collects while the app is closed. | Core, Data, Source |
+| Tool | `tools/*` | Checks the repository and never ships. | nothing |
+
+`cargo test` checks these rules in `tools/structure`, together with the approved libraries and a limit of 800 lines per file. A pull request that breaks one fails. The few exceptions and their reasons are listed there.
+
+The previous app broke because the same rule lived in several places: in Angular services, a worker, database functions and edge functions. Screens talked to the database directly, so every change to a table could break any of them. Now a rule exists once, in the lowest layer that needs it, and has a test there.
+
+## How data is kept
+
+A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. Screens use it like any other source.
+
+- **`Library`** holds the rules of one account at one source. It has no function that takes another account, so mixing two is not possible by mistake. `clear` removes everything of one origin.
+- **`Engine`** only keeps text under a key and saves several changes together or not at all. Memory and a file exist. The browser gets IndexedDB. Every engine has to pass the same tests in `contract.rs`.
+- **Keys describe the record.** A ranking is its list, period, time and entries, a play is its song and time. The same record from a second device, an import or the server therefore never counts twice.
+- **Records are never changed.** Each list that differs is kept. The day shows the last one, but an incomplete list never hides a complete one. If a list stays the same all day, only its first and last time are kept. Removed records leave a note, so an old export does not bring them back.
+- **Gaps are honest.** A time is recorded, a gap or unknown. A song is only called new if the earlier list was complete.
+- **Storage rules come from the source.** Without permission nothing is written. With a limit, `forget_expired` removes what is too old.
+
+An `Archive` is one account in one JSON file. It is the export, the way to another device and the only door for data from outside. It is checked completely before anything is written. `tests/fixtures/archive-1.json` was written by the first version and must stay readable.
+
+The [data model](../reference/data-model.md) lists the fields and the rules for data from the previous app.
+
+Saving is not switched on in the app yet. That needs the browser engine, new privacy text and a new agreement.
+
+## Work without Spotify
+
+The app must be complete without Spotify. Only `apps/client/src/provider/spotify.rs` knows `crates/spotify`. Built with `--no-default-features`, the app does not contain the crate at all, and a check builds it that way. To remove Spotify for good, delete that file, the `spotify` feature and the crate.
+
+Each source has its own area in the library and its own `Capabilities`. Analysis, friends and games are separate switches, because providers allow different things. Data of one source never fills a page of another.
+
+## Replace the old collector
+
+This plan applies as long as Analytify keeps collecting from Spotify. The old service keeps running and keeps writing to the old tables until the new one has proven itself. Nothing in the old database is changed.
+
+1. `crates/legacy/export.sql` reads the old tables and `analytify-legacy` turns them into one archive per account. Both can run as often as needed. Days that can still change wait for the next run.
+2. The new collector runs next to the old one. Overlapping plays count once, because their keys are the same.
+3. Compare both for at least two weeks. The new one must not miss a play or a day that the old one has.
+4. Stop every copy of the old collector: the service `analytify-sync` and the older version that a scheduled job starts. They share one job list, so stopping only one leaves the other collecting. Check that no new rows arrive, import a last time after the end of that day, and only then plan what happens to the old database.
 
 ## How a feature works
 
@@ -45,7 +84,13 @@ Personal sync and background collection are independent choices. A friendship ne
 ## Add a feature without duplicating platforms
 
 1. Start with one observable outcome and a failing Rust test. Define the feature ID, routes, actions, source capabilities, account scope, access checks, offline result and unsupported state. Keep service and UI independent of the platform selection.
-2. Register the destination once in the client shell. Derive desktop tabs, mobile shortcuts, overflow, counts, permissions and deep-link handling from that definition. Key saved layout choices by stable ID. A new destination starts with inherited defaults. Ignore unknown IDs and keep older settings readable.
+2. Create the crate in `crates/features/`, add it to `apps/client/src/features.rs`, give it an address in `pages.rs` and a place in `Feature` in `crates/ui`. A test and the compiler name every step that is missing. Tabs, mobile shortcuts, badges and saved layouts follow from `Feature`. Its names are saved on devices, so never rename one.
 3. Reuse shared controls and one state owner. A sheet and a side detail observe the same selection. A resize changes its presentation without restarting the request, resubscribing, writing preferences or resetting progress. Keep lists keyed by stable item or occurrence identity.
 4. Put capability detection and native fallbacks behind the platform adapter. For example, Friends supplies the invite action and its lifetime. The adapter opens system sharing or offers clipboard access. Test both outcomes and cancellation with identical domain rules. Keep operating-system checks out of the card itself.
 5. Declare migrations, API compatibility, privacy, release notes, [adaptive layout evidence](design.md#layout-at-any-size) and applicable packages in the PR. Exercise the new feature alongside a second consumer of each changed shared control. Keep affected dependants in the build graph. Fix a shared defect at its source.
+
+## Add a source
+
+1. Write a crate that implements `MusicSource` and converts the answers into core types. Test it with invented answers.
+2. Add its name to `SourceId` and to the saved names in `crates/storage`. Its records then have their own area.
+3. Set its `Capabilities`: which pages it can fill, what may be saved and for how long, and whether analysis, friends and games are allowed. Screens hide the rest.

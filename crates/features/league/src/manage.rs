@@ -54,7 +54,7 @@ pub fn Create(onclose: EventHandler<()>) -> Element {
                 },
                 label { class: "field",
                     "Name"
-                    input { required: true, maxlength: "60", value: "{title}", oninput: move |e| title.set(e.value()) }
+                    input { required: true, maxlength: "60", initial_value: "{title}", oninput: move |e| title.set(e.value()) }
                 }
                 label { class: "field",
                     {l.t("Zeitzone für den Reset", "Time zone for the reset")}

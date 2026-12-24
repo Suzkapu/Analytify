@@ -26,8 +26,8 @@ impl Problem {
                 "The client ID has 32 characters, only digits and the letters a to f. Copy it from the dashboard.",
             ),
             Self::Storage => l.t(
-                "Dein Browser blockiert den Speicher für diese Seite. Erlaube Websitedaten, damit die Anmeldung klappt.",
-                "Your browser blocks storage for this page. Allow site data so that signing in works.",
+                "Analytify darf hier nichts speichern. Erlaube im Browser Websitedaten, damit die Anmeldung klappt.",
+                "Analytify can’t save anything here. Allow site data in the browser so that signing in works.",
             ),
             Self::Cancelled => l.t(
                 "Die Anmeldung wurde abgebrochen. Du kannst es noch einmal versuchen.",
@@ -57,6 +57,8 @@ impl Problem {
 #[component]
 pub fn LoginScreen(
     problem: Option<Problem>,
+    /// The app contains a music service to sign in to.
+    connectable: bool,
     /// A client ID is saved, so setup can be skipped.
     returning: bool,
     onreconnect: EventHandler<()>,
@@ -81,7 +83,9 @@ pub fn LoginScreen(
                 if let Some(problem) = problem {
                     p { class: "problem", role: "alert", {problem.text(l)} }
                 }
-                if direct {
+                if !connectable {
+                    // The sample is the only way in, so it comes first.
+                } else if direct {
                     button { class: "primary", r#type: "button", onclick: move |_| onreconnect.call(()),
                         {l.t("Mit Spotify verbinden", "Connect Spotify")}
                     }
@@ -91,7 +95,10 @@ pub fn LoginScreen(
                         {l.t("Mit Spotify verbinden", "Connect Spotify")}
                     }
                 }
-                button { r#type: "button", onclick: move |_| onsample.call(()),
+                button {
+                    class: if !connectable { "primary" },
+                    r#type: "button",
+                    onclick: move |_| onsample.call(()),
                     {l.t("Mit Beispieldaten ausprobieren", "Try it with sample data")}
                 }
                 div { class: "login-links",
@@ -219,7 +226,7 @@ pub fn SetupScreen(
                             spellcheck: "false",
                             placeholder: l.t("32 Zeichen aus dem Dashboard", "32 characters from the dashboard"),
                             "aria-invalid": problem == Some(Problem::InvalidId),
-                            value: "{id}",
+                            initial_value: "{id}",
                             oninput: move |event| {
                                 let text = event.value().trim().to_string();
                                 ondraft.call(text.clone());
@@ -239,8 +246,8 @@ pub fn SetupScreen(
                 }
                 p {
                     {l.t(
-                        "Analytify kann in deinem Konto nichts ändern. Die Daten gehen direkt von Spotify in deinen Browser.",
-                        "Analytify can’t change anything in your account. The data goes straight from Spotify to your browser.",
+                        "Analytify kann in deinem Konto nichts ändern. Die Daten gehen direkt von Spotify auf dieses Gerät.",
+                        "Analytify can’t change anything in your account. The data goes straight from Spotify to this device.",
                     )}
                 }
                 p {

@@ -10,18 +10,25 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.
 - **QR codes:** plan for device linking and invitations. The library remains open.
 
-### Proposed for the web app
+### Proposed for the website and the apps
 
 These need approval with the pull request that adds them.
 
 | Library | Used for |
 | --- | --- |
 | `dioxus` | Interface, routing and web build |
-| `serde`, `serde_json` | Reading Spotify answers and saved preferences |
+| `serde`, `serde_json` | Reading Spotify answers, saved preferences, rankings, plays and exports |
 | `gloo-net` | Requests from the browser |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
-| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE) |
+| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files |
 | `qrcodegen` | QR code for invitations |
+| `reqwest` | Requests from the Linux and Android apps |
+| `tokio` | Waiting for the browser to come back in the apps |
+| `chrono`, `sys-locale`, `getrandom`, `dirs` | Local time, language, random numbers and the settings folder in the apps |
+| `webbrowser`, `arboard` | Opening the system browser and the clipboard on Linux |
+| `jni`, `ndk-context` | Clipboard, share menu and back button on Android |
+
+`MainActivity.kt` is a small Kotlin class. Android can only start such a class, everything else is Rust.
 
 The charts are drawn with RSX and CSS and need no library.
 
@@ -38,5 +45,7 @@ The charts are drawn with RSX and CSS and need no library.
 - **systemd:** run the backend as a separate service on a systemd-based server.
 - **GitHub Actions:** run tests and build public-project releases.
 - **Testing:** use `cargo test` and `dioxus-test` for some GUI tests. The browser automation and accessibility testing tools are not chosen yet.
+- **Checks on every push:** `cargo-deny` for licences and security warnings, `cargo-mutants` for the strength of the tests, `typos` for spelling and `lychee` for links. They only run on GitHub and are not part of the app.
+- **Dependabot:** proposes updates once a week.
 
-Notification providers and libraries still need to be evaluated. No specific chart, QR code, HTTP client, or storage library has been selected.
+Notification providers and libraries still need to be evaluated. Rankings and plays are kept without a database library, see [how data is kept](../explanation/architecture.md#how-data-is-kept).

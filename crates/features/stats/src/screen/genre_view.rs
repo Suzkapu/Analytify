@@ -64,7 +64,7 @@ pub fn GenreView(period: Period, current: Date, earlier: Option<Date>) -> Elemen
             };
         }
     };
-    let old = before.as_ref().map(shares_of);
+    let old = before.as_ref().filter(|r| now.comparable(r)).map(shares_of);
     let past = |name: &Option<String>| {
         old.as_ref()
             .map(|old| old.iter().find(|s| s.name == *name).cloned())
