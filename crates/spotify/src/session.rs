@@ -306,10 +306,13 @@ mod tests {
         at_once(finish_sign_in(answer)).err()
     }
 
+    // The next tests need the stand-in for a device. With `native` they would open a real browser.
+    #[cfg(not(feature = "native"))]
     fn browser_answers(query: &str) {
         platform::write(Store::Tab, "browser.answer", query).unwrap();
     }
 
+    #[cfg(not(feature = "native"))]
     #[test]
     fn signing_in_returns_only_its_own_answer() {
         let client = pending().client;
@@ -322,6 +325,7 @@ mod tests {
     }
 
     /// Android can end the app while the browser is open.
+    #[cfg(not(feature = "native"))]
     #[test]
     fn an_open_sign_in_goes_on_after_a_restart() {
         browser_answers("code=abc&state=right");
