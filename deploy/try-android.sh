@@ -214,6 +214,7 @@ adb shell su 0 rm "$files/session.json"
 adb shell su 0 cp /data/local/tmp/settings.json "$files/settings.json"
 adb shell su 0 chown "$owner" "$files/settings.json"
 adb shell settings put global always_finish_activities 1
+sleep 5 # Settings are written to the disk with a delay.
 adb shell su 0 stop
 adb shell su 0 setprop sys.boot_completed 0
 adb shell su 0 start
@@ -222,9 +223,26 @@ adb shell wm dismiss-keyguard
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 find_text 'text="Connect Spotify'
 running=$(adb shell pidof "$app")
+adb logcat -b events -c
 start_sign_in
-adb logcat -b events -d | grep -E "wm_destroy_activity.*$app"
-test "$(adb shell pidof "$app")" = "$running"
+window_closed() {
+  # Android closes hidden windows whenever the visible app changes.
+  for _ in $(seq 8); do
+    adb shell am start -a android.settings.SETTINGS > /dev/null
+    sleep 2
+    adb shell input keyevent HOME
+    sleep 1
+    if adb logcat -b events -d | grep -E "wm_destroy_activity.*$app"; then return; fi
+  done
+  echo "Android did not close the window. The option is $(adb shell settings get global always_finish_activities)." >&2
+  return 1
+}
+window_closed
+if [ "$(adb shell pidof "$app")" != "$running" ]; then
+  echo "Android ended the whole app and not only its window." >&2
+  report
+  exit 1
+fi
 answer_sign_in "after the window was closed"
 find_text 'text="Connect Spotify'
 picture reopened
