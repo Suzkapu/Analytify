@@ -393,3 +393,13 @@ fn the_site_can_be_installed() {
         .collect();
     assert!(errors.is_empty(), "{errors:?}");
 }
+
+/// The way to Spotify and back swaps the page while a test looks at it.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn waiting_goes_on_while_the_page_is_replaced() {
+    let mut page = Browser::open();
+    page.js("setTimeout(()=>location.href='/setup',200)");
+    // The old page never answers, so the question is still open when it goes.
+    page.wait("location.pathname==='/setup' || new Promise(()=>{})");
+}

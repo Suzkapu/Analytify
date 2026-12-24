@@ -61,3 +61,11 @@ fn a_published_website_is_opened_and_can_go_back() {
     assert!(back.contains("needs.look.outputs.pages == 'failure'"));
     assert!(back.contains("deploy/web.sh --back"));
 }
+
+/// Android mounts its shared storage a moment after it says that it has started. The test of the app
+/// restarts Android, so it keeps what it read from the screen elsewhere.
+#[test]
+fn the_test_of_the_android_app_does_not_need_the_shared_storage() {
+    let text = fs::read_to_string(workflows().join("../../deploy/try-android.sh")).unwrap();
+    assert!(!text.contains("/sdcard"));
+}
