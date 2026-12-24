@@ -4,7 +4,7 @@ set -euo pipefail
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-which convert > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get install -y -q imagemagick > /dev/null; }
+{ sudo apt-get update -q > /dev/null; sudo apt-get install -y -q imagemagick ffmpeg > /dev/null; }
 export ANDROID_USER_HOME=$RUNNER_TEMP/android ANDROID_AVD_HOME=$RUNNER_TEMP/android/avd
 mkdir -p "$ANDROID_AVD_HOME"
 # The plain image without Google services. Those update themselves after the first start and Android
@@ -39,19 +39,19 @@ adb root; sleep 3; adb wait-for-device
 pic() { adb exec-out screencap -p > "out/icon-$1.png"; }
 drawer() { adb shell input keyevent HOME; sleep 2; adb shell input swipe 540 1900 540 400 200; sleep 3; }
 launcher=$(adb shell cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN | tail -1 | cut -d/ -f1); echo "launcher $launcher"
-adb shell cmd uimode night no; sleep 3; drawer; pic light
-adb shell cmd uimode night yes; sleep 3; drawer; pic night-live
-adb shell am force-stop "$launcher"; sleep 4; drawer; pic night-restarted
-adb shell cmd uimode night no; sleep 3; drawer; pic light-live
-adb shell uiautomator dump /sdcard/d.xml; at=$(adb shell cat /sdcard/d.xml | tr '>' '\n' | grep 'text="Analytify"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)-30}'); echo "at $at"
-adb shell input draganddrop $at 540 1100 3000; sleep 3; adb shell input keyevent HOME; sleep 2; pic home-light
-adb shell content update --uri content://$launcher.grid_control/icon_themed --bind boolean_value:b:true; sleep 5; pic home-themed-light
-adb shell cmd uimode night yes; sleep 5; pic home-themed-night
-adb shell content update --uri content://$launcher.grid_control/icon_themed --bind boolean_value:b:false; sleep 5; pic home-night
+
+show() { echo "picture $1 $(adb exec-out screencap -p | convert - -resize 480x -quality 70 jpg:- | base64 -w0)"; }
+adb shell cmd uimode night no; sleep 3; drawer; show light
+adb shell cmd uimode night yes; sleep 3; drawer; show night
+part=$(adb shell dumpsys package $app | grep -oE "$app/[A-Za-z0-9_.]+" | grep -v MainActivity | sort -u | head -1); echo "part $part"
+adb shell dumpsys package $app | grep -oE "$app/[A-Za-z0-9_.]+" | sort -u
+adb shell pm disable "$part"; sleep 4; drawer; show night-after-change
+adb shell cmd uimode night no; sleep 3; adb shell pm enable "$part"; sleep 4; drawer; show light-after-change
 for mode in no yes; do
-  adb shell cmd uimode night $mode; sleep 3; adb shell am force-stop $app
-  adb shell screenrecord --time-limit 8 /sdcard/s-$mode.mp4 & sleep 2
-  adb shell am start -W -n "$app/dev.dioxus.main.MainActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
-  wait %adb 2>/dev/null; sleep 8; adb pull /sdcard/s-$mode.mp4 out/icon-start-night-$mode.mp4
+  adb shell cmd uimode night $mode; sleep 3; adb shell am force-stop $app; adb shell input keyevent HOME; sleep 1
+  adb shell screenrecord --time-limit 6 /sdcard/s.mp4 & rec=$!
+  sleep 1.5; adb shell am start -n "$app/dev.dioxus.main.MainActivity" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+  wait $rec; sleep 1; adb pull /sdcard/s.mp4 s.mp4
+  ffmpeg -v error -y -i s.mp4 -vf "fps=4,scale=180:-1,tile=8x3" -frames:v 1 s.png; echo "picture start-night-$mode $(convert s.png -quality 70 jpg:- | base64 -w0)"
 done
-ls -l out; exit 0
+exit 0

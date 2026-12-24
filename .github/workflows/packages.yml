@@ -56,21 +56,33 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      actions: read
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Only for the test in the emulator, not published.
+          - abi: x86_64
+            target: x86_64-linux-android
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          name: android-x86_64
-          run-id: 51546849352
-          github-token: ${{ github.token }}
-      - run: |
-          sudo apt-get update -q > /dev/null; sudo apt-get install -y -q imagemagick ffmpeg > /dev/null
-          for f in icon-start-night-no icon-start-night-yes; do
-            ffmpeg -v error -i $f.mp4 -vf "fps=5,scale=180:-1,tile=8x5" -frames:v 1 $f.png
-          done
-          for f in icon-*.png; do echo "picture $f $(convert $f -resize '1440x1600>' -quality 70 jpg:- | base64 -w0)"; done
+          persist-credentials: false
+      - run: bash deploy/install-dx.sh
+      - run: bash deploy/android.sh
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Try it in the emulator
+        if: matrix.abi == 'x86_64'
+        timeout-minutes: 12
+        run: bash deploy/icon-probe.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: android-${{ matrix.abi }}
+          path: out
+          if-no-files-found: error
+          retention-days: 14
 
   publish:
     name: Publish preview
