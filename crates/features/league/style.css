@@ -19,7 +19,7 @@
 .league-row { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 3.25rem; padding: .4rem 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; text-align: start; cursor: pointer; }
 .panel-head + .league-row, .panel-head + .invitation .league-row { border-top: 0; }
 .league-row strong, .league-row small { display: block; }
-.bullets { display: grid; gap: .4rem; padding-inline-start: 1.1rem; list-style: disc; }
+.bullets { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; padding-inline-start: 1.1rem; list-style: disc; }
 tfoot td { font-weight: 650; }
 .invitation[open] { display: grid; gap: .75rem; }
 .invitation[open] > * + * { margin-top: .75rem; }

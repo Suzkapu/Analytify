@@ -105,7 +105,7 @@ a.entry { color: inherit; text-decoration: none; }
   .app h1 { font-size: 1.5rem; }
   .rows .item, .app :has(> .grow) { flex-wrap: wrap; }
   .rows .entry, .app .grow { flex: 1 1 5.5rem; }
-  .app { hyphens: auto; overflow-wrap: anywhere; }
+  .app { hyphens: auto; }
   .app .anchor, .app button, .app .button { max-width: 100%; }
   .app button:not(.icon-button) { padding-inline: .5rem; overflow-wrap: anywhere; }
   .search input { flex-basis: 4.5rem; }
