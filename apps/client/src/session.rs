@@ -23,6 +23,15 @@ pub enum Phase {
 #[derive(Clone)]
 pub struct SpotifyAnswer(pub Option<String>);
 
+/// What a return from Spotify means for someone who may already be signed in here.
+fn after_return(result: Result<(), Problem>, signed_in: bool) -> Result<(), Problem> {
+    match result {
+        // Nobody can start a sign-in while signed in, so this return is an old or a foreign one.
+        Err(Problem::Cancelled) if signed_in => Ok(()),
+        result => result,
+    }
+}
+
 /// Who is signed in and which source the screens read from.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Session {
@@ -61,7 +70,8 @@ impl Session {
 
     async fn restore(mut self, answer: Option<String>) {
         if let Some(answer) = answer {
-            match provider::finish_sign_in(&answer).await {
+            let result = provider::finish_sign_in(&answer).await;
+            match after_return(result, provider::has_session()) {
                 Ok(()) => {
                     self.open(Phase::Spotify);
                     let destination = platform::read(Store::Tab, DESTINATION);
@@ -138,5 +148,25 @@ impl Session {
                 self.sign_out();
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Android can hand the address of a finished sign-in to the app again when it opens it later.
+    #[test]
+    fn an_old_return_never_ends_a_running_session() {
+        assert_eq!(after_return(Err(Problem::Cancelled), true), Ok(()));
+        assert_eq!(
+            after_return(Err(Problem::Cancelled), false),
+            Err(Problem::Cancelled)
+        );
+        assert_eq!(
+            after_return(Err(Problem::Denied), true),
+            Err(Problem::Denied)
+        );
+        assert_eq!(after_return(Ok(()), false), Ok(()));
     }
 }
