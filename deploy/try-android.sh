@@ -8,15 +8,13 @@ which convert > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get 
 export ANDROID_USER_HOME=$RUNNER_TEMP/android ANDROID_AVD_HOME=$RUNNER_TEMP/android/avd
 mkdir -p "$ANDROID_AVD_HOME"
 # The plain image without Google services. Those update themselves after the first start and Android
-# then ends every app that used them.
-image="system-images;android-34;default;x86_64"
+# then ends every app that used them. From Android 15 on the app also reaches below the system bars.
+image="system-images;android-36;default;x86_64"
 (yes || true) | sdkmanager "$image" emulator platform-tools > /dev/null
 echo no | avdmanager create avd -n try -k "$image" -d pixel_6
 df -h /home /mnt | cat
-# The renderer "swiftshader_indirect" crashed the emulator itself in most starts once the app had
-# several blurred areas over moving layers. The crash was always at the same place in the emulator's own
-# thread, not in the app. The same app passed 24 of 24 starts with this renderer.
-emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect > emulator.log 2>&1 &
+# "swangle_indirect" passes too, but draws parts of a page twice and in the wrong places.
+emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
 timeout 90 adb wait-for-device || { cat emulator.log; exit 1; }
 timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
 
