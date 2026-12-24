@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
       - run: bash deploy/install-dx.sh
       - name: Test the parts that differ on Windows
-        run: cargo test --locked --package analytify-platform --package analytify-storage --package analytify-spotify --features analytify-platform/native,analytify-spotify/native
+        run: cargo test --locked --package analytify-platform --package analytify-storage --package analytify-spotify --package analytify-client --tests --features analytify-client/desktop
       - run: bash deploy/windows.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

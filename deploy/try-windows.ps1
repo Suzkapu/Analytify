@@ -44,6 +44,13 @@ function Find-Element($text, $wanted) {
 
 function Find-Text($text) { [void](Find-Element $text { $true }) }
 
+# The taskbar must not cover the navigation on a small screen.
+function Test-Visible($text) {
+  $place = (Find-Element $text { param($element) $null -ne (Get-Press $element) }).Current.BoundingRectangle
+  $free = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  if ($place.Bottom -gt $free.Bottom -or $place.Right -gt $free.Right) { throw "Not fully on the screen: $text, $place" }
+}
+
 $presses = [ordered]@{ Toggle = [System.Windows.Automation.TogglePattern]; Select = [System.Windows.Automation.SelectionItemPattern]; Invoke = [System.Windows.Automation.InvokePattern] }
 
 function Get-Press($element) {
@@ -95,6 +102,7 @@ try {
   Press-Button "Try it with sample data"
   Find-Text "Aurora, Slowly"
   if ($script:app.MainWindowTitle -ne "Analytify") { throw "The window is called '$($script:app.MainWindowTitle)'." }
+  Test-Visible "History"
   Save-Picture "windows"
 
   # A setting survives a restart.
