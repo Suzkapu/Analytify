@@ -145,6 +145,10 @@ answer_sign_in() {
     if [ -z "$(open_sign_in)" ]; then return; fi
   done
   echo "The app did not use the answer: $1" >&2
+  # A touch wakes the app. If the answer is used now, the app was asleep.
+  adb shell input tap $(find_text "Legal")
+  sleep 3
+  if [ -z "$(open_sign_in)" ]; then echo "It used the answer after a touch." >&2; fi
   return 1
 }
 adb shell am force-stop "$app"
@@ -164,6 +168,12 @@ for round in 1 2 3 4; do
   start_sign_in
   answer_sign_in "after several attempts, round $round"
 done
+# Coming back to the app must never leave it asleep. The switches are many, because that takes bad luck.
+start_sign_in
+for _ in $(seq 40); do
+  adb shell "am start -n $app/dev.dioxus.main.MainActivity; sleep 0.4; input keyevent HOME; sleep 0.3" > /dev/null
+done
+answer_sign_in "after many switches between apps"
 picture answered
 # Android may end the app while the browser is open. It then starts the app the way it was first opened
 # and hands the answer over a moment later.
