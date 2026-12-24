@@ -395,6 +395,7 @@ mod tests {
         format!(r#"{{"client": "c", "access": "a", "refresh": "r", "expires": 9e15{me}}}"#)
     }
 
+    /// With `native` all tests share one device, so only this one may touch the session.
     #[test]
     fn data_belongs_to_the_permanent_id_and_the_older_one_is_known() {
         let sign_in = |me: &str| {
@@ -415,16 +416,12 @@ mod tests {
         ] {
             assert_eq!(sign_in(missing), Err(SourceError::Unsupported), "{missing}");
         }
-        sign_out();
-        assert_eq!(at_once(account()), Err(SourceError::Reconnect));
-    }
-
-    /// An update of the app must not sign anyone out.
-    #[test]
-    fn a_session_from_an_earlier_version_still_works() {
+        // An update of the app must not sign anyone out, although the IDs are not known yet.
         platform::write(Store::Tab, SESSION, &session("")).unwrap();
         assert!(has_session());
         assert_eq!(at_once(access_token()), Ok("a".into()));
+        platform::remove(Store::Tab, SESSION);
+        assert_eq!(at_once(account()), Err(SourceError::Reconnect));
     }
 
     #[test]
