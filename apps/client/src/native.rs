@@ -82,6 +82,7 @@ pub fn use_text_menu() {
 /// for example for the answer of a sign-in, would then stand still until the next touch. A message from
 /// the page makes it catch up.
 #[cfg(feature = "mobile")]
+#[allow(dead_code)]
 pub fn use_wakefulness() {
     use_future(|| async {
         let mut page = document::eval(
