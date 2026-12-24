@@ -350,8 +350,8 @@ mod tests {
         }
     }
 
-    /// The renderer of the Android emulator crashed in twelve of sixteen starts while a filter
-    /// changed the brightness, and in none of thirty-two without. A layer below the glass does the same.
+    /// A layer below the glass gives the same look as a filter for the brightness, and leaves the
+    /// browser one step less to compute for every picture.
     #[test]
     fn glass_is_shaded_by_a_layer_and_not_by_a_filter() {
         for (background, shade) in [
