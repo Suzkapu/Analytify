@@ -41,6 +41,8 @@ pub struct Ui {
     pub toast: Signal<Option<Toast>>,
     pub copy: Signal<Option<CopyDraft>>,
     pub copy_return: Signal<Option<CopyReturn>>,
+    /// Someone asked to sign in again, because the source no longer accepts the running sign-in.
+    pub renewing: Signal<bool>,
 }
 
 impl Ui {
@@ -86,6 +88,7 @@ pub fn provide_ui(
         toast: Signal::new(None),
         copy: Signal::new(None),
         copy_return: Signal::new(None),
+        renewing: Signal::new(false),
     })
 }
 

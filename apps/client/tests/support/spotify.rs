@@ -12,6 +12,8 @@ pub struct Fixtures {
     /// Everything the app wrote, with the last part of the address.
     pub written: Vec<(String, Value)>,
     may_save: bool,
+    /// Spotify no longer accepts the running sign-in.
+    ended: bool,
     token: Value,
     token_to_save: Value,
     profile: Value,
@@ -56,6 +58,11 @@ impl Browser {
         );
     }
 
+    /// Spotify refuses everything until the next sign-in.
+    pub fn end_spotify_sign_in(&mut self) {
+        self.fixtures.ended = true;
+    }
+
     pub(super) fn answer(&mut self, event: &Value) {
         let request = &event["request"];
         let url = request["url"].as_str().unwrap();
@@ -72,6 +79,7 @@ impl Browser {
                 "code=invented"
             };
             self.fixtures.attempts += 1;
+            self.fixtures.ended = false;
             let location = format!("{}/callback?{answer}&state={state}", self.site.origin);
             self.send(
                 "Fetch.fulfillRequest",
@@ -109,9 +117,10 @@ impl Browser {
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
             _ => panic!("Unexpected external request in simulated sign-in"),
         };
+        let refused = self.fixtures.ended && request["method"] == "GET";
         self.send(
             "Fetch.fulfillRequest",
-            json!({"requestId":id,"responseCode":200,"body":body,
+            json!({"requestId":id,"responseCode":if refused { 401 } else { 200 },"body":body,
             "responseHeaders":[
                 {"name":"Content-Type","value":"application/json"},
                 {"name":"Access-Control-Allow-Origin","value":self.site.origin},
