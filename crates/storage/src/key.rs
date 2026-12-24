@@ -98,7 +98,9 @@ pub fn stretches(times: impl Iterator<Item = i64>, reach: i64) -> Vec<String> {
     let part = |at: i64| ((at as u64) ^ (1 << 63)) >> (4 * REST);
     let mut parts = BTreeSet::new();
     for at in times {
-        parts.extend(part(at.saturating_sub(reach))..=part(at.saturating_add(reach)));
+        let near = part(at.saturating_sub(reach))..=part(at.saturating_add(reach));
+        // One more than allowed is enough to notice, however far it reaches.
+        parts.extend(near.take(MANY + 1));
     }
     if parts.len() > MANY {
         return vec![PLAYS.into()];
@@ -149,6 +151,7 @@ mod tests {
         let years = |n: i64| stretches((0..n).map(|n| n << 28), 0);
         assert_eq!(years(64).len(), 64);
         assert_eq!(years(65), [PLAYS]);
+        assert_eq!(stretches([0].into_iter(), i64::MAX), [PLAYS]);
         for bad in ["play/x/a", "ranking/0", ""] {
             assert_eq!(time_of(bad), None);
         }
