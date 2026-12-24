@@ -409,6 +409,18 @@ mod tests {
     }
 
     #[test]
+    fn headings_say_more_than_the_navigation_only_where_it_is_short() {
+        let differ: Vec<_> = Feature::ALL
+            .into_iter()
+            .filter(|f| f.title(Language::En) != f.name(Language::En))
+            .map(|f| f.title(Language::En))
+            .collect();
+        assert_eq!(differ.len(), 2);
+        assert!(differ.contains(&"Listening history"));
+        assert!(differ.contains(&"Compare playlists"));
+    }
+
+    #[test]
     fn shifting_stops_at_the_ends() {
         let mut list = [1, 2, 3];
         shift(&mut list, 0, false);

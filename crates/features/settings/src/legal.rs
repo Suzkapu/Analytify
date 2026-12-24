@@ -249,3 +249,21 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_topic_has_a_question_and_an_answer_in_both_languages() {
+        for l in [Language::De, Language::En] {
+            let (rights, about) = topics(l);
+            assert_eq!(rights.len(), RIGHTS.len());
+            assert_eq!(about.len(), ABOUT.len());
+            for (question, answer) in rights.iter().chain(about) {
+                assert!(question.ends_with('?'), "{question}");
+                assert!(!answer.is_empty(), "{question}");
+            }
+        }
+    }
+}

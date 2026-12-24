@@ -247,3 +247,32 @@ pub fn LibraryScreen() -> Element {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn owners_are_named_from_the_view_of_the_listener() {
+        let names = Ownership::ALL.map(|o| ownership(o, Language::En));
+        assert_eq!(
+            names,
+            ["My playlists", "Saved from others", "Shared with me"]
+        );
+    }
+
+    #[test]
+    fn the_menu_names_every_order_in_full() {
+        let names = Arrangement::ALL.map(|a| arrangement_name(a, Language::En));
+        assert_eq!(
+            names,
+            [
+                "Custom order",
+                "Name A–Z",
+                "Name Z–A",
+                "Most songs",
+                "Fewest songs"
+            ]
+        );
+    }
+}
