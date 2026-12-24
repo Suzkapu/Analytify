@@ -10,7 +10,7 @@ use analytify_history::HistoryScreen;
 use analytify_league::LeagueScreen;
 use analytify_platform as platform;
 use analytify_playlists::{LibraryScreen, PlaylistScreen};
-use analytify_settings::{AdminState, LegalScreen, SettingsScreen};
+use analytify_settings::{AdminState, LegalScreen, LicencesScreen, SettingsScreen};
 use analytify_social::{FriendsScreen, Item, SharingScreen, SocialState};
 use analytify_stats::StatsScreen;
 use analytify_ui::{Feature, Icon, Notice, Symbol, use_lang, use_ui};
@@ -28,6 +28,8 @@ pub enum Route {
         Callback {},
         #[route("/legal?:topic")]
         Legal { topic: String },
+        #[route("/legal/licences")]
+        Licences {},
         #[layout(Shell)]
             #[route("/stats?:open")]
             Stats { open: String },
@@ -141,6 +143,25 @@ fn Setup() -> Element {
 
 #[component]
 fn Legal(topic: String) -> Element {
+    rsx! {
+        Aside { LegalScreen { topic } }
+    }
+}
+
+#[component]
+fn Licences() -> Element {
+    #[cfg(feature = "native")]
+    let text = Some(include_str!("../public/licences.txt").trim_start_matches('\u{feff}'));
+    #[cfg(not(feature = "native"))]
+    let text = None;
+    rsx! {
+        Aside { LicencesScreen { text } }
+    }
+}
+
+/// A page outside the tabs, with a way back.
+#[component]
+fn Aside(children: Element) -> Element {
     let l = use_lang();
     let leave = move || {
         if navigator().can_go_back() {
@@ -156,7 +177,7 @@ fn Legal(topic: String) -> Element {
                 {l.t("Zurück", "Back")}
             }
         }
-        main { class: "page centred", LegalScreen { topic } }
+        main { class: "page centred", {children} }
     }
 }
 

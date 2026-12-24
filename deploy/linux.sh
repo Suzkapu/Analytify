@@ -10,6 +10,17 @@ mv "$(find bundle -name '*.AppImage' | head -1)" "out/Analytify-$VERSION-linux-x
 mv "$(find bundle -name '*.deb' | head -1)" "out/Analytify-$VERSION-linux-amd64.deb"
 chmod +x out/*.AppImage
 
+# An AppImage is a small starter followed by a compressed folder. Only the folder is made again.
+app=$PWD/out/Analytify-$VERSION-linux-x86_64.AppImage
+again=$(mktemp -d)
+(cd "$again" && "$app" --appimage-extract > /dev/null)
+bash deploy/system-notices.sh "$again/squashfs-root"
+echo "Copyright files of $(ls "$again/squashfs-root/usr/share/doc" | wc -l) packages"
+mksquashfs "$again/squashfs-root" "$again/folder" -root-owned -noappend -no-progress -comp gzip > /dev/null
+head -c "$("$app" --appimage-offset)" "$app" > "$again/starter"
+cat "$again/starter" "$again/folder" > "$app"
+rm -rf "$again"
+
 # The name in the app menu
 dpkg-deb --fsys-tarfile out/*.deb | tar -xO --wildcards "*usr/share/applications/*.desktop" | tee app.desktop
 grep -qx "Name=Analytify" app.desktop

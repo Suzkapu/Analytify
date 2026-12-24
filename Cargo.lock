@@ -108,6 +108,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-notices"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "analytify-platform"
 version = "0.0.1"
 dependencies = [

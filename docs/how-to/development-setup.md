@@ -34,6 +34,8 @@ cargo test --package analytify-client --test browser -- --ignored
 
 GitHub runs the same commands on every push. The finished site is in `target/dx/analytify-client/release/web/public`. The web server must answer unknown paths with `index.html`, otherwise a link such as `/playlists` fails on reload.
 
+After a change to the libraries, run `cargo run --package analytify-notices`. It writes the list of libraries and licences that is part of every app. A test fails while the list is out of date.
+
 ## Where to change something
 
 | I want to change | Look in |
