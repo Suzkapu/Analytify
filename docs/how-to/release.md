@@ -1,6 +1,6 @@
 # Release plan
 
-Plan for public use from the first patch. A minor version such as 0.1.0 completes a [milestone](../../ROADMAP.md). Patch numbers only count releases and previews. Publish only the targets and features that passed their checks.
+Plan for public use from the first patch. A version number describes the [milestone](../../ROADMAP.md). Publish only the targets and features that passed their checks.
 
 ## Before publishing
 

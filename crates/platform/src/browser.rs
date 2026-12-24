@@ -1,5 +1,5 @@
 use crate::{Handover, StorageBlocked, Store};
-use analytify_core::{Date, Moment};
+use analytify_core::Moment;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 
@@ -81,15 +81,7 @@ pub async fn share_link(title: &str, url: &str) -> Handover {
 }
 
 fn moment(date: &js_sys::Date) -> Moment {
-    Moment::new(
-        Date::new(
-            date.get_full_year() as i32,
-            date.get_month() + 1,
-            date.get_date(),
-        ),
-        date.get_hours() as u16,
-        date.get_minutes() as u16,
-    )
+    Moment::from_utc(date.get_time() as i64, -date.get_timezone_offset() as i16)
 }
 
 pub fn now() -> Moment {
@@ -134,9 +126,34 @@ pub fn replace_path(path: &str) {
     }
 }
 
-/// Leaves the app and opens another page in the same tab.
-pub fn open_here(url: &str) {
-    let _ = window().location().assign(url);
+/// A website is left by closing its tab.
+pub fn leave_app() {}
+
+/// Comes back from another website in the same tab.
+pub struct WayBack {
+    path: &'static str,
+}
+
+impl WayBack {
+    /// The address to register at the other website.
+    pub fn registered(path: &str) -> String {
+        format!("{}{path}", origin())
+    }
+
+    pub async fn prepare(path: &'static str) -> Option<Self> {
+        Some(Self { path })
+    }
+
+    pub fn address(&self) -> String {
+        Self::registered(self.path)
+    }
+
+    /// Opens another page in this tab, which ends the app. The answer arrives with the next page
+    /// load, see `path_and_query`.
+    pub async fn visit(self, url: &str, _proof: &str) -> Option<String> {
+        window().location().assign(url).ok()?;
+        std::future::pending().await
+    }
 }
 
 /// The name of the tab. Set directly because the server's policy forbids running text as code.

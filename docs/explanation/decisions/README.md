@@ -40,7 +40,7 @@ A ranking row should work the same way in Stats and in a comparison. Keep the ro
 - Review historical comparisons, derived statistics and Song League separately. The [Spotify Developer Policy](https://developer.spotify.com/policy) dated 7 January 2027 restricts analysis and games. Use synthetic examples for unresolved features.
 - Build with sample data and use Spotify only where its rules allow it. Two sources for rankings and history are under review. People can request their own listening history from Spotify as a file and import it on the device. [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/api/statistics.html) offers continuous updates, but plays there are public. Check the terms and the origin of the data before choosing. Decide league scoring separately.
 
-The local database, server job storage, browser session storage, notification providers and distribution details still need decisions. Changes to the [tech stack](../../reference/tech-stack.md) require explicit developer approval.
+Rankings and plays are kept in the project's own format, without a database library. See [how data is kept](../architecture.md#how-data-is-kept). Server job storage, notification providers and further distribution channels still need decisions. Changes to the [tech stack](../../reference/tech-stack.md) require explicit developer approval.
 
 ## Who is the first release for?
 
@@ -50,7 +50,7 @@ Decisions from 22 December 2026.
 | --- | --- |
 | Windows, Linux, web and Android first. Apple platforms later. | Follow the [platform stages](../../reference/platform-support.md). |
 | Offer it in the whole EU to people aged 16 and over. | Check consumer and privacy rules per country before publication. |
-| One maintainer runs releases, support and incidents. | Work waits when the maintainer is away. The maintainer merges PRs after passing checks. |
+| One maintainer runs releases, support and incidents. | Follow the [merge policy](../../../CONTRIBUTING.md#merge-and-push-policy). Work that needs the maintainer's decision waits when they are away. |
 | Avoid recurring costs. | Start with the web, GitHub downloads and local use. Run sync and collection on the maintainer's existing server from [roadmap step 6](../../../ROADMAP.md#steps-to-010--login-stats-and-history). |
 | Friends find each other through a QR code or link only. | There is no public search for people. |
 

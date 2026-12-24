@@ -1,0 +1,29 @@
+//! Keeps every ranking and every play, separately for each account and source.
+//!
+//! An `Engine` only stores text under keys, so a new place such as a browser database or a server
+//! needs very little code and passes the same `contract`. All rules about music data live in
+//! `Library` and exist once.
+
+mod archive;
+pub mod contract;
+mod coverage;
+mod engine;
+#[cfg(not(target_arch = "wasm32"))]
+mod file;
+mod forget;
+mod key;
+mod library;
+mod memory;
+mod record;
+
+pub use archive::{Archive, Imported};
+pub use coverage::merged;
+pub use engine::{Change, Engine, StoreError, Task};
+#[cfg(not(target_arch = "wasm32"))]
+pub use file::FileEngine;
+pub use library::{Account, Kept, Library, PlaysKept};
+pub use memory::MemoryEngine;
+pub use record::{
+    AlbumRecord, ArtistRecord, CoverageRecord, DeletionRecord, Item, List, Name, Origin,
+    PlayRecord, Precision, RankingRecord, SongRecord, Stamp, list_name, period_from, period_name,
+};

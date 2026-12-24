@@ -1,6 +1,6 @@
 # Roadmap
 
-Analytify is in planning. A first web version works with sample data and shows current Stats, History and Playlists from Spotify. It has no server, and it does not complete a milestone below. The first public version should answer one question. Who or what have I been listening to lately?
+Analytify is in planning. The website and previews for Android and Linux are published. They work with sample data and show current Stats, History and Playlists from Spotify. Saving rankings and plays is built and tested, but not switched on. There is no server yet, and no step below is complete. The first public version should answer one question. Who or what have I been listening to lately?
 
 During 0.x, each patch adds a usable part of the current feature or fixes a problem. The next minor release closes that feature. Patch numbers count up with every release and preview, starting from the published 0.0.28. They do not say which step is finished. A minor version such as 0.1.0 appears only when its milestone is complete. Every public patch needs the [checks for its stage](docs/how-to/build.md#required-results-by-release-stage).
 
@@ -16,7 +16,9 @@ Windows, Linux, web and Android come first. iOS and macOS follow later without a
 
 ### Walking skeleton
 
-Build one thin path through every layer before adding features. Use sample data for everything that is saved. It answers whether the chosen stack works on the first platforms. It is not a public release. The current web version covers the sign-in return on the web with simulated Spotify answers only. The other checks are still open.
+Build one thin path through every layer before adding features. Use sample data for everything that is saved. It answers whether the chosen stack works on the first platforms. It is not a public release.
+
+So far GitHub builds the Android and Linux packages on every push with code changes. It starts the Linux app and clicks through the sample on Android in an emulator, where a forged sign-in answer is refused. A complete sign-in with a real Spotify account, saving in the app, the long list, installation on real devices and everything on Windows are still open.
 
 | Try this on each of the four platforms | It works when |
 | --- | --- |

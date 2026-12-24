@@ -1,6 +1,6 @@
 # Build and GitHub Actions plan
 
-Get the first failure back quickly. Every push must run the full unit suite for its revision, including documentation changes. These are requirements for future workflows. See [Run from GitHub](github-actions.md) for the planned manual controls.
+Get the first failure back quickly. Every push must run the full unit suite for its revision, including documentation changes. These are requirements, and only part of them is built. See [what runs today](github-actions.md#what-runs-today) and the planned manual controls.
 
 ## Which checks run?
 
@@ -75,7 +75,7 @@ These are goals, not measurements. For example, independent 4, 6 and 9 minute jo
 
 - Every PR checks issue links, title and target policy, [dependency changes](dependency-review.md), and API and migration compatibility against the last supported release and current base. Include changes introduced by a merge. Check the actual combined revision. Start independent jobs alongside units. Run changed-rule [mutations](test.md#mutation-testing) after their baseline. Full mutation campaigns run on schedule and for release candidates.
 - On development, build test packages for every target on code changes. Run the checks for the release stage on the integrated batch before main, then validate the exact main candidate. Only reuse artifacts with identical source revision, target, toolchain, configuration and checksum. A changed SHA needs its own results.
-- Reconcile the package manifest against [platform requirements](../reference/platform-support.md). Start with web/PWA WebAssembly, Android ARM64, Windows x86-64 and Linux x86-64 as AppImage. Add ARM64 for Windows and Linux by 0.8.0, and the server package once a hosted service exists. Flatpak, iOS and macOS join when their stage starts. Identify version, target, revision, digest, signing status, source, licences and install/upgrade evidence per item. Missing packages or unverified devices block publication only for the targets in the current stage.
+- Reconcile the package manifest against [platform requirements](../reference/platform-support.md). Start with web/PWA WebAssembly, Android ARM64, Windows x86-64 and Linux x86-64 as AppImage and Debian package. Add ARM64 for Windows and Linux by 0.8.0, and the server package once a hosted service exists. Flatpak, iOS and macOS join when their stage starts. Identify version, target, revision, digest, signing status, source, licences and install/upgrade evidence per item. Missing packages or unverified devices block publication only for the targets in the current stage.
 - Reject changes that break old requests, responses, sync events, permission defaults, persisted data or migrations without a reviewed transition. Test clean creation, upgrades from supported snapshots and rerunning interrupted migrations. Run previous and current clients against the candidate service and the candidate client against the previous service. Verify both binaries on expanded data and exercise rollback after new writes. Include offline clients returning with queued work. Prefer additive optional fields, tolerant readers and safe defaults. A necessary break needs a migration, deprecation window, minimum version, clear update prompt, preserved local data and an explicit cutover decision. Repeat the checks for every candidate.
 
 ## Enable checks in stages

@@ -12,7 +12,7 @@ workspace = true
 analytify-core.workspace = true
 analytify-platform.workspace = true
 analytify-sample.workspace = true
-analytify-spotify.workspace = true
+analytify-spotify = { workspace = true, optional = true }
 analytify-ui.workspace = true
 analytify-auth.workspace = true
 analytify-compare.workspace = true
@@ -27,5 +27,12 @@ serde_json.workspace = true
 
 [features]
 # Chosen by `dx build --web`. Without it `cargo test` runs the logic on any computer.
-default = []
+default = ["spotify"]
+# Everything has to work without this part, see `src/provider`.
+spotify = ["dep:analytify-spotify"]
 web = ["dioxus/web"]
+# Linux, Windows and macOS.
+desktop = ["dioxus/desktop", "native"]
+# Android.
+mobile = ["dioxus/mobile", "native"]
+native = ["analytify-platform/native", "analytify-spotify?/native"]

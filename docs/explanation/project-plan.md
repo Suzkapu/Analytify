@@ -131,5 +131,5 @@ Use [parallel builds](../how-to/build.md), [manual controls](../how-to/github-ac
 - Resolve the public provider tier, personal client ID model, exact registered callbacks and permitted historical uses before promising public access. Choose the [source for rankings and history](decisions/README.md#which-data-can-we-use) and settle league scoring separately.
 - Confirm how people sign in to the optional account. Check the capacity, availability and off-site backup of the existing server before step 6.
 - Confirm the published operator details, agreement wording, privacy notices, account evidence, retention and deletion windows before release.
-- Choose storage and integration libraries only after the platform checks and explicit stack decision. Validate the pairing threat model and service limits before enabling the shortcut.
+- Choose server storage and integration libraries only after the platform checks and explicit stack decision. Validate the pairing threat model and service limits before enabling the shortcut.
 - Validate the proposed layout widths, comparison fallback and genre weighting in the [interaction review](../how-to/interaction-checks.md). Treat the menu pictures as design references. Ship real controls and accessible text.

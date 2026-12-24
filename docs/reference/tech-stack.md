@@ -10,18 +10,25 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.
 - **QR codes:** plan for device linking and invitations. The library remains open.
 
-### Proposed for the web app
+### Proposed for the website and the apps
 
 These need approval with the pull request that adds them.
 
 | Library | Used for |
 | --- | --- |
 | `dioxus` | Interface, routing and web build |
-| `serde`, `serde_json` | Reading Spotify answers and saved preferences |
+| `serde`, `serde_json` | Reading Spotify answers, saved preferences, rankings, plays and exports |
 | `gloo-net` | Requests from the browser |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
-| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE) |
+| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files |
 | `qrcodegen` | QR code for invitations |
+| `reqwest` | Requests from the Linux and Android apps |
+| `tokio` | Waiting for the browser to come back in the apps |
+| `chrono`, `sys-locale`, `getrandom`, `dirs` | Local time, language, random numbers and the settings folder in the apps |
+| `webbrowser`, `arboard` | Opening the system browser and the clipboard on Linux |
+| `jni`, `ndk-context` | Clipboard, share menu and back button on Android |
+
+`MainActivity.kt` is a small Kotlin class. Android can only start such a class, everything else is Rust.
 
 The charts are drawn with RSX and CSS and need no library.
 
@@ -37,7 +44,8 @@ The charts are drawn with RSX and CSS and need no library.
 - **Caddy:** serve the website over HTTPS and forward requests to the optional backend when it is enabled. Caddy is infrastructure, not Analytify application code.
 - **systemd:** run the backend as a separate service on a systemd-based server.
 - **GitHub Actions:** run tests and build public-project releases.
-- **Repository checks:** use cargo-deny for licences and advisories from the first build and cargo-mutants once meaningful tests exist. Use lychee for links and typos for spelling.
 - **Testing:** use `cargo test`. `dioxus-test` was planned for some GUI tests. It is not published on crates.io, calls itself experimental and depends on a Dioxus 0.8 alpha (checked 22 December 2026). Review it again after a stable release or propose an alternative for approval. The browser automation and accessibility testing tools are not chosen yet.
+- **Checks on every push:** `cargo-deny` for licences and security warnings, `cargo-mutants` for the strength of the tests, `typos` for spelling and `lychee` for links. They only run on GitHub and are not part of the app.
+- **Dependabot:** proposes updates once a week.
 
-Notification providers and libraries still need to be evaluated. Storage and the HTTP client for a server are still open. The web app uses the [proposed libraries](#proposed-for-the-web-app).
+Notification providers and libraries still need to be evaluated. Rankings and plays are kept without a database library, see [how data is kept](../explanation/architecture.md#how-data-is-kept). Saving is not switched on yet, and what the server uses is still open.

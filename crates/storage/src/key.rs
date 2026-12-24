@@ -1,0 +1,102 @@
+//! Where a record is saved. The key is made of what the record is, so saving the same ranking or
+//! play again, from another device or a repeated import, always meets the first one.
+
+use crate::{PlayRecord, RankingRecord};
+use analytify_core::Date;
+use sha2::{Digest, Sha256};
+
+/// Keeps parts apart, whatever a source puts into its IDs.
+fn part(text: &str) -> String {
+    text.replace('%', "%25").replace('/', "%2F")
+}
+
+/// Sixteen digits that sort like the time, also before 1970.
+fn time(utc_ms: i64) -> String {
+    format!("{:016x}", (utc_ms as u64) ^ (1 << 63))
+}
+
+pub fn account(source: &str, id: &str) -> String {
+    format!("{}/{}/", part(source), part(id))
+}
+
+/// All rankings of one list and period. The day follows, then the time, the basis and a mark of
+/// the entries. Two lists can carry the same time if only their day is known.
+pub fn rankings(list: &str, period: &str) -> String {
+    format!("ranking/{list}/{period}/")
+}
+
+pub fn ranking(record: &RankingRecord) -> String {
+    let mut mark = Sha256::new();
+    for id in &record.entries {
+        mark.update(id);
+        mark.update([0]);
+    }
+    let mark: String = mark.finalize()[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!(
+        "{}{}/{}/{}/{mark}",
+        rankings(&record.list, &record.period),
+        record.at.day(),
+        time(record.at.utc_ms),
+        record.basis
+    )
+}
+
+/// The day of a key from `rankings`.
+pub fn day_of(key: &str) -> Option<&str> {
+    key.split('/').nth(3)
+}
+
+/// Every key that the same record can have. The local day of one moment differs by up to two days
+/// around the world, so a ranking saved elsewhere can stand under another day.
+pub fn twins(key: &str) -> Vec<String> {
+    let parts: Vec<_> = key.split('/').collect();
+    let ["ranking", list, period, day, rest @ ..] = parts.as_slice() else {
+        return vec![key.into()];
+    };
+    let Some(day) = Date::parse(day) else {
+        return vec![key.into()];
+    };
+    let rest = rest.join("/");
+    let days = (-2..=2).map(|distance| day.plus(distance));
+    days.map(|day| format!("{}{day}/{rest}", rankings(list, period)))
+        .collect()
+}
+
+pub const PLAYS: &str = "play/";
+pub const COVERAGE: &str = "coverage/play";
+pub const ITEMS: &str = "item/";
+pub const DELETED: &str = "deleted/";
+
+pub fn play(record: &PlayRecord) -> String {
+    format!("{PLAYS}{}/{}", time(record.at.utc_ms), part(&record.song))
+}
+
+pub fn item(kind: &str, id: &str) -> String {
+    format!("{ITEMS}{kind}/{}", part(id))
+}
+
+pub fn deleted(record: &str) -> String {
+    format!("{DELETED}{record}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_sort_across_1970() {
+        let times = [i64::MIN, -1, 0, 1, 1_778_747_400_123, i64::MAX].map(time);
+        assert!(times.is_sorted());
+        assert!(times.iter().all(|t| t.len() == 16));
+    }
+
+    #[test]
+    fn an_id_never_reaches_into_another_account() {
+        assert_ne!(account("spotify", "a/b"), account("spotify/a", "b"));
+        assert_ne!(account("spotify", "a%2Fb"), account("spotify", "a/b"));
+        assert_eq!(account("spotify", "a/b").matches('/').count(), 2);
+    }
+}

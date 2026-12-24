@@ -80,18 +80,36 @@ fn placeholder(seed: u32) -> Element {
 #[component]
 pub fn SearchField(label: String, value: String, oninput: EventHandler<String>) -> Element {
     let l = use_lang();
+    // Apps answer a key press a moment later than the website. Writing the text back into the
+    // field would then swallow quick typing, so the field is only replaced for a change from
+    // outside, such as clearing the search.
+    let mut typed = use_signal(|| value.clone());
+    let mut version = use_signal(|| 0);
+    use_effect(use_reactive!(|value| {
+        if *typed.peek() != value {
+            typed.set(value);
+            version += 1;
+        }
+    }));
     rsx! {
         div { class: "search",
             Symbol { icon: Icon::Search }
-            input {
-                r#type: "text",
-                inputmode: "search",
-                enterkeyhint: "search",
-                autocomplete: "off",
-                placeholder: "{label}",
-                "aria-label": "{label}",
-                value: "{value}",
-                oninput: move |event| oninput.call(event.value()),
+            // A key only replaces something inside a list.
+            for version in [version()] {
+                input {
+                    key: "{version}",
+                    r#type: "text",
+                    inputmode: "search",
+                    enterkeyhint: "search",
+                    autocomplete: "off",
+                    placeholder: "{label}",
+                    "aria-label": "{label}",
+                    initial_value: "{value}",
+                    oninput: move |event| {
+                        typed.set(event.value());
+                        oninput.call(event.value());
+                    },
+                }
             }
             if !value.is_empty() {
                 button {
@@ -258,6 +276,15 @@ pub fn MovementBadge(movement: Movement) -> Element {
             l.t(
                 "Neu, stand in der früheren Liste nicht",
                 "New, missing from the earlier list",
+            )
+            .to_string(),
+        ),
+        Movement::Unknown => (
+            "same",
+            "?".into(),
+            l.t(
+                "Nicht in der früheren Liste, die aber unvollständig sein kann",
+                "Not in the earlier list, which may be incomplete",
             )
             .to_string(),
         ),

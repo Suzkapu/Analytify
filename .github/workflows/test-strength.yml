@@ -1,0 +1,39 @@
+name: Test strength
+
+# Breaks every rule in the project once a week and lists what no test noticed. It only reports.
+on:
+  schedule:
+    - cron: "41 2 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Part ${{ matrix.part }} of 4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash tools/install-checks.sh cargo-mutants
+      - name: Break the rules
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          status=0
+          cargo mutants --shard "$((PART - 1))/4" --sharding round-robin --jobs 2 || status=$?
+          {
+            echo "### Changes no test noticed"
+            echo '```'
+            cat mutants.out/missed.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # 2 and 3 mean that some changes went unnoticed or took too long. Anything else is a real failure.
+          case $status in 0 | 2 | 3) ;; *) exit "$status" ;; esac
