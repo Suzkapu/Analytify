@@ -7,14 +7,14 @@
 3. Run `dx serve --web --package analytify-client` and open the address it prints.
 4. Choose the sample on the login screen to look around without an account.
 
-The website, the Linux app and the Android app are the same project. For the Linux app, install the [system libraries for Dioxus](https://dioxuslabs.com/learn/0.7/getting_started/) and run `dx serve --desktop --package analytify-client`. For Android, install the SDK and NDK through Android Studio and run `dx serve --android --package analytify-client`.
+The website and the apps for Linux, Windows and Android are the same project. For the Linux or Windows app, install the [system requirements of Dioxus](https://dioxuslabs.com/learn/0.7/getting_started/) and run `dx serve --desktop --package analytify-client`. For Android, install the SDK and NDK through Android Studio and run `dx serve --android --package analytify-client`.
 
 For Spotify, use the client ID of your own Spotify app. Register the address shown in the setup guide as its redirect URI. Each version of the app has its own:
 
 | App | Redirect URI |
 | --- | --- |
 | Website | `https://analytify.dynv6.net/callback` |
-| Linux | `http://127.0.0.1:43821/callback` |
+| Linux and Windows | `http://127.0.0.1:43821/callback` |
 | Android | `net.dynv6.analytify://callback` |
 | `dx serve --web` | The printed address with `127.0.0.1` and `/callback`. Spotify refuses `localhost`. |
  The client ID stays in this browser. There is no client secret.
@@ -55,11 +55,13 @@ The sample keeps friends, sharing, group comparisons, Song League and administra
 
 ## Publish the apps
 
-GitHub builds an AppImage, a Debian package and an ARM64 Android app on every push with code changes. It starts the AppImage and clicks through the Android app in an emulator. On `main` it then publishes them as a prerelease.
+GitHub builds an AppImage, a Debian package, a Windows installer and an ARM64 Android app on every push with code changes. It starts the AppImage, installs and uses the Windows app, and clicks through the Android app in an emulator. On `main` it then publishes them as a prerelease.
 
-The Android app needs the repository secret `ANDROID_SIGNING_KEY`, a private key followed by its certificate as PEM text. Without it, the release only contains the Linux packages. Keep a copy outside GitHub, because Android refuses updates signed with another key. For Obtainium, add `https://github.com/Suzkapu/Analytify` and include prereleases.
+The Android app needs the repository secret `ANDROID_SIGNING_KEY`, a private key followed by its certificate as PEM text. Without it, the release comes without the Android app. Keep a copy outside GitHub, because Android refuses updates signed with another key. For Obtainium, add `https://github.com/Suzkapu/Analytify` and include prereleases.
 
-On Android the Spotify sign-in stays in the app's private folder until you sign out. On Linux it ends with the app.
+On Android the Spotify sign-in stays in the app's private folder until you sign out. On Linux and Windows it ends with the app.
+
+The Windows installer is not signed, because that needs a paid certificate. Windows therefore warns about an unknown publisher. **More info** and then **Run anyway** starts it. The app installs for the current user and needs no administrator.
 
 ## Put it online
 
