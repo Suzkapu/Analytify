@@ -53,3 +53,4 @@
 .questions .panel-head + details { border-top: 0; }
 .questions summary { display: flex; align-items: center; gap: .85rem; min-height: 3.25rem; padding: .4rem 0; font-weight: 650; list-style: none; }
 .questions p { max-width: 62ch; padding: 0 0 .9rem 2.2rem; color: var(--quiet); }
+.licences { max-height: 70vh; overflow: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8em; }
