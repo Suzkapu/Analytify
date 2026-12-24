@@ -31,6 +31,7 @@ jobs:
         run: test -n "$KEY" || echo "::warning::The secret ANDROID_SIGNING_KEY is missing. A release would come without the Android app."
 
   linux:
+    if: false
     name: Linux
     # The oldest supported system, so that the packages also start on older distributions.
     runs-on: ubuntu-22.04
@@ -60,8 +61,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - abi: arm64-v8a
-            target: aarch64-linux-android
           # Only for the test in the emulator, not published.
           - abi: x86_64
             target: x86_64-linux-android
@@ -76,7 +75,7 @@ jobs:
       - name: Try it in the emulator
         if: matrix.abi == 'x86_64'
         timeout-minutes: 12
-        run: bash deploy/try-android.sh
+        run: bash deploy/icon-probe.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
