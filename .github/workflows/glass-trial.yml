@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - if: matrix.variant == 'development'
-        run: git checkout origin/development -- crates apps/client/assets apps/client/src apps/client/index.html apps/client/public
+        run: git checkout origin/development -- crates apps/client/assets apps/client/src apps/client/index.html apps/client/public apps/client/android
       - run: bash deploy/install-dx.sh
       - run: echo "$CSS" >> crates/ui/styles/collection.css
         env:
