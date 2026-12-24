@@ -1,0 +1,2 @@
+# Scripts and texts have the same line ends on every computer, also on Windows.
+* text=auto eol=lf
