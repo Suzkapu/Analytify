@@ -8,7 +8,8 @@ import androidx.activity.OnBackPressedCallback
 typealias BuildConfig = net.dynv6.analytify.BuildConfig
 
 // Android can only start a class like this one. It hands two things over to the Rust code: the
-// address the app was opened with and the back button.
+// address the app was opened with and the back button. The window library can draw into one window
+// per process and crashes in a second one, so a new window gets a new process.
 class MainActivity : WryActivity() {
     private var page: WebView? = null
 
@@ -19,6 +20,8 @@ class MainActivity : WryActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (used) startAgain()
+        used = true
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -30,5 +33,21 @@ class MainActivity : WryActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+    }
+
+    // Android replaces the window for changes that no app can handle itself, such as new system
+    // colours after a change of the wallpaper.
+    override fun onDestroy() {
+        if (isChangingConfigurations) startAgain()
+        super.onDestroy()
+    }
+
+    private fun startAgain() {
+        startActivity(Intent.makeRestartActivityTask(componentName))
+        Runtime.getRuntime().exit(0)
+    }
+
+    private companion object {
+        var used = false
     }
 }
