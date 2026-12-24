@@ -17,10 +17,9 @@ fn main() {
                 let changes = vec![put("a", "one".into()), put("b", "two".into())];
                 engine.commit(changes).await?;
             }
-            // The second change does not fit any more, so the first one must not stay either.
-            "fill" => {
-                let large = "x".repeat(20_000_000);
-                let changes = vec![put("a", "changed".into()), put("c", large)];
+            // The test lets the second change fail, so the first one must not stay either.
+            "refused" => {
+                let changes = vec![put("a", "changed".into()), put("full", "three".into())];
                 let failed = engine.commit(changes).await;
                 assert_eq!(failed, Err(StoreError::Blocked));
             }

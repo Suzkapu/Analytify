@@ -21,21 +21,31 @@ fn the_browser_keeps_data_like_every_other_place() {
     assert_eq!(step(&mut open(), "contract"), "done passed");
 }
 
+/// A full disk ends the whole transaction later, a value that cannot be saved is refused at once.
+/// Filling a real disk depends on what Chrome remembers about it, so the failure is made here.
 #[test]
 #[ignore = "requires Chrome and the storage example for the web"]
-fn saved_data_survives_a_reload_and_a_full_disk() {
-    let mut page = open();
-    // Chrome remembers for a while how much space is left, so the limit comes first.
-    let origin = page.site.origin.clone();
-    page.call(
-        "Storage.overrideQuotaForOrigin",
-        json!({"origin":origin,"quotaSize":5_000_000}),
-    );
-    assert_eq!(step(&mut page, "show"), "done");
-    assert_eq!(step(&mut page, "save"), "done a=one b=two");
-    assert_eq!(step(&mut page, "show"), "done a=one b=two");
-    assert_eq!(step(&mut page, "fill"), "done a=one b=two");
-    assert_eq!(step(&mut page, "show"), "done a=one b=two");
+fn saved_data_survives_a_reload_and_a_failed_change() {
+    for failure in ["this.transaction.abort()", "throw new Error('refused')"] {
+        let mut page = open();
+        let source = format!(
+            "const put = IDBObjectStore.prototype.put;
+            IDBObjectStore.prototype.put = function (value, key) {{
+                const request = put.call(this, value, key);
+                if (key === 'full') {failure};
+                return request;
+            }};"
+        );
+        page.call("Page.enable", json!({}));
+        page.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({"source":source}),
+        );
+        assert_eq!(step(&mut page, "show"), "done");
+        assert_eq!(step(&mut page, "save"), "done a=one b=two");
+        assert_eq!(step(&mut page, "refused"), "done a=one b=two");
+        assert_eq!(step(&mut page, "show"), "done a=one b=two");
+    }
 }
 
 #[test]
