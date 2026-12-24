@@ -1,24 +1,25 @@
-use crate::{Ownership, PlaylistsState, Sort, arrange};
+use crate::{Arrangement, Ownership, PlaylistsState, Sort, arrange};
 use analytify_core::Playlist;
 use analytify_ui::{
     Check, Chip, Collection, Cover, Feature, Icon, Language, LoadState, Notice, PageHead, Popover,
-    SearchField, Segmented, Steps, Symbol, shift, use_load, use_ui,
+    RefreshButton, SearchField, Steps, Symbol, shift, use_load, use_ui,
 };
 use dioxus::prelude::*;
 
 fn ownership(o: Ownership, l: Language) -> &'static str {
     match o {
-        Ownership::Mine => l.t("Von mir", "Mine"),
+        Ownership::Mine => l.t("Meine Playlists", "My playlists"),
         Ownership::Saved => l.t("Von anderen gespeichert", "Saved from others"),
         Ownership::Shared => l.t("Mit mir geteilt", "Shared with me"),
     }
 }
 
-fn sort_name(sort: Sort, l: Language) -> &'static str {
-    match sort {
-        Sort::Custom => l.t("Eigene Reihenfolge", "Custom order"),
-        Sort::Name => "Name",
-        Sort::Count => l.t("Anzahl Songs", "Song count"),
+/// The full name inside the menu.
+fn arrangement_name(a: Arrangement, l: Language) -> String {
+    match a.sort {
+        Sort::Custom => l.t("Eigene Reihenfolge", "Custom order").to_string(),
+        Sort::Name => format!("Name {}", a.short(l)),
+        Sort::Count => a.short(l).to_string(),
     }
 }
 
@@ -30,14 +31,14 @@ pub fn LibraryScreen() -> Element {
     let playlists = use_load(|| (), |source, ()| source.playlists());
     let mut prefs = ui.prefs;
     let mut filter = use_signal(|| false);
-    let sorting = use_signal(|| false);
+    let mut sorting = use_signal(|| false);
     let mut arranging = use_signal(|| false);
     let data = playlists.data.read();
     let all: &[Playlist] = data.as_deref().unwrap_or_default();
     let owners = (state.owners)();
     let query = (state.query)();
-    let sort = (state.sort)();
-    let descending = (state.descending)();
+    let arrangement = (state.arrangement)();
+    let Arrangement { sort, descending } = arrangement;
     let filtered = !owners.is_empty() || !query.trim().is_empty();
     let found = arrange(
         all,
@@ -47,22 +48,29 @@ pub fn LibraryScreen() -> Element {
         descending,
         &prefs.read().playlist_order,
     );
-    let note = data.is_some().then(|| {
+    let (liked, found): (Vec<_>, Vec<_>) = found.into_iter().partition(|p| p.favourites);
+    let nothing = data.is_some() && liked.is_empty() && found.is_empty();
+    let count = data.is_some().then(|| {
+        let playlists = all.iter().filter(|p| !p.favourites).count();
         let total = l.count(
-            all.len(),
+            playlists,
             ("Playlist", "Playlists"),
             ("playlist", "playlists"),
         );
         match (filtered, l) {
             (false, _) => total,
-            (true, Language::De) => format!("{} von {total}", found.len()),
-            (true, Language::En) => format!("{} of {total}", found.len()),
+            (true, Language::De) => format!("{} von {playlists}", found.len()),
+            (true, Language::En) => format!("{} of {playlists}", found.len()),
         }
     });
+    let filter_name = match owners[..] {
+        [] => l.t("Alle Playlists", "All playlists").to_string(),
+        [owner] => ownership(owner, l).to_string(),
+        _ => l.count(owners.len(), ("Filter", "Filter"), ("filter", "filters")),
+    };
     // Moving entries only makes sense while the whole list is visible in its own order.
     let movable = arranging() && sort == Sort::Custom && !filtered;
     let ids: Vec<_> = found.iter().map(|p| p.id.clone()).collect();
-    let fixed = found.iter().filter(|p| p.favourites).count();
     let last = found.len();
     let mut move_entry = move |index: usize, down: bool, mut ids: Vec<String>| {
         let before = prefs.peek().playlist_order.clone();
@@ -75,19 +83,25 @@ pub fn LibraryScreen() -> Element {
     };
 
     rsx! {
-        PageHead { feature: Feature::Playlists, note: note.unwrap_or_default(),
-            button { r#type: "button", onclick: move |_| playlists.retry(),
-                Symbol { icon: Icon::Refresh }
-                {l.t("Aktualisieren", "Refresh")}
+        PageHead { feature: Feature::Playlists,
+            RefreshButton { onclick: move |()| playlists.retry() }
+        }
+        for playlist in liked {
+            Link { key: "{playlist.id}", class: "liked panel", to: "/playlists/{playlist.id}",
+                span { class: "liked-mark", Symbol { icon: Icon::Heart } }
+                strong { class: "grow", {l.playlist(&playlist)} }
+                if let Some(count) = playlist.count {
+                    small { class: "numbers", {l.songs(count as usize)} }
+                }
+                Symbol { icon: Icon::Forward }
             }
         }
-        div { class: "toolbar",
+        div { class: "toolbar library-bar",
             Popover {
                 class: "start",
                 title: l.t("Wem gehört die Playlist?", "Whose playlist is it?"),
-                icon: Icon::User,
-                text: "Filter",
-                badge: owners.len(),
+                icon: Icon::Down,
+                text: filter_name,
                 open: filter,
                 div {
                     for owner in Ownership::ALL {
@@ -111,19 +125,34 @@ pub fn LibraryScreen() -> Element {
                     {l.t("Fertig", "Done")}
                 }
             }
+            small { class: "grow numbers", role: "status", {count.unwrap_or_default()} }
+            if movable {
+                button { class: "primary", r#type: "button", onclick: move |_| arranging.set(false),
+                    {l.t("Reihenfolge fertig", "Finish arranging")}
+                }
+            }
             Popover {
-                class: "start",
-                title: l.t("Sortieren", "Sort"),
-                icon: if descending && sort != Sort::Custom { Icon::Down } else { Icon::Up },
-                text: sort_name(sort, l),
+                title: l.t("Sortieren nach", "Sort by"),
+                icon: Icon::Sort,
+                text: arrangement.short(l),
                 open: sorting,
                 div {
-                    for option in [Sort::Custom, Sort::Name, Sort::Count] {
+                    for option in Arrangement::ALL {
                         Check {
                             key: "{option:?}",
-                            checked: option == sort,
-                            onclick: move |()| state.sort.set(option),
-                            {sort_name(option, l)}
+                            checked: option == arrangement,
+                            onclick: move |()| {
+                                sorting.set(false);
+                                if option == arrangement {
+                                    return;
+                                }
+                                state.arrangement.set(option);
+                                ui.say_with_undo(
+                                    l.t("Sortierung geändert", "Order changed"),
+                                    Callback::new(move |()| state.arrangement.set(arrangement)),
+                                );
+                            },
+                            {arrangement_name(option, l)}
                         }
                     }
                 }
@@ -132,7 +161,10 @@ pub fn LibraryScreen() -> Element {
                         r#type: "button",
                         disabled: filtered,
                         "aria-pressed": arranging(),
-                        onclick: move |_| arranging.toggle(),
+                        onclick: move |_| {
+                            arranging.toggle();
+                            sorting.set(false);
+                        },
                         if arranging() {
                             {l.t("Reihenfolge fertig", "Finish arranging")}
                         } else {
@@ -144,18 +176,13 @@ pub fn LibraryScreen() -> Element {
                             {l.t("Entferne zuerst Suche und Filter.", "Clear search and filters first.")}
                         }
                     }
-                } else {
-                    Segmented {
-                        label: l.t("Richtung", "Direction"),
-                        options: vec![
-                            (false, l.t("Aufsteigend", "Ascending").to_string()),
-                            (true, l.t("Absteigend", "Descending").to_string()),
-                        ],
-                        value: descending,
-                        onchange: move |down| state.descending.set(down),
-                    }
                 }
             }
+        }
+        SearchField {
+            label: l.t("Playlist suchen", "Search playlists"),
+            value: query,
+            oninput: move |text| state.query.set(text),
             for owner in owners.iter().copied() {
                 Chip {
                     key: "{owner:?}",
@@ -164,19 +191,9 @@ pub fn LibraryScreen() -> Element {
                     onremove: move |()| state.owners.write().retain(|o| *o != owner),
                 }
             }
-            if movable {
-                button { class: "primary", r#type: "button", onclick: move |_| arranging.set(false),
-                    {l.t("Reihenfolge fertig", "Finish arranging")}
-                }
-            }
-            SearchField {
-                label: l.t("Playlist suchen", "Search playlists"),
-                value: query,
-                oninput: move |text| state.query.set(text),
-            }
         }
         LoadState { of: playlists }
-        if data.is_some() && found.is_empty() {
+        if nothing {
             Notice {
                 title: if filtered {
                     l.t("Keine Playlist passt dazu", "No playlist matches")
@@ -190,6 +207,7 @@ pub fn LibraryScreen() -> Element {
                 }
             }
         }
+        if last > 0 {
         Collection { feature: Feature::Playlists,
             for (index , playlist) in found.into_iter().enumerate() {
                 li { key: "{playlist.id}", class: "item",
@@ -203,23 +221,18 @@ pub fn LibraryScreen() -> Element {
                         small { {l.owner(&playlist.owner)} }
                     }
                     span { class: "aside",
-                        if playlist.favourites {
-                            span { class: "accent", title: l.t("Immer oben", "Always on top"),
-                                Symbol { icon: Icon::Pin }
-                            }
-                        }
                         small { class: "numbers",
                             match playlist.count {
                                 Some(count) => l.songs(count as usize),
                                 None => l.t("Anzahl unbekannt", "Count unknown").to_string(),
                             }
                         }
-                        if movable && !playlist.favourites {
+                        if movable {
                             Steps {
                                 name: l.playlist(&playlist),
                                 up: l.t("nach vorne", "move up"),
                                 down: l.t("nach hinten", "move down"),
-                                first: index == fixed,
+                                first: index == 0,
                                 last: index + 1 == last,
                                 onmove: {
                                     let ids = ids.clone();
@@ -231,5 +244,35 @@ pub fn LibraryScreen() -> Element {
                 }
             }
         }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn owners_are_named_from_the_view_of_the_listener() {
+        let names = Ownership::ALL.map(|o| ownership(o, Language::En));
+        assert_eq!(
+            names,
+            ["My playlists", "Saved from others", "Shared with me"]
+        );
+    }
+
+    #[test]
+    fn the_menu_names_every_order_in_full() {
+        let names = Arrangement::ALL.map(|a| arrangement_name(a, Language::En));
+        assert_eq!(
+            names,
+            [
+                "Custom order",
+                "Name A–Z",
+                "Name Z–A",
+                "Most songs",
+                "Fewest songs"
+            ]
+        );
     }
 }

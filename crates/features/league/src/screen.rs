@@ -7,7 +7,7 @@ use crate::{
 };
 use analytify_core::Date;
 use analytify_ui::{
-    Collection, Cover, Dialog, Feature, Icon, Language, Notice, PageHead, Symbol, use_ui,
+    Collection, Cover, Dialog, Feature, Icon, Language, Notice, PageHead, PanelHead, Symbol, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -47,13 +47,14 @@ pub fn LeagueScreen(open: bool, invite_link: String) -> Element {
     let is_favourite = league
         .as_ref()
         .is_some_and(|l| favourite.as_ref() == Some(&l.id));
-    let joined = state.joined();
+    let has_league = league.is_some();
+    let mut others = state.joined();
+    others.retain(|other| league.as_ref().is_some_and(|l| l.id != other.id));
     let star_id = league.as_ref().map(|l| l.id.clone());
 
     rsx! {
         PageHead {
             feature: Feature::League,
-            note: league.as_ref().map(|l| l.name.clone()).unwrap_or_default(),
             if let Some(id) = star_id {
                 button {
                     class: if is_favourite { "icon-button accent" } else { "icon-button" },
@@ -77,9 +78,6 @@ pub fn LeagueScreen(open: bool, invite_link: String) -> Element {
                 ),
             }
         }
-        for invitation in invitations {
-            Invitation { key: "{invitation.id}", league: invitation, today, open }
-        }
         if let Some(league) = league {
             Week {
                 league: league.clone(),
@@ -93,27 +91,17 @@ pub fn LeagueScreen(open: bool, invite_link: String) -> Element {
                     today,
                     onpoints: move |pick| dialog.set(Some(Open::Points(pick))),
                 }
-                section { class: "stack tight",
-                    h2 { {l.t("Wer führt?", "Who is ahead?")} }
-                    Podium { league: league.clone(), today, onopen: move |()| dialog.set(Some(Open::Table)) }
-                }
-            }
-            div { class: "toolbar",
-                label { class: "league-choice",
-                    span { {l.t("Liga", "League")} }
-                    select {
-                        value: "{league.id}",
-                        onchange: move |event| state.current.set(Some(event.value())),
-                        for option in joined {
-                            option { key: "{option.id}", value: "{option.id}", selected: option.id == league.id, "{option.name}" }
+                section { class: "panel standings",
+                    PanelHead { title: l.t("Bestenliste", "Standings"),
+                        button {
+                            class: "plain quiet",
+                            r#type: "button",
+                            onclick: move |_| dialog.set(Some(Open::Table)),
+                            {l.t("Alle Plätze", "All places")}
+                            Symbol { icon: Icon::ArrowOut }
                         }
                     }
-                }
-                button { r#type: "button", onclick: move |_| dialog.set(Some(Open::Manage)),
-                    {l.t("Mitglieder und Regeln", "Members and rules")}
-                }
-                button { r#type: "button", disabled: !open, onclick: move |_| dialog.set(Some(Open::Create)),
-                    {l.t("Neue Liga", "New league")}
+                    Podium { league: league.clone(), today }
                 }
             }
             match dialog() {
@@ -153,6 +141,36 @@ pub fn LeagueScreen(open: bool, invite_link: String) -> Element {
                 }
             }
         }
+        if !others.is_empty() || !invitations.is_empty() {
+            section { class: "panel more-leagues",
+                PanelHead { title: l.t("Weitere Ligen", "Other leagues") }
+                for other in others {
+                    button {
+                        key: "{other.id}",
+                        class: "league-row",
+                        r#type: "button",
+                        onclick: move |_| state.current.set(Some(other.id.clone())),
+                        Symbol { icon: Icon::League }
+                        strong { class: "grow", "{other.name}" }
+                        Symbol { icon: Icon::Forward }
+                    }
+                }
+                for invitation in invitations {
+                    Invitation { key: "{invitation.id}", league: invitation, today, open }
+                }
+            }
+        }
+        if has_league {
+            div { class: "actions",
+                button { r#type: "button", disabled: !open, onclick: move |_| dialog.set(Some(Open::Create)),
+                    Symbol { icon: Icon::Plus }
+                    {l.t("Neue Liga", "New league")}
+                }
+                button { r#type: "button", onclick: move |_| dialog.set(Some(Open::Manage)),
+                    {l.t("Mitglieder und Regeln", "Members and rules")}
+                }
+            }
+        }
         if dialog() == Some(Open::Create) {
             Create { onclose: move |()| dialog.set(None) }
         }
@@ -177,8 +195,15 @@ fn Invitation(league: League, today: Date, open: bool) -> Element {
         .unwrap_or_default();
     let (join, decline) = (league.id.clone(), league.id.clone());
     rsx! {
-        details { class: "panel invitation",
-            summary { {l.t("Einladung in", "Invitation to")} " {league.name}" }
+        details { class: "invitation",
+            summary { class: "league-row",
+                Symbol { icon: Icon::Mail }
+                span { class: "grow",
+                    strong { "{league.name}" }
+                    small { {l.t("Einladung", "Invitation")} }
+                }
+                span { class: "badge", "1" }
+            }
             p { {l.t("Dabei sind: ", "Members: ")} {names.join(", ")} }
             ul { class: "bullets",
                 li {
@@ -234,13 +259,20 @@ fn Invitation(league: League, today: Date, open: bool) -> Element {
 #[component]
 fn Week(league: League, today: Date, open: bool, onpick: EventHandler<()>) -> Element {
     let l = use_ui().language();
-    let round = round_start(today);
-    let next = round.plus(7);
+    let next = round_start(today).plus(7);
     let left = next.days_since(today) as usize;
     rsx! {
         section { class: "panel week-head",
             div { class: "grow",
-                small { {l.t("Woche ab", "Week from")} " {l.day(round)}" }
+                h2 { "{league.name} · {l.t(\"Diese Woche\", \"This week\")}" }
+                small {
+                    {l.t("Neue Runde", "New round")}
+                    " {l.weekday(next.weekday()).chars().take(2).collect::<String>()}, 00:00"
+                    " ({league.zone})"
+                    if left == 1 {
+                        " · {l.t(\"morgen\", \"tomorrow\")}"
+                    }
+                }
                 if let Some(pick) = league.my_pick(today) {
                     div { class: "my-pick",
                         Cover {
@@ -254,21 +286,13 @@ fn Week(league: League, today: Date, open: bool, onpick: EventHandler<()>) -> El
                         }
                     }
                 } else if league.closed {
-                    h2 { {l.t("Diese Liga ist geschlossen", "This league is closed")} }
-                } else {
-                    h2 { {l.t("Dein Pick fehlt noch", "You have not picked yet")} }
-                }
-                p {
-                    {l.t("Nächster Reset", "Next reset")}
-                    " {l.weekday_and_day(next)}, 00:00 ({league.zone}). "
-                    if left == 1 {
-                        {l.t("Das ist morgen.", "That is tomorrow.")}
-                    }
+                    p { {l.t("Diese Liga ist geschlossen", "This league is closed")} }
                 }
             }
             if league.my_pick(today).is_none() && !league.closed {
                 button { class: "primary", r#type: "button", disabled: !open, onclick: move |_| onpick.call(()),
-                    {l.t("Song wählen", "Choose a song")}
+                    Symbol { icon: Icon::Music }
+                    {l.t("Song auswählen", "Choose a song")}
                 }
             }
         }
@@ -280,8 +304,12 @@ fn Recommendations(league: League, today: Date, onpoints: EventHandler<Pick>) ->
     let l = use_ui().language();
     let picks = league.active_picks(today);
     rsx! {
-        section { class: "stack tight",
-            h2 { {l.t("Hör mal rein", "Give these a listen")} }
+        section { class: "panel recommendations",
+            PanelHead { title: l.t("Empfehlungen", "Recommendations"),
+                if !picks.is_empty() {
+                    small { "{picks.len()} {l.t(\"aktiv\", \"active\")}" }
+                }
+            }
             if picks.is_empty() {
                 Notice {
                     title: l.t("Noch keine Empfehlungen", "No recommendations yet"),

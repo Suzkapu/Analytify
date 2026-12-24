@@ -1,3 +1,6 @@
+.liked { display: flex; align-items: center; gap: .85rem; padding: .7rem 1rem; color: var(--text); text-decoration: none; }
+.liked-mark { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--fill); color: var(--on-fill); }
+@media (hover: hover) { .liked:hover { border-color: var(--accent); } }
 .playlist-head > .cover { width: 5.5rem; }
 .contents .item.active::before { display: none; }
 .tiles.contents .item.active { grid-column: 1/-1; flex-direction: row; flex-wrap: wrap; align-items: center; }
@@ -18,6 +21,6 @@
 .count-bar { display: block; height: .5rem; margin-top: .3rem; border-radius: 1rem; background: var(--raised); overflow: hidden; }
 .count-bar > * { display: block; height: 100%; background: var(--accent); }
 .records { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
-.record { display: flex; align-items: center; gap: .9rem; padding: .75rem; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
+.record { display: flex; align-items: center; gap: .9rem; padding: .75rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 .record .cover { width: 4.25rem; }
 .record .grow > * { display: block; }

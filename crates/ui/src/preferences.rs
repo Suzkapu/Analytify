@@ -20,9 +20,9 @@ impl Feature {
         Self::Stats,
         Self::History,
         Self::Playlists,
-        Self::Compare,
         Self::Friends,
         Self::Sharing,
+        Self::Compare,
         Self::League,
     ];
 
@@ -35,6 +35,15 @@ impl Feature {
             Self::Friends => l.t("Freunde", "Friends"),
             Self::Sharing => l.t("Freigaben", "Sharing"),
             Self::League => "Song League",
+        }
+    }
+
+    /// The heading of the page. The navigation uses the shorter name.
+    pub fn title(self, l: Language) -> &'static str {
+        match self {
+            Self::History => l.t("Hörverlauf", "Listening history"),
+            Self::Compare => l.t("Playlists vergleichen", "Compare playlists"),
+            _ => self.name(l),
         }
     }
 
@@ -427,6 +436,18 @@ mod tests {
         assert!(!prefs.event_on("friends.accepted"));
         assert!(prefs.event_on("friends.request"));
         assert!(!prefs.is_muted(Feature::Friends));
+    }
+
+    #[test]
+    fn headings_say_more_than_the_navigation_only_where_it_is_short() {
+        let differ: Vec<_> = Feature::ALL
+            .into_iter()
+            .filter(|f| f.title(Language::En) != f.name(Language::En))
+            .map(|f| f.title(Language::En))
+            .collect();
+        assert_eq!(differ.len(), 2);
+        assert!(differ.contains(&"Listening history"));
+        assert!(differ.contains(&"Compare playlists"));
     }
 
     #[test]

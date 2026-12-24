@@ -1,8 +1,8 @@
 use crate::{Person, SocialState};
-use analytify_core::{Art, matches};
+use analytify_core::matches;
 use analytify_ui::{
-    Collection, Confirm, Cover, Dialog, Feature, Icon, InviteLink, Language, Notice, PageHead,
-    Popover, SearchField, Switch, use_ui,
+    Collection, Confirm, Dialog, Feature, Icon, InviteLink, Language, Notice, PageHead, PanelHead,
+    Popover, SearchField, Switch, Symbol, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -38,88 +38,68 @@ pub fn FriendsScreen(
         .collect();
     let has_requests = !data.incoming.is_empty() || !data.sent.is_empty();
     rsx! {
-        PageHead {
-            feature: Feature::Friends,
-            note: l.count(data.friends.len(), ("Freund", "Freunde"), ("friend", "friends")),
-            Popover {
-                title: l.t("Freund hinzufügen", "Add a friend"),
-                icon: Icon::Plus,
-                text: l.t("Hinzufügen", "Add friend"),
-                open: inviting,
-                p {
-                    {l.t(
-                        "Eine Person kann den Code einmal verwenden. Danach bestätigst du die Anfrage.",
-                        "One person can use the code once. You then confirm their request.",
-                    )}
-                }
-                InviteLink {
-                    title: l.t("Vergleichen wir unsere Musik in Analytify?", "Want to compare our music in Analytify?"),
-                    link: "{invite_link}/friends?invite=sample-{invite}",
-                }
-                p { class: "note",
-                    {l.t("Beispiel: Der Link lädt noch niemanden ein.", "Sample: the link does not invite anyone yet.")}
-                }
-                button {
-                    r#type: "button",
-                    onclick: move |_| {
-                        invite += 1;
-                        inviting.set(false);
-                        ui.say(l.t("Einladung zurückgezogen", "Invitation cancelled"));
-                    },
-                    {l.t("Einladung zurückziehen", "Cancel invitation")}
-                }
-            }
-        }
+        PageHead { feature: Feature::Friends }
         div { class: if has_requests { "beside" } else { "stack" },
             if has_requests {
-                div { class: "stack",
+                section { class: "panel requests",
                     if !data.incoming.is_empty() {
-                        section { class: "stack tight",
-                            h2 { {l.t("Anfragen an dich", "Requests for you")} }
-                            for person in data.incoming.iter().cloned() {
-                                div { key: "{person.id}", class: "panel decision",
+                        PanelHead {
+                            title: if data.incoming.len() == 1 {
+                                l.t("Offene Anfrage", "Pending request")
+                            } else {
+                                l.t("Offene Anfragen", "Pending requests")
+                            },
+                            count: data.incoming.len(),
+                        }
+                        for person in data.incoming.iter().cloned() {
+                            div { key: "{person.id}", class: "request",
+                                div { class: "line",
                                     Face { person: person.clone() }
                                     strong { class: "grow", "{person.name}" }
-                                    div { class: "actions",
-                                        button {
-                                            class: "primary",
-                                            r#type: "button",
-                                            onclick: {
-                                                let id = person.id.clone();
-                                                move |_| social.write().answer_request(&id, true)
-                                            },
-                                            {l.t("Annehmen", "Accept")}
-                                        }
-                                        button {
-                                            r#type: "button",
-                                            onclick: {
-                                                let id = person.id.clone();
-                                                move |_| social.write().answer_request(&id, false)
-                                            },
-                                            {l.t("Ablehnen", "Decline")}
-                                        }
-                                        button {
-                                            class: "plain",
-                                            r#type: "button",
-                                            onclick: move |_| asking.set(Some(Asking::Block(person.clone()))),
-                                            {l.t("Blockieren", "Block")}
-                                        }
+                                    button {
+                                        class: "plain quiet",
+                                        r#type: "button",
+                                        onclick: {
+                                            let person = person.clone();
+                                            move |_| asking.set(Some(Asking::Block(person.clone())))
+                                        },
+                                        {l.t("Blockieren", "Block")}
+                                    }
+                                }
+                                div { class: "reply",
+                                    button {
+                                        class: "primary",
+                                        r#type: "button",
+                                        onclick: {
+                                            let id = person.id.clone();
+                                            move |_| social.write().answer_request(&id, true)
+                                        },
+                                        {l.t("Annehmen", "Accept")}
+                                    }
+                                    button {
+                                        r#type: "button",
+                                        onclick: move |_| social.write().answer_request(&person.id, false),
+                                        {l.t("Ablehnen", "Decline")}
                                     }
                                 }
                             }
-                            p { class: "note",
-                                {l.t(
-                                    "Annehmen teilt noch nichts. Freigaben entscheidest du einzeln.",
-                                    "Accepting shares nothing yet. You decide about each share.",
-                                )}
-                            }
+                        }
+                        p { class: "note",
+                            {l.t(
+                                "Annehmen teilt noch nichts. Freigaben entscheidest du einzeln.",
+                                "Accepting shares nothing yet. You decide about each share.",
+                            )}
                         }
                     }
                     if !data.sent.is_empty() {
-                        section { class: "stack tight",
-                            h2 { {l.t("Gesendet", "Sent")} }
+                        details { class: "sent",
+                            summary {
+                                Symbol { icon: Icon::Send }
+                                span { class: "grow", {l.t("Gesendete Einladungen", "Sent invitations")} }
+                                span { class: "count", "{data.sent.len()}" }
+                            }
                             for person in data.sent.iter().cloned() {
-                                div { key: "{person.id}", class: "panel decision",
+                                div { key: "{person.id}", class: "line",
                                     Face { person: person.clone() }
                                     span { class: "grow",
                                         strong { "{person.name}" }
@@ -136,7 +116,37 @@ pub fn FriendsScreen(
                     }
                 }
             }
-            div { class: "stack",
+            section { class: "panel stack contacts",
+                PanelHead { title: Feature::Friends.name(l), count: data.friends.len(),
+                    Popover {
+                        title: l.t("Freund hinzufügen", "Add a friend"),
+                        icon: Icon::UserPlus,
+                        text: l.t("Freund hinzufügen", "Add friend"),
+                        open: inviting,
+                        p {
+                            {l.t(
+                                "Eine Person kann den Code einmal verwenden. Danach bestätigst du die Anfrage.",
+                                "One person can use the code once. You then confirm their request.",
+                            )}
+                        }
+                        InviteLink {
+                            title: l.t("Vergleichen wir unsere Musik in Analytify?", "Want to compare our music in Analytify?"),
+                            link: "{invite_link}/friends?invite=sample-{invite}",
+                        }
+                        p { class: "note",
+                            {l.t("Beispiel: Der Link lädt noch niemanden ein.", "Sample: the link does not invite anyone yet.")}
+                        }
+                        button {
+                            r#type: "button",
+                            onclick: move |_| {
+                                invite += 1;
+                                inviting.set(false);
+                                ui.say(l.t("Einladung zurückgezogen", "Invitation cancelled"));
+                            },
+                            {l.t("Einladung zurückziehen", "Cancel invitation")}
+                        }
+                    }
+                }
                 if data.friends.is_empty() {
                     Notice {
                         title: l.t("Noch keine Freunde hier", "No friends here yet"),
@@ -144,9 +154,6 @@ pub fn FriendsScreen(
                             "Teile deinen Link, um jemanden einzuladen.",
                             "Share your link to invite someone.",
                         ),
-                        button { class: "primary", r#type: "button", onclick: move |_| inviting.set(true),
-                            {l.t("Freund hinzufügen", "Add a friend")}
-                        }
                     }
                 } else {
                     SearchField {
@@ -189,7 +196,7 @@ pub fn FriendsScreen(
                     }
                 }
                 if !data.blocked.is_empty() {
-                    details { class: "panel",
+                    details {
                         summary { {l.t("Blockiert", "Blocked")} " ({data.blocked.len()})" }
                         for person in data.blocked.iter().cloned() {
                             div { key: "{person.id}", class: "line between",
@@ -218,11 +225,13 @@ fn shares_text(count: usize, l: Language) -> String {
     }
 }
 
-/// People have no picture here, so everyone gets a drawn one.
+/// People have no picture here, so everyone gets their initial.
 #[component]
 pub fn Face(person: Person) -> Element {
     rsx! {
-        Cover { art: Art::from_text(&person.id), name: person.name, url: None, round: true }
+        span { class: "face", "aria-hidden": "true",
+            {person.name.chars().take(1).flat_map(char::to_uppercase).collect::<String>()}
+        }
     }
 }
 
@@ -359,7 +368,7 @@ fn Question(
                         onclick: move |_| {
                             onreport.call((person.name.clone(), text()));
                             onclose.call(());
-                            ui.say(l.t("Beispiel: Die Meldung liegt jetzt unter Administration.", "Sample: the report is now in Administration."));
+                            ui.say(l.t("Beispiel: Die Meldung liegt jetzt unter Admin-Einstellungen.", "Sample: the report is now in Administration."));
                         },
                         {l.t("Melden", "Send report")}
                     }

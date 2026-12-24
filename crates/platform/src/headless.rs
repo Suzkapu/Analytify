@@ -2,15 +2,29 @@
 
 use crate::{Handover, StorageBlocked, Store};
 use analytify_core::{Date, Moment};
+use std::{cell::RefCell, collections::BTreeMap};
 
-pub fn read(_: Store, _: &str) -> Option<String> {
-    None
+thread_local! {
+    /// Every test runs on its own thread and therefore starts with an empty device.
+    static SAVED: RefCell<BTreeMap<String, String>> = const { RefCell::new(BTreeMap::new()) };
 }
-pub fn write(_: Store, _: &str, _: &str) -> Result<(), StorageBlocked> {
-    Err(StorageBlocked)
+
+fn place(store: Store, key: &str) -> String {
+    format!("{store:?}/{key}")
 }
-pub fn remove(_: Store, _: &str) {}
-pub fn clear_all() {}
+pub fn read(store: Store, key: &str) -> Option<String> {
+    SAVED.with_borrow(|saved| saved.get(&place(store, key)).cloned())
+}
+pub fn write(store: Store, key: &str, value: &str) -> Result<(), StorageBlocked> {
+    SAVED.with_borrow_mut(|saved| saved.insert(place(store, key), value.into()));
+    Ok(())
+}
+pub fn remove(store: Store, key: &str) {
+    SAVED.with_borrow_mut(|saved| saved.remove(&place(store, key)));
+}
+pub fn clear_all() {
+    SAVED.with_borrow_mut(BTreeMap::clear);
+}
 pub async fn copy_text(_: &str) -> bool {
     false
 }

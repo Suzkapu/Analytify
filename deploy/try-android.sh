@@ -71,6 +71,7 @@ report() {
   picture last
   echo "Texts on the screen:"
   adb shell cat /sdcard/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
+  adb logcat -b events -d | grep wm_relaunch | tail -5 || true
   adb logcat -d | grep -E "$app|FATAL|panicked|chromium|E AndroidRuntime| $(adb shell pidof "$app" || echo none) " | tail -80 | cut -c1-300
 }
 trap report ERR
@@ -115,6 +116,14 @@ sample=$(find_text "Try it with sample data")
 adb shell input tap $sample
 find_text "Aurora, Slowly"
 picture stats
+
+# A changed setting of the phone reaches the running app and does not restart its window.
+running=$(adb shell pidof "$app")
+adb shell settings put secure font_weight_adjustment 300
+sleep 3
+find_text "Aurora, Slowly"
+test "$(adb shell pidof "$app")" = "$running"
+adb shell settings delete secure font_weight_adjustment
 
 # Back goes one page back, and the choice survives a restart.
 adb shell input tap $(find_text "History")
