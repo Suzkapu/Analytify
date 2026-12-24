@@ -32,7 +32,7 @@ arboard = { version = "3", default-features = false, features = ["wayland-data-c
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dioxus = { version = "0.7.9", default-features = false, features = ["macro", "html", "signals", "hooks", "router", "document", "mounted"] }
-dirs = "6"
+dirs = "7"
 getrandom = "0.3"
 gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
 jni = "0.21"
