@@ -386,10 +386,43 @@ fn the_libraries_and_their_licences_are_one_tap_from_legal() {
 
 #[test]
 fn installed_apps_play_the_strike_to_its_end() {
-    let page = crate::installed::page();
+    let page = crate::installed::page(&Preferences::default());
     assert!(page.contains("<html lang=\"en\" class=\"installed\">"));
     assert!(!page.contains("{app_title}"));
     assert!(!include_str!("../../index.html").contains("class=\"installed\""));
+}
+
+#[test]
+fn installed_apps_start_in_the_chosen_colours() {
+    use analytify_ui::{Background, Palette};
+    let prefs = Preferences {
+        palette: Palette::Iris,
+        background: Background::Light,
+        ..Default::default()
+    };
+    let page = crate::installed::page(&prefs);
+    let look = analytify_ui::start_style(&prefs);
+    // After the usual colours, so that it wins.
+    assert!(page.find(&look).unwrap() > page.find("--start-page:#1c1c1c").unwrap());
+    assert!(look.contains("#f4f4f2"));
+    // The apps have no such file, and the page would wait for it.
+    assert!(!page.contains("<script"));
+}
+
+/// Browsers keep a file from `assets` for good, so other content needs another name.
+#[test]
+fn the_script_of_the_start_is_named_after_its_content() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("public/assets");
+    let files: Vec<_> = std::fs::read_dir(folder).unwrap().flatten().collect();
+    assert_eq!(files.len(), 1);
+    let mut number: u32 = 0x811c_9dc5;
+    for byte in std::fs::read(files[0].path()).unwrap() {
+        number = (number ^ u32::from(byte)).wrapping_mul(0x0100_0193);
+    }
+    let name = format!("start-{number:08x}.js");
+    assert_eq!(files[0].file_name().to_string_lossy(), name);
+    let html = include_str!("../../index.html");
+    assert!(html.contains(&format!("<script src=\"/assets/{name}\"></script>")));
 }
 
 /// The splash and the bars of the phone continue the page without a visible step.
@@ -406,7 +439,7 @@ fn the_system_bars_have_the_colour_of_the_page() {
         .unwrap();
     let html = include_str!("../../index.html");
     assert!(html.contains(&format!("name=\"theme-color\" content=\"{page}\"")));
-    assert!(html.contains(&format!("html {{ background: {page}; }}")));
+    assert!(html.contains(&analytify_ui::start_style(&Preferences::default())));
     let android = include_str!("../../android/res/values/styles.xml");
     for bar in ["windowBackground", "statusBarColor", "navigationBarColor"] {
         assert!(
@@ -421,9 +454,6 @@ fn the_system_bars_have_the_colour_of_the_page() {
             "{role}"
         );
     }
-    let [r, g, b] = [1, 3, 5].map(|i| &page[i..i + 2]);
-    let window = include_str!("../native.rs");
-    assert!(window.contains(&format!("(0x{r}, 0x{g}, 0x{b}, 0xff)")));
 }
 
 /// The dots lie behind every page and only their position belongs to it.

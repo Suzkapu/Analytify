@@ -155,6 +155,8 @@ pub fn replace_path(_: &str) {}
 
 /// The window always carries the name of the app.
 pub fn set_title(_: &str) {}
+/// Android draws its bars before the app starts, so their colour belongs to the package.
+pub fn set_bar_color(_: &str) {}
 
 pub fn device_language() -> String {
     sys_locale::get_locale().unwrap_or_default()

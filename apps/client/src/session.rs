@@ -1,6 +1,6 @@
 use crate::{features::States, pages::Route, provider, saving::Saving};
 use analytify_auth::Problem;
-use analytify_core::Source;
+use analytify_core::{Source, SourceError};
 use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_sample::SampleSource;
 use analytify_settings::{Added, Answer, Connection, SavedData};
@@ -37,6 +37,15 @@ fn after_return(
         Err(Problem::Cancelled) if signed_in => Ok(()),
         Err(_) if signed_in && copying => Ok(()),
         result => result,
+    }
+}
+
+/// What the open copy says when nobody could allow saving. A lost connection is not a no.
+fn setback(problem: Problem) -> SourceError {
+    match problem {
+        Problem::Offline => SourceError::Offline,
+        Problem::Busy => SourceError::Busy,
+        _ => SourceError::Permission,
     }
 }
 
@@ -134,12 +143,12 @@ impl Session {
         if let Some(answer) = answer {
             let result = provider::finish_sign_in(&answer).await;
             let copy = OpenCopy::take();
-            let refused = result.is_err();
+            let setback = result.err().map(setback);
             match after_return(result, provider::has_session(), copy.is_some()) {
                 Ok(()) => {
                     self.open_spotify().await;
                     if let Some(copy) = copy {
-                        self.go_on(copy, refused);
+                        self.go_on(copy, setback);
                     }
                     let destination = platform::read(Store::Tab, DESTINATION);
                     platform::remove(Store::Tab, DESTINATION);
@@ -160,14 +169,14 @@ impl Session {
     }
 
     /// Brings back the playlist and the open copy, whatever the person answered.
-    fn go_on(mut self, copy: OpenCopy, refused: bool) {
+    fn go_on(mut self, copy: OpenCopy, setback: Option<SourceError>) {
         self.states
             .playlists()
             .pick_up(&copy.playlist, &copy.filter);
         self.ui.copy_return.set(Some(CopyReturn {
             from: copy.playlist,
             name: copy.name,
-            refused,
+            setback,
         }));
     }
 
@@ -245,10 +254,10 @@ impl Session {
             // Nothing came back. The person can simply try again.
             Ok(None) => {}
             // Whoever is signed in stays signed in.
-            Err(_) if matches!(errand, Errand::AllowSaving(_)) => {
+            Err(problem) if matches!(errand, Errand::AllowSaving(_)) => {
                 if let Some(copy) = OpenCopy::take() {
                     self.ui.copy.set(None);
-                    self.go_on(copy, true);
+                    self.go_on(copy, Some(setback(problem)));
                 }
             }
             Err(problem) => self.phase.set(Phase::SignedOut(Some(problem))),
@@ -328,6 +337,15 @@ mod tests {
         for problem in [Problem::Cancelled, Problem::Denied, Problem::Offline] {
             assert_eq!(after_return(Err(problem), true, true), Ok(()));
             assert_eq!(after_return(Err(problem), false, true), Err(problem));
+        }
+    }
+
+    #[test]
+    fn a_lost_connection_is_not_a_no() {
+        assert_eq!(setback(Problem::Offline), SourceError::Offline);
+        assert_eq!(setback(Problem::Busy), SourceError::Busy);
+        for no in [Problem::Cancelled, Problem::Denied] {
+            assert_eq!(setback(no), SourceError::Permission);
         }
     }
 

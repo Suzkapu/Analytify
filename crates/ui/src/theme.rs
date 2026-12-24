@@ -166,6 +166,31 @@ impl Theme {
         }
     }
 
+    /// The colours of the animation while the app loads, as CSS variables: page, logo, its bright
+    /// edge and the bolt, bars, and the light around them.
+    pub(crate) fn start(palette: Palette, background: Background) -> String {
+        let theme = Self::new(palette, background);
+        let seed = palette.seed();
+        let (white, black) = (Rgb::hex(0xffffff), Rgb::hex(0x000000));
+        // On a light page a bright bolt would disappear.
+        let (hot, bars) = if theme.light {
+            (seed.mix(black, 0.2), seed.mix(white, 0.5))
+        } else {
+            (seed.mix(white, 0.75), seed.mix(black, 0.43))
+        };
+        let mut out = String::new();
+        for (name, color) in [
+            ("page", theme.page),
+            ("mark", theme.accent),
+            ("hot", hot),
+            ("bars", bars),
+            ("light", seed),
+        ] {
+            let _ = write!(out, "--start-{name}:{};", color.css());
+        }
+        out
+    }
+
     /// The roles as CSS variables for the root element.
     pub fn css(&self) -> String {
         let mut out = format!(
@@ -246,8 +271,12 @@ impl Rgb {
         Self(out)
     }
 
-    fn css(self) -> String {
-        let [r, g, b] = self.0.map(|v| v as u8);
+    pub fn bytes(self) -> [u8; 3] {
+        self.0.map(|v| v as u8)
+    }
+
+    pub fn css(self) -> String {
+        let [r, g, b] = self.bytes();
         format!("#{r:02x}{g:02x}{b:02x}")
     }
 

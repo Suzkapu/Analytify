@@ -48,3 +48,5 @@
   .tabs .destination { gap: .5rem; padding: .5rem .85rem; min-height: 2.75rem; border-radius: 1.1rem; }
   .tabs .destination:hover { color: var(--text); }
 }
+/* Only the first letters would fit. Screen readers still get the names, everyone else the menu. */
+@media (max-width: 15em) { .bottom .destination span:not(.badge) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } }
