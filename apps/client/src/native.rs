@@ -55,6 +55,16 @@ fn has_room(screen: LogicalSize<f64>) -> bool {
     screen.width >= SIZE.width && screen.height >= SIZE.height + 100.0
 }
 
+/// Waits until the strike of the start had its time. Says no if the start is almost over by then, for
+/// example on a slow device.
+pub async fn strike_over() -> bool {
+    let mut page = document::eval(
+        "setTimeout(() => dioxus.send(performance.now() < 1550), 1200 - performance.now());
+        await new Promise(() => {});",
+    );
+    page.recv().await.unwrap_or(false)
+}
+
 /// Follows the light or dark mode of the system. Only the page can see it.
 pub fn use_system_dark(mut dark: Signal<bool>) {
     use_future(move || async move {

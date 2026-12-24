@@ -2,8 +2,61 @@ use super::{Icon, Popover, Segmented, Switch, Symbol};
 use crate::{Density, Feature, Language, Layout, Loaded, Status, Width, events, use_lang, use_ui};
 use analytify_core::SourceError;
 use dioxus::prelude::*;
+use std::pin::Pin;
 
 const WORDMARK: &str = include_str!("../../../../docs/assets/brand/wordmark.svg");
+
+/// The way of the A from the middle of the start into the name.
+#[derive(Clone, Copy, PartialEq)]
+enum Flight {
+    /// The name is there, the start still shows its own A.
+    Waiting,
+    /// To this middle and with this size, in pixels of the window.
+    To([f64; 3]),
+    Over,
+}
+
+/// Lets the first name of the app take over the A of the start, see `index.html`.
+#[derive(Clone, Copy)]
+pub struct Arrival {
+    open: Signal<bool>,
+    landed: Signal<bool>,
+    ready: Ready,
+}
+
+/// Waits until the A may leave. The answer is no when the start is over by then.
+type Ready = fn() -> Pin<Box<dyn Future<Output = bool>>>;
+
+impl Arrival {
+    /// Call once in the root component. Only a name in the very first picture counts, a later one
+    /// simply shows.
+    pub fn provide(ready: Ready) -> Self {
+        let mut arrival = use_context_provider(|| Self {
+            open: Signal::new(true),
+            landed: Signal::new(false),
+            ready,
+        });
+        use_effect(move || arrival.open.set(false));
+        arrival
+    }
+
+    /// The A has arrived. From then on the start has to stay away, otherwise it would play again as
+    /// soon as the flight no longer applies.
+    pub fn is_over(self) -> bool {
+        (self.landed)()
+    }
+}
+
+/// Middle and size of the start's logo when its A covers the A of a name at this place. Both parts
+/// are in the brand files: the logo is 1600 wide with the A in its middle, the name is 1717 wide.
+fn target(left: f64, top: f64, width: f64) -> [f64; 3] {
+    let unit = width / 1717.0;
+    [
+        left + 231.45 * unit,
+        top + 203.9 * unit,
+        1600.0 * 398.9 / 1535.3 * unit,
+    ]
+}
 
 /// The full name in the current accent colour.
 #[component]
@@ -12,8 +65,54 @@ pub fn Wordmark() -> Element {
     let svg = WORDMARK
         .replace("#1ED760", "currentColor")
         .replace("<title>Analytify</title>", "");
+    let still = use_ui().prefs.peek().less_motion;
+    let arrival = use_hook(try_consume_context::<Arrival>).filter(|_| !still);
+    let mut flight = use_signal(|| match arrival {
+        Some(arrival) if *arrival.open.peek() => Flight::Waiting,
+        _ => Flight::Over,
+    });
+    let land = move || {
+        if let (Flight::To(_), Some(mut arrival)) = (*flight.peek(), arrival) {
+            arrival.landed.set(true);
+        }
+    };
+    use_drop(land);
+    let class = match flight() {
+        Flight::Waiting => "arriving",
+        Flight::To(_) => "flying",
+        Flight::Over => "",
+    };
     rsx! {
-        span { class: "wordmark", role: "img", "aria-label": "Analytify", dangerous_inner_html: svg }
+        span {
+            class: "wordmark {class}",
+            role: "img",
+            "aria-label": "Analytify",
+            onmounted: move |event| async move {
+                let (Flight::Waiting, Some(arrival)) = (*flight.peek(), arrival) else {
+                    return;
+                };
+                let ready = (arrival.ready)().await;
+                let place = event.data().get_client_rect().await;
+                // It may have taken too long, then the name shows already.
+                if *flight.peek() != Flight::Waiting {
+                    return;
+                }
+                flight.set(match place {
+                    Ok(place) if ready && place.width() > 0.0 => {
+                        Flight::To(target(place.min_x(), place.min_y(), place.width()))
+                    }
+                    _ => Flight::Over,
+                });
+            },
+            onanimationend: move |_| {
+                land();
+                flight.set(Flight::Over);
+            },
+            dangerous_inner_html: svg,
+        }
+        if let Flight::To([x, y, size]) = flight() {
+            style { dangerous_inner_html: "#splash{{--x:{x}px;--y:{y}px;--size:{size}px}}" }
+        }
     }
 }
 
@@ -289,5 +388,21 @@ pub(super) fn explain(error: SourceError, l: Language) -> (&'static str, &'stati
                 "This source does not provide it.",
             ),
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_logo_covers_the_a_of_the_name() {
+        // At the size of the brand file.
+        let [x, y, size] = target(10.0, 20.0, 1717.0);
+        assert_eq!([x.round(), y.round()], [241.0, 224.0]);
+        // The A is 1535.3 of 1600 wide in the logo and 398.9 wide in the name.
+        assert!((size * 1535.3 / 1600.0 - 398.9).abs() < 0.01);
+        // Half as large.
+        assert_eq!(target(0.0, 0.0, 858.5)[2], size / 2.0);
     }
 }
