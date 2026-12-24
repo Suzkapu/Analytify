@@ -1,5 +1,6 @@
 //! The window of the desktop and Android apps.
 
+use analytify_ui::Theme;
 use dioxus::prelude::*;
 
 #[cfg(not(feature = "mobile"))]
@@ -17,12 +18,16 @@ pub fn launch() {
     let window = window
         .with_inner_size(SIZE)
         .with_min_inner_size(LogicalSize::new(320.0, 480.0));
+    // What shows before the page itself. It can't ask the system for light or dark yet.
+    let prefs = crate::app::saved_preferences();
+    let background = prefs.active_background(analytify_platform::prefers_dark());
+    let [red, green, blue] = Theme::new(prefs.palette, background).page.bytes();
     let config = Config::new()
         .with_window(window)
         .with_menu(None)
-        .with_background_color((0x1c, 0x1c, 0x1c, 0xff))
+        .with_background_color((red, green, blue, 0xff))
         .with_disable_context_menu(!cfg!(debug_assertions))
-        .with_custom_index(crate::installed::page());
+        .with_custom_index(crate::installed::page(&prefs));
     LaunchBuilder::new()
         .with_cfg(config)
         .launch(crate::app::App);
@@ -77,10 +82,13 @@ pub fn use_text_menu() {
     });
 }
 
-/// Keeps the app awake while it is on the screen. The window library can miss a wake-up that arrives
-/// together with a change of the window, such as the return from the browser. Everything that waits,
-/// for example for the answer of a sign-in, would then stand still until the next touch. A message from
-/// the page makes it catch up.
+/// Keeps the app awake while it is on the screen. The window library loses a wake-up that arrives
+/// together with a change of the window, such as the return from the browser. The next task then waits
+/// in its queue until something else happens, for example the one that takes the answer of a sign-in. A
+/// message from the page makes it catch up.
+///
+/// tao 0.37.1 fixes this and comes with Dioxus 0.8, so this can go then. Without it about one sign-in in
+/// eleven stood still in the emulator with Android 14, with it 0 of 60.
 #[cfg(feature = "mobile")]
 pub fn use_wakefulness() {
     use_future(|| async {

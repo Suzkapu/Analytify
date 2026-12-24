@@ -23,13 +23,13 @@ pub fn SaveCopy(
     let ui = use_ui();
     let l = ui.language();
     let source = from.clone();
-    let open = use_callback(move |(name, refused): (String, bool)| {
+    let open = use_callback(move |(name, setback): (String, Option<Error>)| {
         let mut copy = ui.copy;
         copy.set(Some(CopyDraft {
             name,
             from: source.clone(),
             songs: songs.call(()),
-            refused,
+            setback,
         }));
     });
     let mut back = ui.copy_return;
@@ -37,7 +37,7 @@ pub fn SaveCopy(
         let returned = back.read().clone();
         if let Some(returned) = returned.filter(|r| count > 0 && Some(&r.from) == from.as_ref()) {
             back.set(None);
-            open.call((returned.name, returned.refused));
+            open.call((returned.name, returned.setback));
         }
     }));
     if !ui.source.read().capabilities().copies {
@@ -47,7 +47,7 @@ pub fn SaveCopy(
         button {
             r#type: "button",
             disabled: count == 0,
-            onclick: move |_| open.call((name.clone(), false)),
+            onclick: move |_| open.call((name.clone(), None)),
             Symbol { icon: Icon::Copy }
             {l.t("Kopie speichern", "Save a copy")}
         }
@@ -173,7 +173,9 @@ fn CopyDialog(draft: CopyDraft, onallow: EventHandler<(String, String)>) -> Elem
                         },
                         if let Step::Failed(problem) = step {
                             Problem { problem, started }
-                        } else if draft.refused {
+                        } else if let Some(error) = draft.setback.filter(|e| *e != Error::Permission) {
+                            Problem { problem: CopyProblem::Source(error), started }
+                        } else if draft.setback.is_some() {
                             p { role: "alert",
                                 {l.t(
                                     "Spotify hat das Speichern nicht erlaubt. Deine Auswahl ist noch da.",

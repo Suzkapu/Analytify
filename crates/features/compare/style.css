@@ -32,3 +32,4 @@ small.song-sources { display: flex; flex-wrap: wrap; gap: .1rem .8rem; }
 .members li { display: flex; align-items: center; gap: .75rem; min-height: 3rem; border-bottom: 1px solid var(--divider); }
 .members li:last-child { border-bottom: 0; }
 .members .ready > span { color: var(--accent); font-weight: 650; }
+@media (max-width: 15em) { .sources { grid-template-columns: minmax(0, 1fr); } }

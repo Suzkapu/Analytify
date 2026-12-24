@@ -23,7 +23,7 @@ pub use archive::{Archive, Imported};
 #[cfg(target_arch = "wasm32")]
 pub use browser::BrowserEngine;
 pub use coverage::merged;
-pub use engine::{Change, Engine, StoreError, Task};
+pub use engine::{Change, Engine, StoreError, Task, wipe};
 #[cfg(not(target_arch = "wasm32"))]
 pub use file::FileEngine;
 pub use library::{Kept, Library, PlaysKept};

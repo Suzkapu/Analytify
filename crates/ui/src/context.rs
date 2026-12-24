@@ -17,8 +17,8 @@ pub struct CopyDraft {
     /// The playlist they come from, if there is only one.
     pub from: Option<String>,
     pub songs: Vec<Rc<Track>>,
-    /// The person just said no to the provider's question.
-    pub refused: bool,
+    /// Why the provider's question just came to nothing. `Permission` means the person said no.
+    pub setback: Option<SourceError>,
 }
 
 /// A copy to go on with once its playlist is loaded again.
@@ -26,7 +26,7 @@ pub struct CopyDraft {
 pub struct CopyReturn {
     pub from: String,
     pub name: String,
-    pub refused: bool,
+    pub setback: Option<SourceError>,
 }
 
 /// State that every screen shares.

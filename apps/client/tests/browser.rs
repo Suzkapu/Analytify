@@ -5,6 +5,7 @@ mod look;
 mod pages;
 mod storage;
 mod support;
+mod text;
 use serde_json::json;
 use support::{Browser, site::Release};
 
@@ -256,7 +257,7 @@ fn wait_until_kept(page: &mut Browser, name: &str) {
            const saved=await caches.open('analytify-app');
            const names=(await saved.keys()).map(r=>new URL(r.url).pathname);
            window.names=names;
-           if(names.includes('/') && names.length===3 && names.filter(n=>n.startsWith('/assets/{name}')).length===2)
+           if(names.includes('/') && names.length===4 && names.filter(n=>n.startsWith('/assets/{name}')).length===2)
              {{ window.kept=true; clearInterval(window.check); }}
          }},50)"
     ));
@@ -339,7 +340,7 @@ fn only_the_app_itself_is_saved() {
     page.js(
         "void caches.open('analytify-app').then(c=>c.keys()).then(k=>window.saved=k.map(r=>r.url))",
     );
-    page.wait("window.saved?.length===3 && window.saved.every(u=>{const a=new URL(u);return a.origin===location.origin && !a.search && (a.pathname==='/' || a.pathname.startsWith('/assets/'))})");
+    page.wait("window.saved?.length===4 && window.saved.every(u=>{const a=new URL(u);return a.origin===location.origin && !a.search && (a.pathname==='/' || a.pathname.startsWith('/assets/'))})");
 }
 
 #[test]

@@ -41,7 +41,7 @@ impl Library {
             };
             Change::Put(key::deleted(&note.record), to_text(&note))
         }));
-        self.commit(changes).await
+        self.commit_removal(changes).await
     }
 
     /// Drops what may not be kept any longer and returns how many rankings and plays that were.
@@ -80,12 +80,14 @@ impl Library {
             .filter(|range| !expired(rule, range.to.utc_ms))
             .cloned()
             .collect();
-        if left.is_empty() && !known.is_empty() {
+        if left != known {
+            // Always a removal, so that the earlier times are erased too.
             changes.push(Change::Remove(key::COVERAGE.into()));
-        } else if left != known {
-            changes.push(Change::Put(key::COVERAGE.into(), to_text(&left)));
+            if !left.is_empty() {
+                changes.push(Change::Put(key::COVERAGE.into(), to_text(&left)));
+            }
         }
-        self.commit(changes).await?;
+        self.commit_removal(changes).await?;
         Ok(keys.len())
     }
 
@@ -126,7 +128,13 @@ impl Library {
     /// Deletes everything of this account, including the notes about removed records.
     pub async fn clear(&self) -> Result<(), StoreError> {
         let keys = self.keys("").await?;
-        self.commit(keys.into_iter().map(Change::Remove).collect())
+        self.commit_removal(keys.into_iter().map(Change::Remove).collect())
             .await
+    }
+
+    /// Asks for the clean-up even without a change, because an earlier one may have failed.
+    pub(crate) async fn commit_removal(&self, changes: Vec<Change>) -> Result<(), StoreError> {
+        self.commit(changes).await?;
+        self.erase().await
     }
 }

@@ -114,3 +114,19 @@ fn a_lost_answer_never_creates_a_second_playlist_without_asking() {
         (vec![json!("Invented Mix"); 2], vec![100, 1])
     );
 }
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_connection_lost_after_the_yes_is_not_taken_for_a_no() {
+    let mut page = connected();
+    page.click("Save a copy");
+    page.click("Save");
+    page.fixtures.token_lost = true;
+    page.click("Allow in Spotify");
+    says(&mut page, "No connection");
+    says(&mut page, "101 songs");
+    assert_eq!(
+        page.js("document.querySelector('.dialog').innerText.includes('did not allow')"),
+        false
+    );
+}
