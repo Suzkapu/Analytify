@@ -168,6 +168,18 @@ while [ $((SECONDS - begin)) -lt 840 ]; do
   round=$((round + 1))
   adb shell am force-stop "$app"
   adb shell pm clear "$app" > /dev/null
+  # Rounds 1 to 10: the loop of the app is busy while the page opens. After that: a loaded computer.
+  if [ "$round" -le 10 ]; then
+    kind=busy
+    adb shell su 0 setprop debug.slow 1
+  else
+    kind=loaded
+    adb shell su 0 setprop debug.slow 0
+    adb uninstall "$app" > /dev/null
+    adb install out/*.apk > /dev/null
+    adb shell su 0 sh -c "'sync; echo 3 > /proc/sys/vm/drop_caches'"
+    adb shell 'for i in 1 2 3 4 5 6 7 8; do timeout 12 sh -c "while :; do :; done" > /dev/null 2>&1 & done; wait' > /dev/null 2>&1 &
+  fi
   adb logcat -c || true
   adb shell am start -W -n "$app/dev.dioxus.main.MainActivity" > /dev/null
   opened=$SECONDS
@@ -176,10 +188,10 @@ while [ $((SECONDS - begin)) -lt 840 ]; do
     if shows; then shown=1; break; fi
     sleep 1
   done
-  if [ -n "$shown" ]; then echo "start $round ok after $((SECONDS - opened)) s"; continue; fi
+  if [ -n "$shown" ]; then echo "$kind start $round ok after $((SECONDS - opened)) s"; continue; fi
   lost=$((lost + 1))
-  echo "start $round HANGS"
-  if [ "$lost" -le 2 ]; then
+  echo "$kind start $round HANGS"
+  if [ "$lost" -le 2 ] || [ "$kind" = loaded ]; then
     picture "hangs-$lost"
     adb logcat -d | grep -E " $(adb shell pidof "$app") " | cut -c1-200 | tail -60
     adb shell su 0 debuggerd -b "$(adb shell pidof "$app")" | grep -A12 -E '"Thread-[0-9]+"' | cut -c1-260 || true
