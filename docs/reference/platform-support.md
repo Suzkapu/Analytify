@@ -1,15 +1,17 @@
 # Platform requirements
 
-Use one Dioxus interface for the planned apps and website. Check every target early. Start hands-on testing with Android, Linux x86-64 and the web. These priorities describe test order, not verified support.
+Use one Dioxus interface for the planned apps and website. Windows, Linux, web and Android come first. iOS and macOS follow later. The stages describe plans, not verified support.
 
-| Target | Architecture | What to check on the target |
-| --- | --- | --- |
-| Android | ARM64 | Browser login, return to the app, system back, keyboard and notification permissions |
-| Linux | x86-64 and ARM64 | AppImage and Flatpak installation, browser callback and desktop integration |
-| Website and PWA | WebAssembly | Chrome, Firefox and Safari, browser storage, install, update and Web Push |
-| Windows | x86-64 and ARM64 | Installation, callback registration, credential storage and notifications |
-| iOS | ARM64 | Safe areas, back gesture, sign-in return, device signing and notifications |
-| macOS | ARM64 | Installation, signing, browser callback and credential storage |
+| Target | Stage | Architecture | What to check on the target |
+| --- | --- | --- | --- |
+| Android | First | ARM64 | Browser login, return to the app, system back, keyboard and notification permissions |
+| Linux | First | x86-64 as AppImage and Debian package. ARM64 by 0.8.0. Flatpak later | Installation, browser callback and desktop integration |
+| Website and PWA | First | WebAssembly | Chrome, Firefox and Safari, browser storage, install, update and Web Push |
+| Windows | First | x86-64. ARM64 by 0.8.0 | Installation, callback registration, credential storage and notifications |
+| iOS | Later | ARM64 | Safe areas, back gesture, sign-in return, device signing and notifications |
+| macOS | Later | ARM64 | Installation, signing, browser callback and credential storage |
+
+The first packages are web, Android ARM64, Windows x86-64 and Linux x86-64 as AppImage and Debian package. Previews for Android and Linux are published, Windows is still missing. Dioxus 0.7 bundles AppImage, deb and rpm. Flatpak needs separate packaging. Safari stays in the web checks because people with an iPhone or Mac use the website first. Safari can delete a website's saved data after seven days of Safari use without an interaction with that site. Apps added to the Home Screen are exempt. Explain this on the web and offer the export from roadmap step 4.
 
 ## Shared or native?
 

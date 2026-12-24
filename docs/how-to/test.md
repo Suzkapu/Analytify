@@ -4,21 +4,23 @@ These are planned checks. See the [build plan](build.md) for when each job runs.
 
 - For each behaviour, write a test and see it fail for the expected reason. Make the smallest change that passes, refactor with the suite green and repeat.
 - Cover the successful flow, cancellation, missing data and recovery for each feature.
-- Use `cargo test` and use `dioxus-test` for some GUI tests.
+- Use `cargo test` for project tests. Choose the GUI test approach after the [review of `dioxus-test`](../reference/tech-stack.md#infrastructure-and-testing).
 
-- Use GitHub Actions to run tests and build public-project releases, including Apple builds on macOS runners. Apple signing and distribution still need setup.
+- Use GitHub Actions to run tests and build public-project releases, starting with Windows, Linux, web and Android. Apple builds on macOS runners, signing and distribution follow later.
 - Choose a browser automation tool for Chrome, Firefox, and Safari-related coverage.
 - Test keyboard, screen reader, and touch accessibility. The testing tools are not chosen yet.
 - Test notification permission denial and revocation, token rotation, duplicate delivery, offline devices, notification clicks, and multiple devices.
-- Plan and test Android and iOS packages, Windows and macOS builds, and Linux AppImage and Flatpak builds for the required architectures.
+- Test the packages planned for the [current platform stage](../reference/platform-support.md).
 
 ## Test layers
 
 - **Unit tests:** run in parallel on every push, including documentation and tags.
-- **Integration tests:** run on every code push and in full for every release candidate and release, including patches.
-- **System tests:** run on code PRs targeting main, release candidates and all releases including every major and minor version.
+- **Integration tests:** run on every code push and in full for every release candidate and release.
+- **System tests:** run the cases required for the [release stage](build.md#required-results-by-release-stage). From 0.1.0 every release needs the complete suite, including patches.
 
 ## Replay every workflow
+
+The complete combinations below apply from 0.1.0. Earlier patches need the smaller set in the [release stages](build.md#required-results-by-release-stage). Write scenario IDs from the first feature so the full set can grow from them.
 
 Maintain a scenario list per feature from [the feature requirements](../reference/features.md). Every flow needs a start state, goal, reproducible sample data, steps, expected result, side effects, way back and reset. Give each case a stable ID for the [GitHub test form](github-actions.md). Include deep links and handoffs between features.
 
@@ -51,6 +53,7 @@ Use two devices, two sample accounts and a controllable clock. Run the same coll
 | Delete a synced entry while one device is offline | Reconnecting the older device keeps the entry deleted. |
 | Enable collection with sync off, close the app and restart the worker mid-run | Retrieve the result once on reopening. Unrelated local data stays on the device. |
 | Disable collection with sync on, then revoke access during a retry | No new scheduled requests run. Sync of other permitted data remains independent. |
+| Export local data, clear the app and import the file | The same rankings and plays return once each. A damaged or foreign file changes nothing. |
 | Upgrade an earlier patch and rehearse a restore | Compare account ownership, dates, ranks and individual plays using the [recovery plan](backup-and-recovery.md). |
 
 ## Navigation and settings walkthroughs
