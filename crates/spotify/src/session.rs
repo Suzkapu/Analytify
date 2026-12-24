@@ -42,6 +42,13 @@ struct PendingSignIn {
     redirect: String,
 }
 
+impl PendingSignIn {
+    /// The part of the return address that only the answer to this sign-in has.
+    fn proof(&self) -> String {
+        format!("state={}", self.state)
+    }
+}
+
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Session {
     client: String,
@@ -120,8 +127,20 @@ pub async fn sign_in(client: &str) -> Result<Option<String>, AuthError> {
         redirect: way.address(),
     };
     save(PENDING, &pending)?;
-    let proof = format!("state={}", pending.state);
-    Ok(way.visit(&authorize_address(&pending), &proof).await)
+    Ok(way
+        .visit(&authorize_address(&pending), &pending.proof())
+        .await)
+}
+
+/// What the answer to the open sign-in has to contain.
+fn open_proof() -> Option<String> {
+    load::<PendingSignIn>(PENDING).map(|pending| pending.proof())
+}
+
+/// Waits for the answer to a sign-in that was open when the app ended. Only apps can be started again
+/// before the browser is done.
+pub async fn resume_sign_in() -> Option<String> {
+    platform::WayBack::resume(CALLBACK, &open_proof()?).await
 }
 
 fn authorize_address(pending: &PendingSignIn) -> String {
@@ -150,9 +169,12 @@ fn accepted_code<'a>(pending: &PendingSignIn, query: &'a str) -> Option<&'a str>
 
 /// Finishes the sign-in with the answer from the return address.
 pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
-    let pending: Option<PendingSignIn> = load(PENDING);
+    let pending: PendingSignIn = load(PENDING).ok_or(AuthError::Cancelled)?;
+    // An answer to something else leaves this sign-in open, the browser may still be busy with it.
+    if query_value(answer, "state") != Some(&pending.state) {
+        return Err(AuthError::Cancelled);
+    }
     platform::remove(Store::Tab, PENDING);
-    let pending = pending.ok_or(AuthError::Cancelled)?;
     let code = accepted_code(&pending, answer).ok_or(AuthError::Cancelled)?;
     let answer: TokenAnswer = post_form(
         TOKEN,
@@ -269,6 +291,59 @@ mod tests {
             accepted_code(&pending, "?error=access_denied&state=right"),
             None
         );
+    }
+
+    /// The result of something that has nothing to wait for in a test.
+    fn at_once<T>(work: impl Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(work).poll(&mut context) {
+            std::task::Poll::Ready(result) => result,
+            std::task::Poll::Pending => panic!("had to wait"),
+        }
+    }
+
+    fn refused(answer: &str) -> Option<AuthError> {
+        at_once(finish_sign_in(answer)).err()
+    }
+
+    fn browser_answers(query: &str) {
+        platform::write(Store::Tab, "browser.answer", query).unwrap();
+    }
+
+    #[test]
+    fn signing_in_returns_only_its_own_answer() {
+        let client = pending().client;
+        assert_eq!(at_once(sign_in("0123")), Err(AuthError::InvalidId));
+        browser_answers("code=abc&state=other");
+        assert_eq!(at_once(sign_in(&client)), Ok(None));
+        let own = format!("code=abc&{}", open_proof().unwrap());
+        browser_answers(&own);
+        assert_eq!(at_once(sign_in(&client)), Ok(Some(own)));
+    }
+
+    /// Android can end the app while the browser is open.
+    #[test]
+    fn an_open_sign_in_goes_on_after_a_restart() {
+        browser_answers("code=abc&state=right");
+        assert_eq!(at_once(resume_sign_in()), None);
+        save(PENDING, &pending()).unwrap();
+        let answer = at_once(resume_sign_in());
+        assert_eq!(answer.as_deref(), Some("code=abc&state=right"));
+        browser_answers("code=abc&state=other");
+        assert_eq!(at_once(resume_sign_in()), None);
+    }
+
+    /// Android can hand over the address of an earlier sign-in while the browser shows a new one.
+    #[test]
+    fn an_old_answer_leaves_the_open_sign_in_alone() {
+        assert_eq!(open_proof(), None);
+        save(PENDING, &pending()).unwrap();
+        assert_eq!(refused("code=abc&state=old"), Some(AuthError::Cancelled));
+        assert_eq!(open_proof().as_deref(), Some("state=right"));
+        // Its own answer ends it, also when the person said no.
+        let denied = "error=access_denied&state=right";
+        assert_eq!(refused(denied), Some(AuthError::Cancelled));
+        assert_eq!(open_proof(), None);
     }
 
     #[test]

@@ -53,9 +53,12 @@ class MainActivity : WryActivity() {
     }
 
     // Android replaces the window for changes that no app can handle itself, such as new system
-    // colours after a change of the wallpaper.
+    // colours after a change of the wallpaper. It can also close only the window while another app is
+    // open. Without a window the rest of the app is of no use and crashes, so it ends as well. The next
+    // address then starts it again.
     override fun onDestroy() {
         if (isChangingConfigurations) startAgain()
+        Runtime.getRuntime().exit(0)
         super.onDestroy()
     }
 
