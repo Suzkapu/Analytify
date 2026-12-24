@@ -165,6 +165,22 @@ for round in 1 2 3 4; do
   answer_sign_in "after several attempts, round $round"
 done
 picture answered
+# Android may end the app while the browser is open. It then starts the app the way it was first opened
+# and hands the answer over a moment later.
+start_sign_in
+for _ in $(seq 10); do
+  adb shell am kill "$app"
+  sleep 1
+  if ! adb shell pidof "$app"; then break; fi
+done
+if adb shell pidof "$app"; then
+  echo "Android did not end the app." >&2
+  report
+  exit 1
+fi
+answer_sign_in "after Android ended the app"
+find_text 'text="Connect Spotify'
+picture ended
 adb shell am force-stop "$app"
 adb shell su 0 rm "$files/settings.json"
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
@@ -207,7 +223,7 @@ adb shell cmd overlay disable "$overlay"
 sleep 4
 find_text "Aurora, Slowly"
 
-# The answer also arrives if Android closed the window behind the browser and kept the app running.
+# The answer also arrives if Android closed only the window behind the browser, and nothing crashes.
 # Android reads this option only when it starts, so its upper part is started again.
 adb shell am force-stop "$app"
 adb shell su 0 rm "$files/session.json"
@@ -222,7 +238,6 @@ timeout 120 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 
 adb shell wm dismiss-keyguard
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 find_text 'text="Connect Spotify'
-running=$(adb shell pidof "$app")
 adb logcat -b events -c
 start_sign_in
 window_closed() {
@@ -238,11 +253,6 @@ window_closed() {
   return 1
 }
 window_closed
-if [ "$(adb shell pidof "$app")" != "$running" ]; then
-  echo "Android ended the whole app and not only its window." >&2
-  report
-  exit 1
-fi
 answer_sign_in "after the window was closed"
 find_text 'text="Connect Spotify'
 picture reopened
