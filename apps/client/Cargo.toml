@@ -9,10 +9,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+analytify-collect.workspace = true
 analytify-core.workspace = true
 analytify-platform.workspace = true
 analytify-sample.workspace = true
 analytify-spotify = { workspace = true, optional = true }
+analytify-storage.workspace = true
 analytify-ui.workspace = true
 analytify-auth.workspace = true
 analytify-compare.workspace = true

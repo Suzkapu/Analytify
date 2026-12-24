@@ -1,6 +1,6 @@
 //! Stand-in without a device, so that `cargo test` can build every screen.
 
-use crate::{Handover, StorageBlocked, Store};
+use crate::{FileSaved, Handover, StorageBlocked, Store};
 use analytify_core::{Date, Moment};
 use std::{cell::RefCell, collections::BTreeMap};
 
@@ -27,6 +27,13 @@ pub fn clear_all() {
 }
 pub async fn copy_text(_: &str) -> bool {
     false
+}
+/// Tests find the text as a value of this tab under the name of the file.
+pub fn save_file(name: &str, text: &str) -> FileSaved {
+    match write(Store::Tab, name, text) {
+        Ok(()) => FileSaved::Downloads(name.into()),
+        Err(StorageBlocked) => FileSaved::Failed,
+    }
 }
 pub async fn share_link(_: &str, _: &str) -> Handover {
     Handover::Failed

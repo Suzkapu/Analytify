@@ -13,10 +13,12 @@ mod device;
 #[path = "headless.rs"]
 mod device;
 
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+pub use device::folder;
 pub use device::{
     WayBack, clear_all, copy_text, device_language, is_online, keep_app, leave_app, local_moment,
     millis, now, on_connection_change, on_dark_change, origin, path_and_query, prefers_dark,
-    random_bytes, read, remove, replace_path, set_title, share_link, write,
+    random_bytes, read, remove, replace_path, save_file, set_title, share_link, write,
 };
 
 /// What happened to a link the user wanted to pass on.
@@ -27,6 +29,14 @@ pub enum Handover {
     Copied,
     /// The user closed the share menu.
     Cancelled,
+    Failed,
+}
+
+/// Where a file for the person ended up.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FileSaved {
+    /// Among the downloads, under this name.
+    Downloads(String),
     Failed,
 }
 

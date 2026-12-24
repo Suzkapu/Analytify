@@ -46,7 +46,7 @@ impl Browser {
             created: encode(
                 json!({"id":"new","external_urls":{"spotify":"https://open.spotify.com/playlist/new"}}),
             ),
-            profile: encode(json!({"id":"invented-profile"})),
+            profile: encode(json!({"id":"invented-profile","account_id":"acc1"})),
             songs: encode(
                 json!({"items":[{"id":"test-song","name":"Invented Orbit"}],"next":null,"total":1}),
             ),

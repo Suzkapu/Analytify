@@ -1,4 +1,4 @@
-use crate::{Handover, StorageBlocked, Store};
+use crate::{FileSaved, Handover, StorageBlocked, Store};
 use analytify_core::Moment;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
@@ -46,6 +46,33 @@ pub fn clear_all() {
             let _ = storage.remove_item(&key);
         }
     }
+}
+
+/// Hands a file to the browser as a download.
+pub fn save_file(name: &str, text: &str) -> FileSaved {
+    match download(name, text) {
+        Ok(()) => FileSaved::Downloads(name.into()),
+        Err(_) => FileSaved::Failed,
+    }
+}
+
+fn download(name: &str, text: &str) -> Result<(), JsValue> {
+    thread_local! {
+        /// The browser may still read a file after the click, so its address stays until the next.
+        static LAST: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    }
+    let parts = js_sys::Array::of1(&text.into());
+    let file = web_sys::Blob::new_with_str_sequence(&parts)?;
+    let address = web_sys::Url::create_object_url_with_blob(&file)?;
+    if let Some(old) = LAST.replace(Some(address.clone())) {
+        let _ = web_sys::Url::revoke_object_url(&old);
+    }
+    let document = window().document().ok_or(JsValue::NULL)?;
+    let link: web_sys::HtmlAnchorElement = document.create_element("a")?.dyn_into()?;
+    link.set_href(&address);
+    link.set_download(name);
+    link.click();
+    Ok(())
 }
 
 pub async fn copy_text(text: &str) -> bool {

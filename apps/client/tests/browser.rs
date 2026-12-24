@@ -99,7 +99,20 @@ fn cancelled_sign_in_can_retry_and_sign_out() {
     connect(&mut page, true);
     page.expect_page("/stats", "Stats");
     page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
+    // Without permission to save, the browser holds no database, not even an empty one.
+    assert_eq!(page.js("indexedDB.databases().then(all => all.length)"), 0);
     page.click("Settings");
+    page.click("Privacy & data");
+    // Export and import wait for the same permission.
+    page.wait("document.querySelector('tbody')?.innerText.includes('are not saved')");
+    assert_eq!(
+        page.js("document.querySelectorAll('input[type=file]').length"),
+        0
+    );
+    assert_eq!(
+        page.js("document.body.innerText.includes('Saved music')"),
+        false
+    );
     page.click("Account & connections");
     page.click("Sign out");
     page.wait("location.pathname==='/' && !!document.querySelector('.login-card')");

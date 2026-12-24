@@ -1,11 +1,12 @@
-use crate::{features::States, pages::Route, provider};
+use crate::{features::States, pages::Route, provider, saving::Saving};
 use analytify_auth::Problem;
 use analytify_core::Source;
-use analytify_platform::{self as platform, Store};
+use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_sample::SampleSource;
-use analytify_settings::Connection;
+use analytify_settings::{Added, Answer, Connection, SavedData};
 use analytify_ui::{CopyReturn, Ui, use_ui};
 use dioxus::prelude::*;
+use std::rc::Rc;
 
 const SAMPLE: &str = "sample";
 const DESTINATION: &str = "destination";
@@ -81,6 +82,7 @@ pub struct Session {
     pub phase: Signal<Phase>,
     /// The way to Spotify, with the client ID, once someone asked for it.
     errand: Signal<Option<Errand>>,
+    saving: CopyValue<Rc<Saving>>,
     ui: Ui,
     states: States,
 }
@@ -92,6 +94,7 @@ impl Session {
         let session = use_context_provider(|| Self {
             phase: Signal::new(Phase::Checking),
             errand: Signal::new(None),
+            saving: CopyValue::default(),
             ui,
             states,
         });
@@ -134,7 +137,7 @@ impl Session {
             let refused = result.is_err();
             match after_return(result, provider::has_session(), copy.is_some()) {
                 Ok(()) => {
-                    self.open(Phase::Spotify);
+                    self.open_spotify().await;
                     if let Some(copy) = copy {
                         self.go_on(copy, refused);
                     }
@@ -148,9 +151,9 @@ impl Session {
                 }
             }
         } else if provider::has_session() {
-            self.open(Phase::Spotify);
+            self.open_spotify().await;
         } else if platform::read(Store::Tab, SAMPLE).is_some() {
-            self.open(Phase::Sample);
+            self.show(Phase::Sample, None);
         } else {
             self.phase.set(Phase::SignedOut(None));
         }
@@ -168,8 +171,21 @@ impl Session {
         }));
     }
 
+    /// Finds out whose data it is before anything is shown, if it may be saved.
+    async fn open_spotify(self) {
+        let mut live = provider::source();
+        if let Some(source) = live {
+            let saving = self.saving.peek().clone();
+            live = Some(saving.start(source, platform::now()).await);
+        }
+        self.show(Phase::Spotify, live);
+    }
+
     /// Switches the source and clears everything the previous one left behind.
-    fn open(mut self, phase: Phase) {
+    fn show(mut self, phase: Phase, live: Option<Source>) {
+        if phase != Phase::Spotify {
+            self.saving.peek().stop();
+        }
         self.states.clear();
         if phase == Phase::Sample {
             self.states.show_sample(self.ui.language());
@@ -177,7 +193,6 @@ impl Session {
         self.ui.toast.set(None);
         self.ui.copy.set(None);
         self.ui.copy_return.set(None);
-        let live = provider::source().filter(|_| phase == Phase::Spotify);
         let source = live.unwrap_or_else(|| Source::new(SampleSource::default()));
         self.ui.source.set(source);
         self.phase.set(phase);
@@ -186,7 +201,7 @@ impl Session {
     pub fn open_sample(self) {
         let _ = platform::write(Store::Tab, SAMPLE, "1");
         platform::remove(Store::Tab, DESTINATION);
-        self.open(Phase::Sample);
+        self.show(Phase::Sample, None);
     }
 
     /// Keeps the page a signed-out visitor asked for, so that signing in leads back to it.
@@ -245,15 +260,40 @@ impl Session {
     fn expire(self) {
         provider::sign_out();
         platform::remove(Store::Tab, COPY);
-        self.open(Phase::SignedOut(Some(Problem::Expired)));
+        self.show(Phase::SignedOut(Some(Problem::Expired)), None);
     }
 
     pub fn sign_out(self) {
         provider::sign_out();
         platform::remove(Store::Tab, COPY);
         platform::remove(Store::Tab, SAMPLE);
-        self.open(Phase::SignedOut(None));
+        self.show(Phase::SignedOut(None), None);
         navigator().push("/");
+    }
+
+    pub fn saved_data(self) -> SavedData {
+        let saving = self.saving.peek().clone();
+        // Every button gets its own handle, because its work goes on after the click.
+        let [export, import, clear, wipe] = std::array::from_fn(|_| saving.clone());
+        SavedData {
+            state: saving.state(),
+            export: Callback::new(move |()| -> Answer<FileSaved> {
+                let saving = export.clone();
+                Box::pin(async move { saving.export().await })
+            }),
+            import: Callback::new(move |text: String| -> Answer<Added> {
+                let saving = import.clone();
+                Box::pin(async move { saving.import(&text).await })
+            }),
+            clear: Callback::new(move |()| -> Answer<()> {
+                let saving = clear.clone();
+                Box::pin(async move { saving.clear().await })
+            }),
+            wipe: Callback::new(move |()| -> Answer<()> {
+                let saving = wipe.clone();
+                Box::pin(async move { saving.wipe().await })
+            }),
+        }
     }
 
     pub fn connection(self) -> Connection {

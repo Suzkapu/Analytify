@@ -126,6 +126,85 @@ pub async fn share_link(title: &str, url: &str) -> Handover {
     }
 }
 
+/// Puts a file into the downloads. Android 10 and later need no permission for that.
+pub fn save_file(name: &str, text: &str) -> FileSaved {
+    let saved = with_screen(|env, screen| {
+        let values = env.new_object("android/content/ContentValues", "()V", &[])?;
+        for (key, value) in [("_display_name", name), ("mime_type", "application/json")] {
+            let (key, value) = (env.new_string(key)?, env.new_string(value)?);
+            env.call_method(
+                &values,
+                "put",
+                "(Ljava/lang/String;Ljava/lang/String;)V",
+                &[JValue::Object(&key), JValue::Object(&value)],
+            )?;
+        }
+        let downloads = env
+            .get_static_field(
+                "android/provider/MediaStore$Downloads",
+                "EXTERNAL_CONTENT_URI",
+                "Landroid/net/Uri;",
+            )?
+            .l()?;
+        let files = env
+            .call_method(
+                screen,
+                "getContentResolver",
+                "()Landroid/content/ContentResolver;",
+                &[],
+            )?
+            .l()?;
+        let place = env
+            .call_method(
+                &files,
+                "insert",
+                "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",
+                &[JValue::Object(&downloads), JValue::Object(&values)],
+            )?
+            .l()?;
+        let written = write_to(env, &files, &place, text);
+        if written.is_err() {
+            // Half an export looks like a whole one.
+            let _ = env.exception_clear();
+            env.call_method(
+                &files,
+                "delete",
+                "(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I",
+                &[
+                    JValue::Object(&place),
+                    JValue::Object(&JObject::null()),
+                    JValue::Object(&JObject::null()),
+                ],
+            )?;
+        }
+        written
+    });
+    match saved {
+        Some(()) => FileSaved::Downloads(name.into()),
+        None => FileSaved::Failed,
+    }
+}
+
+fn write_to(
+    env: &mut JNIEnv,
+    files: &JObject,
+    place: &JObject,
+    text: &str,
+) -> jni::errors::Result<()> {
+    let stream = env
+        .call_method(
+            files,
+            "openOutputStream",
+            "(Landroid/net/Uri;)Ljava/io/OutputStream;",
+            &[JValue::Object(place)],
+        )?
+        .l()?;
+    let bytes = env.byte_array_from_slice(text.as_bytes())?;
+    env.call_method(&stream, "write", "([B)V", &[JValue::Object(&bytes)])?;
+    env.call_method(&stream, "close", "()V", &[])?;
+    Ok(())
+}
+
 /// Puts the app in the background, as the back button does in other apps.
 pub fn leave_app() {
     with_screen(|env, screen| {

@@ -23,7 +23,7 @@ analytify-core.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["Clipboard", "Crypto", "Document", "EventTarget", "History", "Location", "MediaQueryList", "Navigator", "ServiceWorkerContainer", "ServiceWorkerRegistration", "ShareData", "Storage", "Window"] }
+web-sys = { workspace = true, features = ["Blob", "Clipboard", "Crypto", "Document", "Element", "EventTarget", "History", "HtmlAnchorElement", "HtmlElement", "Location", "MediaQueryList", "Navigator", "ServiceWorkerContainer", "ServiceWorkerRegistration", "ShareData", "Storage", "Url", "Window"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 chrono = { workspace = true, optional = true }
