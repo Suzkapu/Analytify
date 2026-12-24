@@ -51,7 +51,7 @@ jobs:
       - name: Install the Dioxus command line tool
         run: |
           mkdir -p "$RUNNER_TEMP/dx"
-          curl -fsSL "https://github.com/DioxusLabs/dioxus/releases/download/v$DX_VERSION/dx-x86_64-unknown-linux-gnu.tar.gz" -o "$RUNNER_TEMP/dx.tar.gz"
+          curl -fsSL --retry 5 --retry-all-errors "https://github.com/DioxusLabs/dioxus/releases/download/v$DX_VERSION/dx-x86_64-unknown-linux-gnu.tar.gz" -o "$RUNNER_TEMP/dx.tar.gz"
           echo "$DX_SHA256  $RUNNER_TEMP/dx.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/dx.tar.gz" -C "$RUNNER_TEMP/dx"
           echo "$RUNNER_TEMP/dx" >> "$GITHUB_PATH"
