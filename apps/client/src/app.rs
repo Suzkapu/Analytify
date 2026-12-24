@@ -10,7 +10,7 @@ use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
 use analytify_ui::{
-    CopyArea, Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui,
+    Arrival, CopyArea, Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui,
     start_style, use_ui,
 };
 use dioxus::prelude::*;
@@ -32,6 +32,10 @@ pub fn App() -> Element {
         platform::prefers_dark,
         || Source::new(SampleSource::default()),
     );
+    #[cfg(feature = "native")]
+    let arrival = Arrival::provide(|| Box::pin(crate::native::strike_over()));
+    #[cfg(not(feature = "native"))]
+    let arrival = Arrival::provide(|| Box::pin(async { true }));
     use_hook(|| {
         let mut dark = ui.system_dark;
         platform::on_dark_change(move |now| dark.set(now));
@@ -78,6 +82,9 @@ pub fn App() -> Element {
         }
         // Replaces the colours of the start when the person chooses others.
         style { dangerous_inner_html: start_style(&prefs) }
+        if arrival.is_over() {
+            style { "#splash{{display:none!important}}" }
+        }
         div {
             class: "app {text} {glass} {motion}",
             lang: ui.language().code(),

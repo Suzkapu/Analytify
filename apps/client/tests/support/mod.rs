@@ -117,6 +117,11 @@ impl Browser {
     }
 
     pub fn call(&mut self, method: &str, params: Value) -> Value {
+        let answer = self.ask(method, params);
+        answer.unwrap_or_else(|error| panic!("{method}: {error}"))
+    }
+
+    fn ask(&mut self, method: &str, params: Value) -> Result<Value, Value> {
         let id = self.send(method, params);
         loop {
             let mut bytes = Vec::new();
@@ -130,30 +135,44 @@ impl Browser {
                 self.answer(&reply["params"]);
             }
             if reply["id"] == id {
-                assert!(reply["error"].is_null(), "{method}: {}", reply["error"]);
-                return reply["result"].take();
+                let error = reply["error"].take();
+                return if error.is_null() {
+                    Ok(reply["result"].take())
+                } else {
+                    Err(error)
+                };
             }
         }
     }
 
     pub fn js(&mut self, expr: &str) -> Value {
-        let mut result = self.call(
+        let answer = self.look(expr);
+        answer.unwrap_or_else(|error| panic!("{expr}: {error}"))
+    }
+
+    fn look(&mut self, expr: &str) -> Result<Value, Value> {
+        let mut result = self.ask(
             "Runtime.evaluate",
-            json!({"expression":expr,"returnByValue":true}),
-        );
+            json!({"expression":expr,"returnByValue":true,"awaitPromise":true}),
+        )?;
         assert!(
             result["exceptionDetails"].is_null(),
             "DOM probe failed: {expr}"
         );
-        result["result"]["value"].take()
+        Ok(result["result"]["value"].take())
     }
 
     pub fn wait(&mut self, expr: &str) {
         let start = Instant::now();
-        while self.js(expr) != true {
+        loop {
+            // Chrome drops a question when another page takes over. The new page gets it again.
+            let answer = self.look(expr);
+            if answer == Ok(Value::Bool(true)) {
+                return;
+            }
             assert!(
                 start.elapsed() < Duration::from_secs(8),
-                "did not reach {expr}"
+                "did not reach {expr}: {answer:?}"
             );
             thread::sleep(Duration::from_millis(40));
         }

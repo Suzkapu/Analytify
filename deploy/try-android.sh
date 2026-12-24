@@ -55,8 +55,8 @@ drawn() {
 # the app with it. Only that message is answered, at most twice. One about our app fails the test.
 wait_for_system() {
   local where
-  adb shell cat /sdcard/screen.xml 2> /dev/null | grep -qE 'text="System UI isn.{1,8}t responding"' || return 0
-  where=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F 'text="Wait"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
+  adb shell cat /data/local/tmp/screen.xml 2> /dev/null | grep -qE 'text="System UI isn.{1,8}t responding"' || return 0
+  where=$(adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F 'text="Wait"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
   if [ -z "$where" ] || [ "$(wc -l < system-ui.log)" -ge 2 ]; then return 0; fi
   echo "Android says that its System UI does not respond." | tee -a system-ui.log >&2
   adb shell input tap $(echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
@@ -67,9 +67,9 @@ find_text() {
   local missing=0
   for _ in $(seq 12); do
     # Without this a dump that fails would leave the screen before it, with texts that are gone.
-    adb shell rm -f /sdcard/screen.xml
-    timeout 20 adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
-    if ! adb shell test -s /sdcard/screen.xml; then
+    adb shell rm -f /data/local/tmp/screen.xml
+    timeout 20 adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true
+    if ! adb shell test -s /data/local/tmp/screen.xml; then
       missing=$((missing + 1))
       if [ "$missing" -ge 5 ]; then
         echo "The screen could not be read while looking for: $1" >&2
@@ -80,7 +80,7 @@ find_text() {
     fi
     missing=0
     wait_for_system
-    where=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
+    where=$(adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 || true)
     if [ -n "$where" ]; then
       echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
       return
@@ -99,8 +99,8 @@ paste_into_field() {
     field=$(find_text 'class="android.widget.EditText"') || return 1
     adb shell input swipe $field $field 1000
     for _ in $(seq 4); do
-      timeout 20 adb shell uiautomator dump --windows /sdcard/menu.xml > /dev/null 2>&1 || true
-      where=$(adb shell cat /sdcard/menu.xml | tr '>' '\n' | grep -F 'text="Paste"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 || true)
+      timeout 20 adb shell uiautomator dump --windows /data/local/tmp/menu.xml > /dev/null 2>&1 || true
+      where=$(adb shell cat /data/local/tmp/menu.xml | tr '>' '\n' | grep -F 'text="Paste"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 || true)
       if [ -n "$where" ]; then
         adb shell input tap $(echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
         return
@@ -110,14 +110,14 @@ paste_into_field() {
     echo "No Paste after hold $hold." >&2
   done
   echo "Holding a text field does not offer Paste. The windows show:" >&2
-  adb shell cat /sdcard/menu.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60 >&2 || true
+  adb shell cat /data/local/tmp/menu.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60 >&2 || true
   return 1
 }
 # The keyboard moves the page up instead of covering the field that is being filled.
 above_keyboard() {
   local field keyboard
-  adb shell uiautomator dump /sdcard/screen.xml > /dev/null
-  field=$(adb shell cat /sdcard/screen.xml | tr '>' '\n' | grep -F 'class="android.widget.EditText"' \
+  adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null
+  field=$(adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F 'class="android.widget.EditText"' \
     | grep -oE '[0-9]+\]"' | tail -1 | tr -dc '0-9' || true)
   keyboard=$(adb shell dumpsys window | grep -E 'type=ime .*visible=true' \
     | grep -oE 'frame=\[[0-9]+,[0-9]+' | cut -d, -f2 | sort -n | head -1 || true)
@@ -142,7 +142,7 @@ More|Song League"
 report() {
   picture last
   echo "Texts on the screen:"
-  adb shell cat /sdcard/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
+  adb shell cat /data/local/tmp/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
   adb logcat -b events -d | grep wm_relaunch | tail -5 || true
   adb logcat -d | grep -E "$app|FATAL|panicked|chromium|E AndroidRuntime| $(adb shell pidof "$app" || echo none) " | tail -80 | cut -c1-300
 }
@@ -168,7 +168,7 @@ find_text "Copied"
 sleep 8
 paste_into_field
 sleep 1
-adb shell uiautomator dump /sdcard/screen.xml
+adb shell uiautomator dump /data/local/tmp/screen.xml
 picture pasted
 # Pasting can close the keyboard.
 adb shell input tap $(find_text 'class="android.widget.EditText"')
@@ -176,7 +176,7 @@ sleep 3
 picture keyboard
 above_keyboard
 # Once as the address to copy and once in the field for the client ID.
-test "$(adb shell cat /sdcard/screen.xml | grep -oF 'text="net.dynv6.analytify:/' | wc -l)" = 2
+test "$(adb shell cat /data/local/tmp/screen.xml | grep -oF 'text="net.dynv6.analytify:/' | wc -l)" = 2
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 sample=$(find_text "Try it with sample data")

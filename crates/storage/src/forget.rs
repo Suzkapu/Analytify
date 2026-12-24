@@ -74,19 +74,11 @@ impl Library {
 
         let mut changes = self.without(&keys).await?;
         // When someone listened is as personal as what they listened to.
-        let known = self.saved_coverage().await?;
-        let left: Vec<CoverageRecord> = known
-            .iter()
-            .filter(|range| !expired(rule, range.to.utc_ms))
-            .cloned()
-            .collect();
-        if left != known {
-            // Always a removal, so that the earlier times are erased too.
-            changes.push(Change::Remove(key::COVERAGE.into()));
-            if !left.is_empty() {
-                changes.push(Change::Put(key::COVERAGE.into(), to_text(&left)));
-            }
-        }
+        let ranges: Vec<(String, CoverageRecord)> = self.scan(key::COVERAGE).await?;
+        let old = ranges
+            .into_iter()
+            .filter(|(_, range)| expired(rule, range.to.utc_ms));
+        changes.extend(old.map(|(key, _)| Change::Remove(key)));
         self.commit_removal(changes).await?;
         Ok(keys.len())
     }

@@ -2,6 +2,7 @@
 //! `docs/explanation/design.md` differ, these tests follow the document.
 
 mod page;
+mod privacy;
 
 use analytify_ui::{Density, Preferences};
 use page::{open, open_signed_out, open_with};

@@ -27,26 +27,26 @@ pub fn Podium(league: League, today: Date) -> Element {
 pub fn Table(league: League, today: Date) -> Element {
     let l = use_ui().language();
     rsx! {
-        table {
-            thead {
-                tr {
-                    th { {l.t("Platz", "Place")} }
-                    th { "Name" }
-                    th { class: "number", {l.t("Punkte", "Points")} }
+        table { role: "table",
+            thead { role: "rowgroup",
+                tr { role: "row",
+                    th { role: "columnheader", {l.t("Platz", "Place")} }
+                    th { role: "columnheader", "Name" }
+                    th { role: "columnheader", class: "number", {l.t("Punkte", "Points")} }
                 }
             }
-            tbody {
+            tbody { role: "rowgroup",
                 for standing in league.standings(today) {
-                    tr { key: "{standing.member.id}",
-                        td { "{standing.place}" }
-                        td {
+                    tr { key: "{standing.member.id}", role: "row",
+                        td { role: "cell", "{standing.place}" }
+                        td { role: "cell",
                             if standing.member.is_me {
                                 strong { {name(&league, standing.member.id, l)} }
                             } else {
                                 {name(&league, standing.member.id, l)}
                             }
                         }
-                        td { class: "number", {l.number(standing.total)} }
+                        td { role: "cell", class: "number", {l.number(standing.total)} }
                     }
                 }
             }
@@ -90,29 +90,29 @@ pub fn Points(league: League, pick: Pick, today: Date) -> Element {
                 }
             }
         } else {
-            table {
-                thead {
-                    tr {
-                        th { {l.t("Tag", "Day")} }
-                        th { {l.t("Bei", "List of")} }
-                        th { class: "number", {l.t("Platz", "Rank")} }
-                        th { class: "number", {l.t("Punkte", "Points")} }
+            table { role: "table",
+                thead { role: "rowgroup",
+                    tr { role: "row",
+                        th { role: "columnheader", {l.t("Tag", "Day")} }
+                        th { role: "columnheader", {l.t("Bei", "List of")} }
+                        th { role: "columnheader", class: "number", {l.t("Platz", "Rank")} }
+                        th { role: "columnheader", class: "number", {l.t("Punkte", "Points")} }
                     }
                 }
-                tbody {
+                tbody { role: "rowgroup",
                     for (index , entry) in score.entries.iter().rev().enumerate() {
-                        tr { key: "{index}",
-                            td { {l.day(entry.date)} }
-                            td { {name(&league, entry.member, l)} }
-                            td { class: "number", "#{entry.rank} / {entry.size}" }
-                            td { class: "number", strong { "{entry.points}" } }
+                        tr { key: "{index}", role: "row",
+                            td { role: "cell", {l.day(entry.date)} }
+                            td { role: "cell", {name(&league, entry.member, l)} }
+                            td { role: "cell", class: "number", "#{entry.rank} / {entry.size}" }
+                            td { role: "cell", class: "number", strong { "{entry.points}" } }
                         }
                     }
                 }
-                tfoot {
-                    tr {
-                        td { colspan: "3", {l.t("Zusammen", "Total")} }
-                        td { class: "number", strong { {l.number(score.total())} } }
+                tfoot { role: "rowgroup",
+                    tr { role: "row",
+                        td { role: "cell", colspan: "3", {l.t("Zusammen", "Total")} }
+                        td { role: "cell", class: "number", strong { {l.number(score.total())} } }
                     }
                 }
             }
