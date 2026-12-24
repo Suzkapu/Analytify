@@ -15,11 +15,6 @@ mod system;
 #[path = "desktop.rs"]
 mod system;
 
-// Android hands every return address to the whole app. A computer has a connection per sign-in.
-#[cfg(any(target_os = "android", test))]
-#[path = "returns.rs"]
-mod returns;
-
 pub use system::{WayBack, copy_text, leave_app, path_and_query, share_link};
 
 /// Links that leave the app lead to the website.

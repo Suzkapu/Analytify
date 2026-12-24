@@ -121,9 +121,8 @@ open_address 'net.dynv6.analytify://callback?code=x&state=forged'
 find_text "The sign-in was cancelled"
 picture refused
 
-# A sign-in that was started several times still gets its answer, also after Android closed the window
-# behind the browser. The app removes the open sign-in as soon as it uses the answer. The client ID and
-# the code are made up, so Spotify then refuses them.
+# A sign-in that was started several times still gets its answer. The app removes the open sign-in as
+# soon as it uses the answer. The client ID and the code are made up, so Spotify then refuses them.
 files=/data/data/$app/files
 open_sign_in() {
   adb shell su 0 cat "$files/session.json" | grep -oE 'state[\\":]+[A-Za-z0-9_-]{43}' | grep -oE '[A-Za-z0-9_-]{43}$' || true
@@ -160,19 +159,12 @@ for _ in 1 2 3 4 5; do
   start_sign_in
   adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 done
-start_sign_in
-answer_sign_in "after several attempts"
+# One round could succeed by chance, because an abandoned attempt only takes the answer if it looks first.
+for round in 1 2 3 4; do
+  start_sign_in
+  answer_sign_in "after several attempts, round $round"
+done
 picture answered
-
-running=$(adb shell pidof "$app")
-adb shell settings put global always_finish_activities 1
-adb logcat -b events -c
-start_sign_in
-adb logcat -b events -d | grep -E "wm_destroy_activity.*$app"
-test "$(adb shell pidof "$app")" = "$running"
-answer_sign_in "after the window was closed"
-adb shell settings put global always_finish_activities 0
-picture reopened
 adb shell am force-stop "$app"
 adb shell su 0 rm "$files/settings.json"
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
@@ -214,6 +206,28 @@ adb logcat -b events -d | grep -E "wm_relaunch.*$app"
 adb shell cmd overlay disable "$overlay"
 sleep 4
 find_text "Aurora, Slowly"
+
+# The answer also arrives if Android closed the window behind the browser and kept the app running.
+# Android reads this option only when it starts, so its upper part is started again.
+adb shell am force-stop "$app"
+adb shell su 0 rm "$files/session.json"
+adb shell su 0 cp /data/local/tmp/settings.json "$files/settings.json"
+adb shell su 0 chown "$owner" "$files/settings.json"
+adb shell settings put global always_finish_activities 1
+adb shell su 0 stop
+adb shell su 0 setprop sys.boot_completed 0
+adb shell su 0 start
+timeout 120 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+adb shell wm dismiss-keyguard
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
+find_text 'text="Connect Spotify'
+running=$(adb shell pidof "$app")
+start_sign_in
+adb logcat -b events -d | grep -E "wm_destroy_activity.*$app"
+test "$(adb shell pidof "$app")" = "$running"
+answer_sign_in "after the window was closed"
+find_text 'text="Connect Spotify'
+picture reopened
 
 crashes=$(adb logcat -d | bash deploy/app-crashes.sh "$app")
 if [ -n "$crashes" ]; then

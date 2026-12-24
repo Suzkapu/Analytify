@@ -1,7 +1,6 @@
 package dev.dioxus.main
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
@@ -21,9 +20,7 @@ class MainActivity : WryActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Android can close only the window while the browser is open. The browser then opens a new
-        // one, and the answer of the sign-in is in its address.
-        if (used) startAgain(intent.data)
+        if (used) startAgain()
         used = true
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -45,8 +42,8 @@ class MainActivity : WryActivity() {
         super.onDestroy()
     }
 
-    private fun startAgain(address: Uri? = null) {
-        startActivity(Intent.makeRestartActivityTask(componentName).setData(address))
+    private fun startAgain() {
+        startActivity(Intent.makeRestartActivityTask(componentName))
         Runtime.getRuntime().exit(0)
     }
 
