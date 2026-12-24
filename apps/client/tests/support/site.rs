@@ -47,12 +47,16 @@ impl Site {
     }
 }
 
-pub fn serve() -> Site {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/dx/analytify-client/release/web/public");
+/// Where `dx build` puts the website.
+pub const WEBSITE: &str = "analytify-client/release";
+
+/// Serves what `dx build` wrote for this target.
+pub fn serve(target: &str) -> Site {
+    let builds = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/dx");
+    let root = builds.join(target).join("web/public");
     assert!(
         root.join("index.html").is_file(),
-        "build the release website first"
+        "build {target} first, see docs/how-to/development-setup.md"
     );
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let site = Site {

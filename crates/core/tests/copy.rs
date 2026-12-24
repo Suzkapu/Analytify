@@ -95,6 +95,7 @@ impl MusicSource for Fake {
     fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
         ready(self.0.borrow_mut().request(|service| {
             service.deliveries.push(songs.len());
+            assert!(service.deliveries.len() < 100, "the copy never ends");
             let list = &mut service.playlists[id.parse::<usize>().unwrap()].1;
             list.extend(songs.iter().map(|song| song.id.clone()));
         }))
@@ -126,6 +127,7 @@ fn song(id: &str) -> Rc<Track> {
         seconds: 100,
         explicit: false,
         url: None,
+        isrc: None,
     })
 }
 

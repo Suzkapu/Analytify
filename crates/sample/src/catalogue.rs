@@ -319,5 +319,6 @@ fn track(
         seconds: 128 + pick(n, 6, 210) as u32,
         explicit: noise(n, 7) > 0.86,
         url: None,
+        isrc: None,
     })
 }

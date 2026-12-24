@@ -207,6 +207,7 @@ mod tests {
                 seconds: 100 + id.len() as u32 * 10,
                 explicit: id.starts_with('x'),
                 url: None,
+                isrc: None,
             }),
             added: added.map(|day| Date::new(2026, 5, day)),
         }

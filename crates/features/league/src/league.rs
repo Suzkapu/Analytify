@@ -236,6 +236,7 @@ mod tests {
             seconds: 0,
             explicit: false,
             url: None,
+            isrc: None,
         })
     }
     const THURSDAY: (i32, u32, u32) = (2026, 5, 14);

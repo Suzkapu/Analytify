@@ -1,12 +1,12 @@
 use crate::{
     convert::{self, Page},
     http::{encode, get, post_json},
-    session::{access_token, may_save},
+    session::{self, access_token, may_save},
 };
 use analytify_core::{
-    Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, NewPlaylist, Obstacle,
-    Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, SourceId, Track,
-    ready,
+    Account, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, NewPlaylist,
+    Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError,
+    SourceId, Track, ready,
 };
 use analytify_platform as platform;
 use serde::{Deserialize, de::DeserializeOwned};
@@ -131,6 +131,10 @@ impl MusicSource for SpotifySource {
         }
     }
 
+    fn account(&self) -> Pending<Account> {
+        Box::pin(session::account())
+    }
+
     fn today(&self) -> Date {
         platform::now().date
     }
@@ -164,15 +168,11 @@ impl MusicSource for SpotifySource {
 
     fn playlists(&self) -> Pending<Vec<Playlist>> {
         #[derive(Deserialize)]
-        struct Me {
-            id: String,
-        }
-        #[derive(Deserialize)]
         struct Saved {
             total: Option<u32>,
         }
         Box::pin(async {
-            let me: Me = read(API).await?;
+            let me = session::me().await?;
             let saved: Saved = read(&format!("{API}/tracks?limit=1")).await?;
             let mut lists = vec![Playlist {
                 id: FAVOURITES.into(),
@@ -311,6 +311,7 @@ mod tests {
 
     #[test]
     fn nothing_is_created_before_the_person_allowed_it() {
+        let _alone = session::alone();
         let mut answer = SpotifySource.create_playlist("Mix");
         let mut context = Context::from_waker(Waker::noop());
         let Poll::Ready(answer) = answer.as_mut().poll(&mut context) else {

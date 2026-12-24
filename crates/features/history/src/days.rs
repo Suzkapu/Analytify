@@ -56,7 +56,7 @@ pub(crate) fn recorded_days(log: &PlayLog) -> Vec<Date> {
 mod tests {
     use super::*;
     use analytify_core::{
-        Album, Art, ArtistRef, Coverage, CoverageResult, Moment, SourceId, Track,
+        Album, Art, ArtistRef, Coverage, CoverageResult, Moment, PlayTime, SourceId, Track,
     };
     use std::rc::Rc;
 
@@ -84,7 +84,10 @@ mod tests {
                 seconds: 200,
                 explicit: false,
                 url: None,
+                isrc: None,
             }),
+            time: PlayTime::Unknown,
+            heard_ms: None,
         }
     }
     fn log() -> PlayLog {

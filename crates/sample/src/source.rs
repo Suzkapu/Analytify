@@ -1,8 +1,8 @@
 use crate::catalogue::{Catalogue, noise, pick};
 use analytify_core::{
-    Art, Artist, Basis, Capabilities, Completeness, Coverage, CoverageResult, Date, Moment,
-    MusicSource, NewPlaylist, Owner, Pending, Period, Play, PlayLog, Playlist, PlaylistSong,
-    Ranked, Ranking, SourceError, SourceId, Track, ready,
+    Account, Art, Artist, Basis, Capabilities, Completeness, Coverage, CoverageResult, Date,
+    Moment, MusicSource, NewPlaylist, Owner, Pending, Period, Play, PlayLog, PlayTime, Playlist,
+    PlaylistSong, Ranked, Ranking, SourceError, SourceId, Track, ready,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -112,6 +112,8 @@ impl SampleSource {
                     id: format!("play-{back}-{n}"),
                     track,
                     at,
+                    time: PlayTime::Unknown,
+                    heard_ms: None,
                 });
                 let pause = if noise(day * 100 + n, 24) > 0.8 {
                     40 + pick(day * 100 + n, 25, 170)
@@ -229,6 +231,14 @@ impl MusicSource for SampleSource {
             games: true,
             storage: Default::default(),
         }
+    }
+
+    fn account(&self) -> Pending<Account> {
+        ready(Ok(Account {
+            source: SourceId::Sample,
+            id: "sample".into(),
+            former: None,
+        }))
     }
 
     fn today(&self) -> Date {

@@ -56,6 +56,23 @@ pub struct Track {
     pub seconds: u32,
     pub explicit: bool,
     pub url: Option<String>,
+    /// Names the recording at every source, written as `isrc` returns it.
+    pub isrc: Option<String>,
+}
+
+/// The code of a recording in the one way it is saved. Some write it with dashes or in lower case.
+pub fn isrc(text: &str) -> Option<String> {
+    let code: String = text
+        .chars()
+        .filter(|c| !matches!(c, '-' | ' '))
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    let bytes = code.as_bytes();
+    let fits = bytes.len() == 12
+        && bytes[..2].iter().all(u8::is_ascii_uppercase)
+        && bytes[2..5].iter().all(u8::is_ascii_alphanumeric)
+        && bytes[5..].iter().all(u8::is_ascii_digit);
+    fits.then_some(code)
 }
 
 impl Track {
@@ -73,6 +90,16 @@ pub fn is_verified(id: &str) -> bool {
     !id.is_empty() && !id.starts_with(UNVERIFIED)
 }
 
+/// What the time of a play means.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum PlayTime {
+    /// The source does not say it.
+    #[default]
+    Unknown,
+    Started,
+    Ended,
+}
+
 /// One recorded play. Two plays of the same song are two entries.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Play {
@@ -81,6 +108,9 @@ pub struct Play {
     pub id: String,
     pub track: Rc<Track>,
     pub at: Moment,
+    pub time: PlayTime,
+    /// How long the song was heard, if the source knows it.
+    pub heard_ms: Option<u32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -110,7 +140,7 @@ impl PlayLog {
     pub fn new(mut plays: Vec<Play>, coverage: Vec<Coverage>, updated: Moment) -> Self {
         // Keep the first local ID on redelivery, even if the device has changed time zone.
         let mut seen = std::collections::HashSet::new();
-        plays.retain(|p| seen.insert((p.source, p.track.id.clone(), p.at.utc_ms)));
+        plays.retain(|p| seen.insert((p.source, p.track.id.clone(), p.at.utc_ms, p.time)));
         plays.sort_by_key(|p| std::cmp::Reverse(p.at.utc_ms));
         Self {
             plays,

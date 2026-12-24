@@ -11,14 +11,16 @@ Every record belongs to one account at one source. An account is the permanent I
 | Record | Fields |
 | --- | --- |
 | Ranking | List (songs or artists), period, time, completeness, basis, origin and the IDs from first place to last |
-| Play | Song, time and origin |
+| Play | Song, time, what the time means, how long it was heard if known, and origin |
 | Coverage | Start, end and whether that time was recorded or is a gap |
 | Item | Description of a song, album or artist that a ranking or play refers to |
-| Deletion | The removed record and when it was removed |
+| Deletion | The removed record and when it was removed. For a play also its details, to recognise it with another time |
 
 - **Time** is the instant in UTC with the local offset at that moment, so travelling does not move old entries to another day. If only the day is known, the record says so.
 - **Completeness** is complete, partial or unknown. Only a complete ranking proves that a song was not in it.
 - **Basis** says whether the source reported a ranking or Analytify calculated it. The two are never compared with each other.
+- **What the time of a play means** is its start, its end or unknown. Spotify's Web API does not say it.
+- **ISRC** names a recording at every source. Spotify calls the field deprecated, so a song can come without it.
 - **Origin** is this device, the server, a file or the previous app.
 
 ## Why not reuse the previous database?
@@ -55,15 +57,24 @@ Rankings of people who never enabled Cloud Backup exist only in their browser. T
 ### Before the first real import
 
 - Settle which data [may be kept](../explanation/decisions/README.md#which-data-can-we-use). It is unclear whether Spotify's [Developer Terms](https://developer.spotify.com/terms) allow keeping history and old rankings with the person's agreement.
-- Match the owner. The previous app only knows Spotify's older `id`. Compare it with the signed-in profile and save under `account_id`. If they differ, import nothing. See [#211](https://github.com/Suzkapu/Analytify/issues/211).
+- Sign in with the same account. The previous app only knows Spotify's older `id`. Its archives say so, and the import compares that `id` with the signed-in profile and saves under `account_id`. If they differ, nothing is imported.
 - Make a [backup](../how-to/backup-and-recovery.md) and set the date on which it and the exported files are deleted.
 - Compare the counts in the report with the old tables. The report contains no songs or plays.
 
 The maintainer runs the import on real data. The Developer Terms do not allow entering Spotify content into AI-assisted development tools, so tests use invented records.
 
+## One play with two times
+
+Two deliveries can name different times for one play, for example its start and its end.
+
+- The same kind of time is only the same play if it is exactly equal. Two close times are two plays.
+- Different kinds are one play if the starts or the ends are at most two seconds apart. The length that was heard gives the missing end. An unknown time can be either.
+- Each play matches at most one other, from the oldest to the newest. A song on repeat keeps its number of plays.
+- The first record stays and notes the other time, so both are recognised later, also after someone removed the play.
+- Without enough information both stay. A double play can be found later, a lost one cannot.
+
+A pause during a song moves its start away from what the length suggests. Such a play can count twice.
+
 ## Before importing Spotify's own export file
 
-People can request their [extended streaming history](https://support.spotify.com/us/article/understanding-your-data/) from Spotify. It covers the lifetime of the account and says how long each stream was played. Two things are missing before Analytify can read it.
-
-- Its time is when the stream **ended**. A play is recognised by its song and time, so the same play counts twice if the Web API reports another moment. Check that first, then decide how to match the two.
-- A play needs optional fields for the listening time and for what its time means.
+People can request their [extended streaming history](https://support.spotify.com/us/article/understanding-your-data/) from Spotify. It covers the lifetime of the account and says how long each stream was played. Its time is when the stream **ended**. The rule above is tested with invented plays only. Compare the counts for a period that both the file and the Web API cover before anyone relies on it.

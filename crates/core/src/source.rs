@@ -18,6 +18,16 @@ pub enum SourceError {
     Unsupported,
 }
 
+/// Whose data a source answers with.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Account {
+    pub source: SourceId,
+    /// The permanent ID that the source made for linking accounts. Everything is saved under it.
+    pub id: String,
+    /// An older ID of the same account. Only data from the previous Analytify still carries it.
+    pub former: Option<String>,
+}
+
 /// Identifies the provider within the active profile, independent of the UI handle.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum SourceId {
@@ -70,6 +80,10 @@ pub fn ready<T: 'static>(value: Result<T, SourceError>) -> Pending<T> {
 /// The one boundary between the app and whoever provides the music data.
 pub trait MusicSource {
     fn capabilities(&self) -> Capabilities;
+    /// Who the answers belong to. Without a permanent ID there is no account, and nothing is saved.
+    fn account(&self) -> Pending<Account> {
+        ready(Err(SourceError::Unsupported))
+    }
     fn today(&self) -> Date;
     /// Days with a complete ranking for this period, oldest first.
     fn ranking_dates(&self, period: Period) -> Vec<Date>;

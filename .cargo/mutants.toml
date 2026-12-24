@@ -10,5 +10,7 @@ exclude_re = [
 exclude_globs = [
     "apps/client/**",
     "crates/platform/**",
+    # Only exists in a browser. Chrome runs the same checks as for every other engine.
+    "crates/storage/src/browser.rs",
     "crates/ui/src/parts/**",
 ]

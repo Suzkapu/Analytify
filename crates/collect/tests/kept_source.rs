@@ -1,8 +1,8 @@
 //! A source that forgets, and what is left of it afterwards. All names are invented.
 
-use analytify_collect::KeptSource;
+use analytify_collect::{KeptSource, NotKept};
 use analytify_core::*;
-use analytify_storage::{Account, Library, List, MemoryEngine, Origin};
+use analytify_storage::{Engine, Library, List, MemoryEngine, Origin};
 use std::{cell::RefCell, rc::Rc};
 
 fn wait<T>(task: impl Future<Output = T>) -> T {
@@ -27,6 +27,8 @@ struct State {
     storage: StorageRules,
     completeness: Completeness,
     artists: bool,
+    /// The permanent ID, if the source has one.
+    account: Option<&'static str>,
 }
 
 impl Forgetful {
@@ -54,6 +56,14 @@ impl MusicSource for Forgetful {
             storage: self.0.borrow().storage,
             ..Default::default()
         }
+    }
+    fn account(&self) -> Pending<Account> {
+        let id = self.0.borrow().account.ok_or(SourceError::Unsupported);
+        ready(id.map(|id| Account {
+            source: SourceId::Spotify,
+            id: id.into(),
+            former: None,
+        }))
     }
     fn today(&self) -> Date {
         self.0.borrow().now.date
@@ -86,6 +96,8 @@ impl MusicSource for Forgetful {
                 id: format!("batch-{index}"),
                 track: track(id),
                 at: *at,
+                time: PlayTime::Unknown,
+                heard_ms: None,
             });
             PlayLog::new(plays.collect(), vec![], s.now)
         })
@@ -129,6 +141,7 @@ fn track(id: &str) -> Rc<Track> {
         seconds: 200,
         explicit: false,
         url: None,
+        isrc: None,
     })
 }
 
@@ -157,23 +170,28 @@ fn forgetful(storage: StorageRules) -> Forgetful {
         storage,
         completeness: Completeness::Complete,
         artists: true,
+        account: Some("me"),
     })))
 }
 
 /// The source and everything saved on this device, as it is after starting the app.
 fn start(live: &Forgetful, engine: &Rc<MemoryEngine>) -> KeptSource {
-    let account = Account {
-        source: SourceId::Spotify,
-        id: "me".into(),
-    };
-    let rules = live.capabilities().storage;
-    let library = wait(Library::open(engine.clone(), account, rules)).unwrap();
-    wait(KeptSource::open(
+    try_start(live, engine).unwrap()
+}
+
+fn try_start(live: &Forgetful, engine: &Rc<MemoryEngine>) -> Result<KeptSource, NotKept> {
+    let now = live.0.borrow().now;
+    wait(KeptSource::start(
         Rc::new(live.clone()),
-        library,
+        engine.clone(),
         Origin::Device,
+        now,
     ))
-    .unwrap()
+}
+
+/// Every key in the storage, whoever it belongs to.
+fn traces(engine: &MemoryEngine) -> usize {
+    wait(engine.keys(String::new())).unwrap().len()
 }
 
 fn songs(source: &KeptSource, date: Date) -> Result<Vec<String>, SourceError> {
@@ -313,6 +331,8 @@ fn imported_plays_are_visible_before_the_source_ever_answered() {
         id: String::new(),
         track: track("a"),
         at: at(1, 8),
+        time: PlayTime::Unknown,
+        heard_ms: None,
     };
     let old = PlayLog::new(vec![play], vec![], at(1, 9));
     wait(source.library().keep_plays(&old, Origin::PreviousApp)).unwrap();
@@ -322,14 +342,23 @@ fn imported_plays_are_visible_before_the_source_ever_answered() {
 
 #[test]
 fn without_permission_it_is_the_source_and_nothing_else() {
-    let (live, engine) = (forgetful(StorageRules::default()), Rc::default());
-    let source = start(&live, &engine);
+    let live = forgetful(StorageRules::default());
+    let engine = Rc::new(MemoryEngine::default());
+    // Someone can still wrap it, for example to look at data that is saved elsewhere.
+    let open = || {
+        let account = wait(live.account()).unwrap();
+        let library = wait(Library::open(engine.clone(), account, Default::default()));
+        let live = Rc::new(live.clone());
+        wait(KeptSource::open(live, library.unwrap(), Origin::Device)).unwrap()
+    };
+    let source = open();
     assert!(!source.capabilities().saved_rankings);
     assert_eq!(songs(&source, day(3)).unwrap(), ["a", "b"]);
     assert_eq!(plays(&source), ["b", "a"]);
     let report = wait(source.collect());
     assert_eq!((report.rankings, report.plays), (0, 0));
-    let later = start(&live, &engine);
+    let later = open();
+    assert_eq!(traces(&engine), 0);
     assert_eq!(later.ranking_dates(Period::FourWeeks), [day(3)]);
     live.0.borrow_mut().error = Some(SourceError::Offline);
     assert_eq!(songs(&later, day(3)), Err(SourceError::Offline));
@@ -413,6 +442,7 @@ fn a_full_disk_never_hides_what_the_source_answered() {
     let account = Account {
         source: SourceId::Spotify,
         id: "me".into(),
+        former: None,
     };
     let engine = Rc::new(Full(MemoryEngine::default()));
     let library = wait(Library::open(engine, account, ALLOWED)).unwrap();
@@ -434,10 +464,66 @@ fn the_library_can_be_read_without_the_source() {
 
 #[test]
 fn new_playlists_go_straight_to_the_source() {
-    let live = forgetful(StorageRules::default());
+    let live = forgetful(ALLOWED);
     let source = start(&live, &Rc::default());
     assert_eq!(wait(source.create_playlist("mix")).unwrap().id, "mix");
     assert_eq!(wait(source.add_to_playlist("mix", &[])), Ok(()));
     assert_eq!(wait(source.playlist_length("mix")), Ok(3));
     assert_eq!(source.obstacle(&track("a")), Some(Obstacle::Podcast));
+}
+
+#[test]
+fn nothing_is_saved_if_nobody_knows_whose_it_is() {
+    let (live, engine) = (forgetful(ALLOWED), Rc::default());
+    live.0.borrow_mut().account = None;
+    let reason = NotKept::NoAccount(SourceError::Unsupported);
+    assert_eq!(try_start(&live, &engine).err(), Some(reason));
+    assert_eq!((traces(&engine), live.0.borrow().calls), (0, 0));
+}
+
+#[test]
+fn each_account_starts_with_its_own_data() {
+    let (live, engine) = (forgetful(ALLOWED), Rc::default());
+    let mine = start(&live, &engine);
+    wait(mine.collect());
+    assert_eq!(wait(mine.account()).unwrap().id, "me");
+    live.0.borrow_mut().account = Some("you");
+    let yours = start(&live, &engine);
+    assert_eq!(yours.library().account().id, "you");
+    assert_eq!(wait(yours.library().export()).unwrap().plays, []);
+}
+
+#[test]
+fn a_start_drops_what_may_no_longer_stay() {
+    let (live, engine) = (forgetful(ALLOWED), Rc::default());
+    wait(start(&live, &engine).collect());
+    // One hour is allowed from now on, and the first play is two hours old.
+    let hour = Retention::Limited(std::time::Duration::from_secs(3600));
+    live.0.borrow_mut().storage.plays = hour;
+    let source = start(&live, &engine);
+    let left = wait(source.library().export()).unwrap();
+    assert_eq!((left.plays.len(), left.rankings.len()), (1, 6));
+
+    // Without any permission everything goes and the source is used as it is.
+    live.0.borrow_mut().storage = StorageRules::default();
+    assert_eq!(try_start(&live, &engine).err(), Some(NotKept::NotAllowed));
+    // Only the number of the format is left.
+    assert_eq!(traces(&engine), 1);
+}
+
+#[test]
+fn one_allowed_category_is_enough_to_start() {
+    let only = [
+        StorageRules {
+            plays: Retention::Unlimited,
+            ..Default::default()
+        },
+        StorageRules {
+            artist_rankings: Retention::Unlimited,
+            ..Default::default()
+        },
+    ];
+    for rules in only {
+        assert!(try_start(&forgetful(rules), &Rc::default()).is_ok());
+    }
 }

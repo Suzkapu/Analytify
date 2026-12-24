@@ -29,6 +29,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
 cargo test --workspace
 dx build --web --release --package analytify-client
+dx build --web --package analytify-storage --example browser
 cargo test --package analytify-client --test browser -- --ignored
 ```
 

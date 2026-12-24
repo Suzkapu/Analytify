@@ -25,7 +25,7 @@ insert into sync_user_settings values ('00000000-0000-0000-0000-000000000003', '
 insert into artists values ('mira', 'Mira "Vale"', null, null), ('tom', E'Tom\nUfer', null, null);
 insert into albums values ('n', 'Nordwind', 3, '2024-02-29', null, null), ('m', 'Mix', 2, null, null, null);
 insert into album_artists values ('n', 'mira'), ('m', 'mira'), ('m', 'tom');
-insert into tracks values ('a', 'Uferlicht', 'n', 200900, true, null, 'XX1'),
+insert into tracks values ('a', 'Uferlicht', 'n', 200900, true, null, 'XX-X01-26-00001'),
   ('b', 'Halbmond', 'm', 180000, false, null, null);
 insert into track_artists values ('a', 'tom', 1), ('a', 'mira', 0);
 
