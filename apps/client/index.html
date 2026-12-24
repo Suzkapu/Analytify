@@ -19,7 +19,7 @@
     #main:not(:empty) ~ #splash { display: none; }
     #splash > svg { position: absolute; }
     #splash .sky { inset: 0; width: 100%; height: 100%; }
-    #splash .mark { width: min(38vmin, 15rem); height: min(38vmin, 15rem); }
+    #splash .mark { left: 50%; top: 50%; translate: -50% -50%; width: min(38vmin, 15rem); height: min(38vmin, 15rem); }
     #splash .mark path { fill: var(--start-mark); }
     #splash .edge path { fill: none; stroke: var(--start-hot); stroke-width: 90; stroke-dasharray: 1; stroke-dashoffset: 1; }
     #splash .bolt { fill: none; stroke: var(--start-hot); stroke-width: 3; vector-effect: non-scaling-stroke; opacity: 0; filter: drop-shadow(0 0 8px var(--start-light)); }
@@ -32,8 +32,24 @@
       .installed #splash { background: var(--start-page); z-index: 100; animation: stay 1.7s; }
       .installed #main:not(:empty) ~ #splash { display: grid; visibility: hidden; pointer-events: none; --after: 0; }
       .installed #main:has(.less-motion) ~ #splash { display: none; }
+      /* The first name that the app draws takes over the A. If that fails, the name shows anyway. */
+      #main:has(.arriving, .flying) ~ #splash { display: grid; visibility: hidden; pointer-events: none; z-index: 100; }
+      html:not(.installed) #main:has(.arriving, .flying) ~ #splash { animation: hold 1s; }
+      html:not(.installed) #main:has(.arriving, .flying) ~ #splash .sky { display: none; }
+      .arriving path:is(:nth-child(1), :nth-child(6)) { animation: unseen 1.7s; }
+      .flying path:is(:nth-child(1), :nth-child(6)) { animation: replaced .5s; }
+      .installed #main:has(.flying) ~ #splash { background: none; animation: uncover .5s; }
+      #main:has(.flying) ~ #splash .mark { animation: fly .5s cubic-bezier(.4, 0, .1, 1) both; }
+      #main:has(.flying) ~ #splash .sky { animation: leave .2s both; }
+      #main:has(.flying) ~ #splash .edge { animation: leave .4s both; }
     }
     @keyframes stay { 0%, 82% { visibility: visible; opacity: 1; } 100% { visibility: visible; opacity: var(--after, 1); } }
+    @keyframes hold { from, to { visibility: visible; } }
+    @keyframes unseen { from, to { opacity: 0; } }
+    @keyframes replaced { from, to { opacity: 0; } }
+    @keyframes uncover { 0%, 30% { visibility: visible; background: var(--start-page); } 100% { visibility: visible; } }
+    @keyframes leave { to { opacity: 0; } }
+    @keyframes fly { from { filter: drop-shadow(0 0 10px var(--start-light)); } to { left: var(--x); top: var(--y); width: var(--size); height: var(--size); filter: drop-shadow(0 0 0 transparent); } }
     @keyframes strike { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes trace { to { stroke-dashoffset: 0; } }
     @keyframes rise { to { transform: scaleY(1); } }

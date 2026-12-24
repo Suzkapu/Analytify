@@ -1,12 +1,12 @@
 # Startup, logo and login
 
-This is the planned flow from opening Analytify to the first usable screen. The motion studies end with the charged **A** in the centre. The move into the interface is planned for a later design pass.
+This is the planned flow from opening Analytify to the first usable screen. The motion studies end with the charged **A** in the centre. The app then moves it into the name.
 
 ## What happens while the app loads?
 
 Read the saved appearance and motion preferences first. Use Spotify + Dark on a new device. The app saves the colours of the next start beside the preferences. On the website a small script in the head of the page applies them before anything shows. The installed apps write them into the page. Android draws its own launch screen before that and always uses the dark page. Start restoring the session and resolving the destination while the logo is visible. Carry through a pending invitation or interrupted action. Keep personal content hidden until the account check succeeds.
 
-The app can open the destination as soon as it is ready. On the website, a quick start can skip part or all of the effect. An installed app is ready within a moment, so it plays the strike to its end, about 1.7 seconds, and then fades into the page. A slow start gets a steady logo and a plain status such as “Checking your account…”. A failed check leads to an explanation and a retry or reconnect action. Never leave someone waiting behind the logo for a decision they need to make.
+The app can open the destination as soon as it is ready. On the website, a quick start can skip part or all of the effect. An installed app is ready within a moment, so it plays the strike to its end, about 1.7 seconds. The A flies into the name in the last half second while the page appears. A slow start gets a steady logo and a plain status such as “Checking your account…”. A failed check leads to an explanation and a retry or reconnect action. Never leave someone waiting behind the logo for a decision they need to make.
 
 ## How does the A light up?
 
@@ -47,7 +47,7 @@ Once the destination has a measured layout, shrink and slide the same A into its
 | Signed in on a narrow window | The A in the centred mobile header |
 | Invitation or resumed action | The header of the screen that owns the action |
 
-If the window changes size before the move, use the new layout. If the target disappears or the user requests less motion, show the final screen directly. Keep the first action available and avoid showing a second A.
+The first name that the app draws takes over the A. On the website the page already works during the flight, and the A stops no click. A page without a name, such as the setup, or a start that took too long shows without the flight. If the window changes size before the move, use the new layout. If the target disappears or the user requests less motion, show the final screen directly. Keep the first action available and avoid showing a second A.
 
 ## How do I sign in?
 
