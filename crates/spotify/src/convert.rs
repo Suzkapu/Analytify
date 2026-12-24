@@ -1,8 +1,8 @@
 //! Spotify's answers and how they become our own types. Missing fields never fail a whole list.
 
 use analytify_core::{
-    Album, Art, Artist, ArtistRef, Date, Owner, Play, PlayLog, Playlist, PlaylistSong, SourceId,
-    Track, UNVERIFIED, is_verified,
+    Album, Art, Artist, ArtistRef, Date, Owner, Play, PlayLog, PlayTime, Playlist, PlaylistSong,
+    SourceId, Track, UNVERIFIED, is_verified, isrc,
 };
 use serde::Deserialize;
 use std::rc::Rc;
@@ -17,6 +17,11 @@ pub struct Page<T> {
 #[derive(Deserialize, Default)]
 struct Links {
     spotify: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Codes {
+    isrc: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +66,8 @@ pub struct TrackJson {
     explicit: bool,
     #[serde(default)]
     external_urls: Links,
+    /// Deprecated, so it may disappear.
+    external_ids: Option<Codes>,
 }
 
 #[derive(Deserialize)]
@@ -205,6 +212,7 @@ pub fn track(json: TrackJson) -> Track {
         seconds: json.duration_ms / 1000,
         explicit: json.explicit,
         url: link(json.external_urls),
+        isrc: json.external_ids.and_then(|codes| isrc(&codes.isrc?)),
     }
 }
 
@@ -229,6 +237,8 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
                 at: platform::local_moment(&json.played_at)?,
                 track: Rc::new(song),
                 id,
+                time: PlayTime::Unknown,
+                heard_ms: None,
             })
         })
         .collect();
@@ -295,6 +305,21 @@ mod tests {
             track.url.as_deref(),
             Some("https://open.spotify.com/track/t1")
         );
+    }
+
+    #[test]
+    fn the_code_of_a_recording_is_read_if_there_is_a_usable_one() {
+        let code = |field: &str| {
+            let json = format!(r#"{{"name": "Demo"{field}}}"#);
+            track(serde_json::from_str(&json).unwrap()).isrc
+        };
+        let sent = code(r#", "external_ids": {"isrc": "at-x01-26-00001", "ean": "1"}"#);
+        assert_eq!(sent.as_deref(), Some("ATX012600001"));
+        // Spotify calls the field deprecated, so it can be gone any day.
+        for missing in ["", r#", "external_ids": null"#, r#", "external_ids": {}"#] {
+            assert_eq!(code(missing), None, "{missing}");
+        }
+        assert_eq!(code(r#", "external_ids": {"isrc": "none"}"#), None);
     }
 
     #[test]

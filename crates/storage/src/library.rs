@@ -1,11 +1,13 @@
 use crate::{
     Change, CoverageRecord, Engine, Item, List, Origin, PlayRecord, RankingRecord, StoreError,
     coverage::{merged, with_holes},
-    key, record,
+    key,
+    plays::{Fate, Plays},
+    record,
 };
 use analytify_core::{
-    Artist, Basis, Completeness, Coverage, Date, Moment, Period, Play, PlayLog, Ranked, Ranking,
-    Retention, SourceId, StorageRules, Track, is_verified,
+    Account, Artist, Basis, Completeness, Coverage, Date, Moment, Period, Play, PlayLog, Ranked,
+    Ranking, Retention, StorageRules, Track, is_verified,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
@@ -17,15 +19,6 @@ use std::{
 /// Raised when saved data changes in a way that an older version would misread.
 const FORMAT: u32 = 1;
 const FORMAT_KEY: &str = "format";
-
-/// Whose data it is. The ID is the permanent one that the source made for linking accounts, which is
-/// `account_id` at Spotify. Archives of the previous Analytify carry Spotify's older `id`. Whoever
-/// imports them has to compare that one with the profile first and then set the permanent one.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Account {
-    pub source: SourceId,
-    pub id: String,
-}
 
 /// What became of a list that should be kept.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -80,6 +73,9 @@ impl Library {
         account: Account,
         rules: StorageRules,
     ) -> Result<Self, StoreError> {
+        if account.id.is_empty() {
+            return Err(StoreError::OtherAccount);
+        }
         let format = engine.read(vec![FORMAT_KEY.into()]).await?.remove(0);
         if let Some(format) = &format {
             let format: u32 = from_text(FORMAT_KEY, format)?;
@@ -435,40 +431,32 @@ impl Library {
             result.skipped = log.plays.len();
             return Ok(result);
         }
-        let new: Vec<_> = log
-            .plays
+        let new = log.plays.iter().filter(|p| is_verified(&p.track.id));
+        let new: Vec<_> = new.collect();
+        let records: Vec<_> = new
             .iter()
-            .filter(|play| is_verified(&play.track.id))
-            .map(|play| {
-                let record = PlayRecord {
-                    at: play.at.into(),
-                    song: play.track.id.clone(),
-                    origin,
-                };
-                (key::play(&record), record, &play.track)
+            .map(|play| PlayRecord {
+                at: play.at.into(),
+                song: play.track.id.clone(),
+                origin,
+                time: record::time_name(play.time).into(),
+                heard_ms: play.heard_ms,
+                twin_ms: None,
             })
             .collect();
-        result.skipped = log.plays.len() - new.len();
-        let saved = self
-            .read(&new.iter().map(|n| n.0.clone()).collect::<Vec<_>>())
-            .await?;
-        let removed = self
-            .read(&new.iter().map(|n| key::deleted(&n.0)).collect::<Vec<_>>())
-            .await?;
-        let mut items = Vec::new();
-        let mut changes = Vec::new();
-        for (((key, record, track), saved), removed) in new.into_iter().zip(saved).zip(removed) {
-            if removed.is_some() {
-                result.skipped += 1;
-            } else if saved.is_some() {
-                result.already += 1;
-            } else {
-                result.added += 1;
-                items.extend(record::describe_song(track));
-                changes.push(Change::Put(key, to_text(&record)));
-            }
-        }
-        changes.extend(self.describe(items, true).await?);
+        let mut plays = Plays::load(self).await?;
+        let fates = plays.add(&records);
+        let count = |fate| fates.iter().filter(|other| **other == fate).count();
+        result.added = count(Fate::New);
+        result.already = count(Fate::Already);
+        result.skipped = log.plays.len() - result.added - result.already;
+        let added = new
+            .iter()
+            .zip(&fates)
+            .filter(|(_, fate)| **fate == Fate::New);
+        let items = added.flat_map(|(play, _)| record::describe_song(&play.track));
+        let mut changes = plays.changes();
+        changes.extend(self.describe(items.collect(), true).await?);
         let known = self.saved_coverage().await?;
         let covered = log.coverage.iter().map(|range| CoverageRecord {
             from: range.start.into(),
@@ -516,6 +504,8 @@ impl Library {
             id,
             track: tracks[&play.song].clone(),
             at: play.at.moment(),
+            time: record::time_from(&play.time).unwrap_or_default(),
+            heard_ms: play.heard_ms,
         });
         Ok(PlayLog::new(
             plays.collect(),

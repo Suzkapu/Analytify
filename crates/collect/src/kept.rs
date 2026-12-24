@@ -1,9 +1,9 @@
 use crate::window::covered;
 use analytify_core::{
-    Artist, Capabilities, CoverageResult, Date, Moment, MusicSource, Pending, Period, PlayLog,
-    Playlist, PlaylistSong, Ranking, SourceError, Track, is_verified, ready,
+    Account, Artist, Capabilities, CoverageResult, Date, Moment, MusicSource, Pending, Period,
+    PlayLog, Playlist, PlaylistSong, Ranking, SourceError, Track, is_verified, ready,
 };
-use analytify_storage::{Kept, Library, List, Origin, StoreError};
+use analytify_storage::{Engine, Kept, Library, List, Origin, StoreError};
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
@@ -23,6 +23,16 @@ pub struct Report {
     /// Why the round ended early.
     pub source: Option<SourceError>,
     pub storage: Option<StoreError>,
+}
+
+/// Why answers of a source are not saved. It can still be shown.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum NotKept {
+    /// The rules of the source forbid saving anything.
+    NotAllowed,
+    /// Nobody can say whose data it is.
+    NoAccount(SourceError),
+    Storage(StoreError),
 }
 
 /// A source whose answers are saved as far as its rules allow. Earlier days come from the library.
@@ -58,6 +68,26 @@ fn skip_missing<T>(answer: Result<T, SourceError>) -> Result<bool, SourceError> 
 }
 
 impl KeptSource {
+    /// Finds out whose data it is, drops what may not stay any longer and saves from then on.
+    pub async fn start(
+        live: Rc<dyn MusicSource>,
+        engine: Rc<dyn Engine>,
+        origin: Origin,
+        now: Moment,
+    ) -> Result<Self, NotKept> {
+        let account = live.account().await.map_err(NotKept::NoAccount)?;
+        let rules = live.capabilities().storage;
+        let library = Library::open(engine, account, rules).await;
+        let library = library.map_err(NotKept::Storage)?;
+        let forgotten = library.forget_expired(now).await;
+        forgotten.map_err(NotKept::Storage)?;
+        if !library.allows_plays() && !LISTS.into_iter().any(|list| library.allows(list)) {
+            return Err(NotKept::NotAllowed);
+        }
+        let source = Self::open(live, library, origin).await;
+        source.map_err(NotKept::Storage)
+    }
+
     pub async fn open(
         live: Rc<dyn MusicSource>,
         library: Library,
@@ -219,6 +249,10 @@ impl MusicSource for KeptSource {
             saved_rankings: can.saved_rankings || saves,
             ..can
         }
+    }
+
+    fn account(&self) -> Pending<Account> {
+        self.0.live.account()
     }
 
     fn today(&self) -> Date {

@@ -26,12 +26,12 @@ The previous app broke because the same rule lived in several places: in Angular
 
 ## How data is kept
 
-A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. Screens use it like any other source.
+A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. `KeptSource::start` asks the source whose data it is. Without a permanent ID nothing is saved. Screens use it like any other source.
 
 - **`Library`** holds the rules of one account at one source. It has no function that takes another account, so mixing two is not possible by mistake. `clear` removes everything of one origin.
-- **`Engine`** only keeps text under a key and saves several changes together or not at all. Memory and a file exist. The browser gets IndexedDB. Every engine has to pass the same tests in `contract.rs`.
-- **Keys describe the record.** A ranking is its list, period, time and entries, a play is its song and time. The same record from a second device, an import or the server therefore never counts twice.
-- **Records are never changed.** Each list that differs is kept. The day shows the last one, but an incomplete list never hides a complete one. If a list stays the same all day, only its first and last time are kept. Removed records leave a note, so an old export does not bring them back.
+- **`Engine`** only keeps text under a key and saves several changes together or not at all. There is one for memory, one for a file and one for IndexedDB in the browser. Every engine has to pass the same tests in `contract.rs`. For IndexedDB they run in Chrome.
+- **Keys describe the record.** A ranking is its list, period, time and entries, a play is its song, its time and what that time means. The same record from a second device, an import or the server therefore never counts twice.
+- **Records stay as they are.** A play only gains details, such as [a second time](../reference/data-model.md#one-play-with-two-times). Each list that differs is kept. The day shows the last one, but an incomplete list never hides a complete one. If a list stays the same all day, only its first and last time are kept. Removed records leave a note, so an old export does not bring them back.
 - **Gaps are honest.** A time is recorded, a gap or unknown. A song is only called new if the earlier list was complete.
 - **Storage rules come from the source.** Without permission nothing is written. With a limit, `forget_expired` removes what is too old.
 
@@ -39,7 +39,7 @@ An `Archive` is one account in one JSON file. It is the export, the way to anoth
 
 The [data model](../reference/data-model.md) lists the fields and the rules for data from the previous app.
 
-Saving is not switched on in the app yet. That needs the browser engine, new privacy text and a new agreement.
+Saving is not switched on in the app yet. That needs a decision on the data source, new privacy text and a new agreement.
 
 ## Work without Spotify
 

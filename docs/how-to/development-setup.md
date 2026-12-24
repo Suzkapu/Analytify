@@ -29,10 +29,13 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
 cargo test --workspace
 dx build --web --release --package analytify-client
+dx build --web --package analytify-storage --example browser
 cargo test --package analytify-client --test browser -- --ignored
 ```
 
 GitHub runs the same commands on every push. The finished site is in `target/dx/analytify-client/release/web/public`. The web server must answer unknown paths with `index.html`, otherwise a link such as `/playlists` fails on reload.
+
+After a change to the libraries, run `cargo run --package analytify-notices`. It writes the list of libraries and licences that is part of every app. A test fails while the list is out of date.
 
 ## Where to change something
 

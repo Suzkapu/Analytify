@@ -1,7 +1,7 @@
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Basis, Capabilities, Completeness, Date, Moment, MusicSource,
     Pending, Period, PlayLog, Playlist, PlaylistSong, Ranked, Ranking, Source, SourceError,
-    SourceId, Track, ready,
+    SourceId, Track, isrc, ready,
 };
 use std::rc::Rc;
 
@@ -28,6 +28,28 @@ fn track(id: &str, artists: &[&str]) -> Track {
         seconds: 180,
         explicit: false,
         url: None,
+        isrc: None,
+    }
+}
+
+#[test]
+fn a_recording_code_is_always_written_the_same_way() {
+    let code = Some("ATX012600001".to_string());
+    for text in ["ATX012600001", "at-x01-26-00001", " ATX01 26 00001"] {
+        assert_eq!(isrc(text), code);
+    }
+    // Two letters, three letters or digits, then seven digits.
+    for text in [
+        "",
+        "ATX01260000",
+        "ATX0126000012",
+        "1TX012600001",
+        "A1X012600001",
+        "AT_012600001",
+        "ATX01260000A",
+        "ÄTX01260001",
+    ] {
+        assert_eq!(isrc(text), None, "{text}");
     }
 }
 
