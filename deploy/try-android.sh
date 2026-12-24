@@ -146,6 +146,16 @@ paste_into_field
 adb shell input tap $(find_text "Clear search")
 find_text "Aurora, Slowly"
 
+# Some changes always replace the window, such as new system colours. The app then starts again.
+overlay=com.android.internal.display.cutout.emulation.tall
+adb shell cmd overlay enable "$overlay"
+sleep 4
+find_text "Aurora, Slowly"
+adb logcat -b events -d | grep -E "wm_relaunch.*$app"
+adb shell cmd overlay disable "$overlay"
+sleep 4
+find_text "Aurora, Slowly"
+
 crashes=$(adb logcat -d | bash deploy/app-crashes.sh "$app")
 if [ -n "$crashes" ]; then
   echo "The app crashed: $crashes" >&2
