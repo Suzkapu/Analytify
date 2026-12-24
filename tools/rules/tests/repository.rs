@@ -35,12 +35,29 @@ fn the_quality_gate_waits_for_every_check() {
 #[test]
 fn the_website_waits_for_every_check() {
     let text = fs::read_to_string(workflows().join("deploy.yml")).unwrap();
-    assert_eq!(
-        jobs_missing_from_gate(&text, "publish"),
-        Vec::<String>::new()
-    );
+    // Only these two run afterwards, see below.
+    assert_eq!(jobs_missing_from_gate(&text, "publish"), ["look", "back"]);
     assert!(
         text.contains("uses: ./.github/workflows/quality.yml"),
         "Quality does not run before publishing"
     );
+}
+
+/// Whoever looks at the published website never holds the key of the server, and only a page that
+/// really failed brings the previous version back.
+#[test]
+fn a_published_website_is_opened_and_can_go_back() {
+    let text = fs::read_to_string(workflows().join("deploy.yml")).unwrap();
+    let part = |from: &str, to: &str| {
+        let rest = text.split_once(from).expect(from).1;
+        rest.split_once(to).map_or(rest, |(part, _)| part)
+    };
+    let look = part("\n  look:\n", "\n  back:\n");
+    assert!(look.contains("needs: publish"));
+    assert!(look.contains("every_page_opens_on_a_phone_and_a_computer"));
+    assert!(!look.contains("secrets.") && !look.contains("environment:"));
+    let back = part("\n  back:\n", "\n  unknown:\n");
+    assert!(back.contains("needs: [publish, look]"));
+    assert!(back.contains("needs.look.outputs.pages == 'failure'"));
+    assert!(back.contains("deploy/web.sh --back"));
 }

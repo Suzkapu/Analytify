@@ -2,6 +2,7 @@
 #![cfg(unix)]
 mod copies;
 mod look;
+mod pages;
 mod storage;
 mod support;
 use serde_json::json;

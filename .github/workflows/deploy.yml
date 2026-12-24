@@ -25,6 +25,8 @@ jobs:
     environment: production
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      previous: ${{ steps.publish.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Stop if main has moved on
@@ -33,8 +35,60 @@ jobs:
         with:
           name: website
           path: website
-      - run: bash deploy/web.sh website
+      - id: publish
+        run: bash deploy/web.sh website
         env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.REMOTE_USER }}
+          TARGET: ${{ secrets.TARGET_DIR }}
+
+  # No key of the server here, because this builds and runs a lot of other code.
+  look:
+    name: Open the published website
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      pages: ${{ steps.pages.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked --package analytify-client --test browser --no-run
+      - name: Open every page like a visitor
+        id: pages
+        env:
+          WEBSITE: https://analytify.dynv6.net
+        # A short interruption must not take back a good version.
+        run: |
+          for _ in 1 2 3; do
+            cargo test --locked --package analytify-client --test browser -- --ignored every_page_opens_on_a_phone_and_a_computer && exit 0
+            sleep 10
+          done
+          exit 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure()
+        with:
+          name: published-website
+          path: target/browser-failures
+          if-no-files-found: ignore
+          retention-days: 14
+
+  back:
+    name: Put the previous version back
+    needs: [publish, look]
+    if: always() && needs.look.outputs.pages == 'failure'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash deploy/web.sh --back "$PREVIOUS"
+        env:
+          PREVIOUS: ${{ needs.publish.outputs.previous }}
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           HOST_KEYS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
           DEPLOY_USER: ${{ secrets.REMOTE_USER }}

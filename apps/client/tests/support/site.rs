@@ -45,10 +45,27 @@ impl Site {
     pub fn publish(&self, release: Release) {
         self.release.store(release as u8, Ordering::SeqCst);
     }
+
+    /// The name of the computer that answers.
+    pub fn host(&self) -> &str {
+        let address = self.origin.rsplit('/').next().unwrap();
+        address.split(':').next().unwrap()
+    }
 }
 
 /// Where `dx build` puts the website.
 pub const WEBSITE: &str = "analytify-client/release";
+
+/// The website that is already online if `WEBSITE` names it, otherwise the local build.
+pub fn website() -> Site {
+    match std::env::var("WEBSITE") {
+        Ok(origin) => Site {
+            origin,
+            release: Arc::default(),
+        },
+        Err(_) => serve(WEBSITE),
+    }
+}
 
 /// Serves what `dx build` wrote for this target.
 pub fn serve(target: &str) -> Site {
@@ -145,4 +162,14 @@ fn respond(mut socket: TcpStream, root: &Path, release: &AtomicU8) -> std::io::R
         body.len()
     )?;
     socket.write_all(&body)
+}
+
+#[test]
+fn only_the_host_of_the_website_is_reachable() {
+    let site = |origin: &str| Site {
+        origin: origin.into(),
+        release: Arc::default(),
+    };
+    assert_eq!(site("http://127.0.0.1:4711").host(), "127.0.0.1");
+    assert_eq!(site("https://example.org").host(), "example.org");
 }

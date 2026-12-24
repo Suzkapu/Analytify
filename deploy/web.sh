@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # Publishes a finished web build on analytify.dynv6.net and puts the previous version back if the
 # new one does not answer. Usage: deploy/web.sh <folder with index.html>
+# `deploy/web.sh --back <name>` puts a previous version back, unless someone published since then.
 set -euo pipefail
 
-site=$1
 host=analytify.dynv6.net
 target=${TARGET%/}
 [[ "$target" =~ ^/[A-Za-z0-9._/-]+$ && "$target" != *..* ]]
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
-test -s "$site/index.html"
-release="$(dirname "$target")/analytify-releases/web-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+releases="$(dirname "$target")/analytify-releases"
+own=web-$GITHUB_SHA-$GITHUB_RUN_ID
+if [[ "$1" == --back ]]; then
+  [[ "$2" =~ ^web-[0-9a-f]{40}-[0-9]+-[0-9]+$ ]]
+else
+  site=$1
+  test -s "$site/index.html"
+fi
 
 keys=$(mktemp -d)
 trap 'rm -rf "$keys"' EXIT
@@ -29,7 +35,17 @@ fetch() {
 
 previous=$(remote "test -L '$target' && readlink -f '$target'")
 [[ "$previous" =~ ^/[A-Za-z0-9._/-]+$ ]]
+if [[ "$1" == --back ]]; then
+  [[ "$(basename "$previous")" == "$own"-* ]] ||
+    { echo "::error::Another version is online by now. Nothing was changed."; exit 1; }
+  remote "test -s '$releases/$2/index.html'"
+  activate "$releases/$2"
+  echo "The version $2 is back."
+  exit 0
+fi
 echo "Previous version: $(basename "$previous")"
+echo "previous=$(basename "$previous")" >> "$GITHUB_OUTPUT"
+release="$releases/$own-$GITHUB_RUN_ATTEMPT"
 
 printf '{"commit":"%s"}\n' "$GITHUB_SHA" > "$site/version.json"
 tar -C "$site" -cf - . | remote "mkdir '$release' && tar -C '$release' -xf - && chmod -R a+rX '$release'"
