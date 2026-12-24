@@ -22,7 +22,7 @@ pub fn launch() {
         .with_menu(None)
         .with_background_color((0x1c, 0x1c, 0x1c, 0xff))
         .with_disable_context_menu(!cfg!(debug_assertions))
-        .with_custom_index(include_str!("../index.html").replace("{app_title}", "Analytify"));
+        .with_custom_index(crate::installed::page());
     LaunchBuilder::new()
         .with_cfg(config)
         .launch(crate::app::App);
