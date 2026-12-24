@@ -62,7 +62,9 @@ pub fn serve() -> Site {
     let release = site.release.clone();
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let _ = respond(stream, &root, release.load(Ordering::SeqCst));
+            let (root, release) = (root.clone(), release.clone());
+            // Chrome also opens connections that it doesn't use yet. They must not hold up others.
+            thread::spawn(move || respond(stream, &root, &release));
         }
     });
     site
@@ -73,12 +75,11 @@ self.addEventListener("install", e => e.waitUntil(caches.open("ngsw:/:db").then(
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => { if (e.request.mode === "navigate") e.respondWith(caches.match("/")); });"#;
 
-fn respond(mut socket: TcpStream, root: &Path, release: u8) -> std::io::Result<()> {
-    let is = |other: Release| release == other as u8;
-    if is(Release::Down) {
+fn respond(mut socket: TcpStream, root: &Path, release: &AtomicU8) -> std::io::Result<()> {
+    if release.load(Ordering::SeqCst) == Release::Down as u8 {
         return Ok(());
     }
-    socket.set_read_timeout(Some(Duration::from_secs(2)))?;
+    socket.set_read_timeout(Some(Duration::from_secs(20)))?;
     let mut reader = BufReader::new(&socket);
     let mut line = String::new();
     reader.read_line(&mut line)?;
@@ -93,6 +94,12 @@ fn respond(mut socket: TcpStream, root: &Path, release: u8) -> std::io::Result<(
         if header?.is_empty() {
             break;
         }
+    }
+    // The release can change between the connection and the request.
+    let release = release.load(Ordering::SeqCst);
+    let is = |other: Release| release == other as u8;
+    if is(Release::Down) {
+        return Ok(());
     }
     let next = is(Release::Next) || is(Release::Broken);
     // Only the names in the texts differ between the two versions.
