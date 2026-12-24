@@ -131,4 +131,9 @@ paste_into_field
 adb shell input tap $(find_text "Clear search")
 find_text "Aurora, Slowly"
 
-! adb logcat -d | grep -E 'FATAL EXCEPTION|panicked at'
+crashes=$(adb logcat -d | bash deploy/app-crashes.sh "$app")
+if [ -n "$crashes" ]; then
+  echo "The app crashed: $crashes" >&2
+  report
+  exit 1
+fi
