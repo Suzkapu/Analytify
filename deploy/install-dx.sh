@@ -14,7 +14,8 @@ mkdir -p "$folder"
 curl -fsSL "https://github.com/DioxusLabs/dioxus/releases/download/v$DX_VERSION/$file" -o "$folder-$file"
 echo "$checksum  $folder-$file" | sha256sum --check
 case $file in
-  *.zip) unzip -q "$folder-$file" -d "$folder" ;;
+  # The tar that comes with Windows also opens zip files.
+  *.zip) "$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$folder-$file")" -C "$(cygpath -w "$folder")" ;;
   *) tar -xzf "$folder-$file" -C "$folder" ;;
 esac
 if [ "${RUNNER_OS:-Linux}" = Windows ]; then
