@@ -295,6 +295,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_answer_about_the_code_names_the_button_with_the_libraries() {
+        for (l, quotes) in [(Language::De, ("„", "“")), (Language::En, ("“", "”"))] {
+            let (_, about) = topics(l);
+            let button = format!("{}{}{}", quotes.0, libraries(l), quotes.1);
+            assert!(libraries(l).len() > 5);
+            assert!(about.iter().any(|(_, answer)| answer[0].contains(&button)));
+        }
+    }
+
+    #[test]
     fn every_topic_has_a_question_and_an_answer_in_both_languages() {
         for l in [Language::De, Language::En] {
             let (rights, about) = topics(l);

@@ -69,13 +69,18 @@ pub fn shipped<'a>(metadata: &'a Value, root: &str) -> Vec<&'a Value> {
         .map(|(id, _)| *id)
         .collect();
     let mut seen = BTreeSet::new();
+    let mut found = Vec::new();
     while let Some(id) = open.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
         let builds_only = items(&packages[&id]["targets"])
             .iter()
             .any(|target| target["kind"][0] == "proc-macro");
-        if builds_only || !seen.insert(id) {
+        if builds_only {
             continue;
         }
+        found.push(packages[&id]);
         open.extend(
             uses.get(&id)
                 .copied()
@@ -90,10 +95,8 @@ pub fn shipped<'a>(metadata: &'a Value, root: &str) -> Vec<&'a Value> {
         );
     }
     // Our own crates have no source.
-    seen.iter()
-        .map(|id| packages[id])
-        .filter(|package| !package["source"].is_null())
-        .collect()
+    found.retain(|package| !package["source"].is_null());
+    found
 }
 
 /// Whether the MIT licence alone is enough.
