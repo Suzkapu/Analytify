@@ -1,4 +1,4 @@
-use crate::days;
+use crate::{days, days::recorded_days};
 use analytify_core::{Date, PlayLog};
 use analytify_ui::{
     Chip, Collection, Cover, Feature, LoadState, Notice, PageHead, RefreshButton, Row, SearchField,
@@ -98,18 +98,6 @@ pub fn HistoryScreen(selected: Option<String>, onselect: EventHandler<Option<Str
             }
         }
     }
-}
-
-fn recorded_days(log: &PlayLog) -> Vec<Date> {
-    let mut days: Vec<_> = log
-        .plays
-        .iter()
-        .map(|p| p.at.date)
-        .chain(log.gaps.iter().copied())
-        .collect();
-    days.sort_unstable();
-    days.dedup();
-    days
 }
 
 #[component]
@@ -215,7 +203,7 @@ fn SongPlays(log: PlayLog, id: String) -> Element {
             p { {l.t("Dieser Song ist nicht mehr im Verlauf.", "This song is no longer in the history.")} }
         };
     };
-    let since = log.since.map(|since| l.full_day(since));
+    let since = log.since().map(|since| l.full_day(since));
     rsx! {
         div { class: "detail-title",
             Cover { art: track.album.art.clone(), name: track.title.clone(), url: track.url.clone() }
@@ -233,7 +221,7 @@ fn SongPlays(log: PlayLog, id: String) -> Element {
             if let Some(since) = since {
                 "{l.t(\"Aufgezeichnet seit\", \"Recorded since\")} {since}. "
             }
-            if !log.gaps.is_empty() {
+            if log.coverage.iter().any(|range| range.result == analytify_core::CoverageResult::Gap) {
                 {l.t(
                     "Es gibt Lücken, es können also mehr gewesen sein.",
                     "There are gaps, so there may have been more.",

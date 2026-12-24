@@ -1,0 +1,342 @@
+use crate::{Change, Engine, StoreError, Task, memory};
+use sha2::{Digest, Sha256};
+use std::{
+    cell::RefCell,
+    fs::{self, File, OpenOptions},
+    future::ready,
+    io::{Read, Seek, SeekFrom, Write},
+    path::{Path, PathBuf},
+};
+
+/// One file on a computer, a phone or a server.
+///
+/// Every commit adds one line with its checksum. A line that was cut off by a crash was never
+/// confirmed, so it is dropped on the next start. Damage anywhere else stops the start instead of
+/// silently losing data.
+pub struct FileEngine(RefCell<State>);
+
+struct State {
+    map: memory::Map,
+    path: PathBuf,
+    file: File,
+    /// Length of everything that is confirmed.
+    length: u64,
+    /// The size after the last clean-up.
+    compact: u64,
+}
+
+/// Small files are never worth a clean-up.
+const CLEAN_UP_FROM: u64 = 1 << 20;
+
+fn blocked(_: std::io::Error) -> StoreError {
+    StoreError::Blocked
+}
+
+fn checksum(text: &str) -> String {
+    let hash = Sha256::digest(text.as_bytes());
+    hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
+}
+
+/// `[["key","value"],["removed key",null]]`
+fn line(changes: &[Change]) -> String {
+    let list: Vec<(&str, Option<&str>)> = changes
+        .iter()
+        .map(|change| match change {
+            Change::Put(key, value) => (key.as_str(), Some(value.as_str())),
+            Change::Remove(key) => (key.as_str(), None),
+        })
+        .collect();
+    let text = serde_json::to_string(&list).expect("text always becomes JSON");
+    format!("{} {text}\n", checksum(&text))
+}
+
+fn changes(line: &str) -> Option<Vec<Change>> {
+    let (sum, text) = line.split_once(' ')?;
+    if sum != checksum(text) {
+        return None;
+    }
+    let list: Vec<(String, Option<String>)> = serde_json::from_str(text).ok()?;
+    let change = |(key, value)| match value {
+        Some(value) => Change::Put(key, value),
+        None => Change::Remove(key),
+    };
+    Some(list.into_iter().map(change).collect())
+}
+
+/// Reads all complete lines. Returns the length up to the last one.
+fn replay(bytes: &[u8]) -> Result<(memory::Map, u64), StoreError> {
+    let mut map = memory::Map::new();
+    let mut length = 0;
+    for (index, line) in bytes.split_inclusive(|b| *b == b'\n').enumerate() {
+        let Some(line) = line.strip_suffix(b"\n") else {
+            break;
+        };
+        let batch = std::str::from_utf8(line).ok().and_then(changes);
+        let Some(batch) = batch else {
+            return Err(StoreError::Damaged(format!("line {}", index + 1)));
+        };
+        memory::apply(&mut map, batch);
+        length += line.len() as u64 + 1;
+    }
+    Ok((map, length))
+}
+
+/// Where a clean-up is prepared. The whole name stays in front, so that no other file is meant.
+fn draft(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".cleanup");
+    name.into()
+}
+
+/// Whether at least half of a file that is worth the effort can be outdated.
+fn is_wasteful(length: u64, compact: u64) -> bool {
+    length > CLEAN_UP_FROM.max(compact * 2)
+}
+
+/// Makes the name of a new or replaced file survive a power cut as well.
+fn sync_folder(path: &Path) {
+    #[cfg(unix)]
+    if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
+        let _ = folder.sync_all();
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
+fn open_locked(path: &Path) -> Result<File, StoreError> {
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(blocked)?;
+    // A second window or process must not write in between.
+    file.try_lock().map_err(|_| StoreError::Blocked)?;
+    Ok(file)
+}
+
+impl FileEngine {
+    pub fn open(path: impl Into<PathBuf>) -> Result<Self, StoreError> {
+        let path = path.into();
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder).map_err(blocked)?;
+        }
+        let mut file = open_locked(&path)?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(blocked)?;
+        let (map, length) = replay(&bytes)?;
+        file.set_len(length).map_err(blocked)?;
+        sync_folder(&path);
+        Ok(Self(RefCell::new(State {
+            map,
+            path,
+            file,
+            length,
+            compact: length,
+        })))
+    }
+}
+
+impl State {
+    fn append(&mut self, changes: Vec<Change>) -> Result<(), StoreError> {
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let line = line(&changes);
+        let written = self
+            .file
+            .seek(SeekFrom::Start(self.length))
+            .and_then(|_| self.file.write_all(line.as_bytes()))
+            .and_then(|()| self.file.sync_data());
+        if written.is_err() {
+            // Takes back whatever part arrived, so that the next commit starts on a clean line.
+            let _ = self.file.set_len(self.length);
+            return Err(StoreError::Blocked);
+        }
+        self.length += line.len() as u64;
+        memory::apply(&mut self.map, changes);
+        if is_wasteful(self.length, self.compact) {
+            // The data is safe either way. A failed clean-up is simply tried again later.
+            let _ = self.clean_up();
+        }
+        Ok(())
+    }
+
+    /// Writes only what still counts into a second file and puts it in place of the first.
+    fn clean_up(&mut self) -> Result<(), StoreError> {
+        self.compact = self.length;
+        let fresh_path = draft(&self.path);
+        let _ = fs::remove_file(&fresh_path);
+        let mut fresh = open_locked(&fresh_path)?;
+        let mut length = 0;
+        for (key, value) in &self.map {
+            let line = line(&[Change::Put(key.clone(), value.clone())]);
+            fresh.write_all(line.as_bytes()).map_err(blocked)?;
+            length += line.len() as u64;
+        }
+        fresh.sync_all().map_err(blocked)?;
+        fs::rename(&fresh_path, &self.path).map_err(blocked)?;
+        sync_folder(&self.path);
+        self.file = fresh;
+        self.length = length;
+        self.compact = length;
+        Ok(())
+    }
+}
+
+impl Engine for FileEngine {
+    fn read(&self, keys: Vec<String>) -> Task<'_, Vec<Option<String>>> {
+        Box::pin(ready(Ok(memory::read(&self.0.borrow().map, &keys))))
+    }
+    fn keys(&self, prefix: String) -> Task<'_, Vec<String>> {
+        Box::pin(ready(Ok(memory::keys(&self.0.borrow().map, &prefix))))
+    }
+    fn scan(&self, prefix: String) -> Task<'_, Vec<(String, String)>> {
+        Box::pin(ready(Ok(memory::scan(&self.0.borrow().map, &prefix))))
+    }
+    fn commit(&self, changes: Vec<Change>) -> Task<'_, ()> {
+        Box::pin(ready(self.0.borrow_mut().append(changes)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract::{self, now};
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// A folder of its own for each test, removed at the end.
+    struct Place(PathBuf);
+    impl Place {
+        fn new() -> Self {
+            static NEXT: AtomicU32 = AtomicU32::new(0);
+            let number = NEXT.fetch_add(1, Ordering::Relaxed);
+            let name = format!("analytify-{}-{number}", std::process::id());
+            Self(std::env::temp_dir().join(name))
+        }
+        fn file(&self) -> PathBuf {
+            self.0.join("library.log")
+        }
+        fn open(&self) -> FileEngine {
+            FileEngine::open(self.file()).unwrap()
+        }
+    }
+    impl Drop for Place {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn put(key: &str, value: &str) -> Change {
+        Change::Put(key.into(), value.into())
+    }
+    fn all(engine: &FileEngine) -> Vec<(String, String)> {
+        now(engine.scan(String::new())).unwrap()
+    }
+
+    #[test]
+    fn a_file_keeps_the_contract_and_everything_is_there_after_a_restart() {
+        let place = Place::new();
+        let engine = place.open();
+        now(contract::check(&engine)).unwrap();
+        let before = all(&engine);
+        drop(engine);
+        assert_eq!(all(&place.open()), before);
+    }
+
+    #[test]
+    fn a_crash_at_any_byte_leaves_the_old_or_the_new_state() {
+        let place = Place::new();
+        let engine = place.open();
+        now(engine.commit(vec![put("a", "1"), put("b", "1")])).unwrap();
+        let old = all(&engine);
+        let start = fs::metadata(place.file()).unwrap().len() as usize;
+        now(engine.commit(vec![put("a", "2"), Change::Remove("b".into())])).unwrap();
+        let new = all(&engine);
+        drop(engine);
+        let bytes = fs::read(place.file()).unwrap();
+        for end in start..=bytes.len() {
+            fs::write(place.file(), &bytes[..end]).unwrap();
+            let engine = place.open();
+            let expected = if end == bytes.len() { &new } else { &old };
+            assert_eq!(&all(&engine), expected, "cut after {end} bytes");
+            // Saving goes on after the crash, and nothing is mixed up.
+            now(engine.commit(vec![put("c", "3")])).unwrap();
+            drop(engine);
+            assert_eq!(all(&place.open()).len(), expected.len() + 1);
+        }
+    }
+
+    #[test]
+    fn damage_in_the_middle_is_reported_and_the_file_stays_untouched() {
+        let place = Place::new();
+        let engine = place.open();
+        now(engine.commit(vec![put("a", "1")])).unwrap();
+        now(engine.commit(vec![put("b", "2")])).unwrap();
+        drop(engine);
+        let mut bytes = fs::read(place.file()).unwrap();
+        bytes[20] ^= 1;
+        fs::write(place.file(), &bytes).unwrap();
+        let error = FileEngine::open(place.file()).err();
+        assert_eq!(error, Some(StoreError::Damaged("line 1".into())));
+        assert_eq!(fs::read(place.file()).unwrap(), bytes);
+    }
+
+    #[test]
+    fn cleaning_up_waits_until_it_is_worth_it() {
+        let (small, large) = (CLEAN_UP_FROM / 4, CLEAN_UP_FROM * 4);
+        assert!(!is_wasteful(CLEAN_UP_FROM, small));
+        assert!(is_wasteful(CLEAN_UP_FROM + 1, small));
+        assert!(!is_wasteful(large * 2, large));
+        assert!(is_wasteful(large * 2 + 1, large));
+    }
+
+    #[test]
+    fn cleaning_up_never_touches_another_file() {
+        let place = Place::new();
+        let neighbour = place.0.join("library.new");
+        now(FileEngine::open(&neighbour)
+            .unwrap()
+            .commit(vec![put("a", "neighbour")]))
+        .unwrap();
+        let engine = place.open();
+        now(engine.commit(vec![put("a", "mine")])).unwrap();
+        engine.0.borrow_mut().clean_up().unwrap();
+        drop(engine);
+        for (path, value) in [(neighbour, "neighbour"), (place.file(), "mine")] {
+            let engine = FileEngine::open(path).unwrap();
+            assert_eq!(all(&engine), [("a".into(), value.into())]);
+        }
+    }
+
+    #[test]
+    fn only_one_window_writes_at_a_time() {
+        let place = Place::new();
+        let first = place.open();
+        let second = FileEngine::open(place.file()).err();
+        assert_eq!(second, Some(StoreError::Blocked));
+        drop(first);
+        place.open();
+    }
+
+    #[test]
+    fn overwriting_does_not_let_the_file_grow_forever() {
+        let place = Place::new();
+        let engine = place.open();
+        let value = "x".repeat(100_000);
+        now(engine.commit(vec![put("kept", "yes")])).unwrap();
+        for round in 0..60 {
+            now(engine.commit(vec![put("a", &format!("{round}{value}"))])).unwrap();
+        }
+        assert!(fs::metadata(place.file()).unwrap().len() < 2 * CLEAN_UP_FROM);
+        // The new file is locked as well and holds the same data.
+        assert!(FileEngine::open(place.file()).is_err());
+        let before = all(&engine);
+        drop(engine);
+        let after = all(&place.open());
+        assert_eq!(after, before);
+        assert_eq!(after.len(), 2);
+        assert!(after[0].1.starts_with("59x"));
+    }
+}

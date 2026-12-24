@@ -106,18 +106,32 @@ fn days_in_month(year: i32, month: u32) -> u32 {
     }
 }
 
-/// A local day and the minute within it.
+/// UTC instant with the local clock and offset at capture, even after a time zone change.
+/// The instant comes first so sorting stays chronological through a clock change.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Moment {
+    pub utc_ms: i64,
+    pub offset_minutes: i16,
     pub date: Date,
     pub minute: u16,
 }
 
 impl Moment {
+    /// Fixed UTC clock for invented data.
     pub fn new(date: Date, hour: u16, minute: u16) -> Self {
+        let minutes = i64::from(date.days) * 1440 + i64::from(hour) * 60 + i64::from(minute);
+        Self::from_utc(minutes * 60_000, 0)
+    }
+
+    pub fn from_utc(utc_ms: i64, offset_minutes: i16) -> Self {
+        let local = utc_ms.div_euclid(60_000) + i64::from(offset_minutes);
         Self {
-            date,
-            minute: hour * 60 + minute,
+            utc_ms,
+            offset_minutes,
+            date: Date {
+                days: local.div_euclid(1440) as i32,
+            },
+            minute: local.rem_euclid(1440) as u16,
         }
     }
 
@@ -140,6 +154,16 @@ mod tests {
             date = next;
         }
         assert_eq!(Date::new(1970, 1, 1).days, 0);
+    }
+
+    #[test]
+    fn offset_can_move_an_instant_to_the_previous_day() {
+        let at = Moment::from_utc(123, -60);
+        assert_eq!(
+            (at.date, at.clock()),
+            (Date::new(1969, 12, 31), "23:00".into())
+        );
+        assert_eq!(at.utc_ms, 123);
     }
 
     #[test]
