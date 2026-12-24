@@ -1,4 +1,4 @@
-use crate::{Artist, Moment, SourceId, Track};
+use crate::{Artist, Date, Moment, SourceId, Track};
 use std::{collections::HashMap, rc::Rc};
 
 /// How far back a ranking looks. This is independent of the day it was saved.
@@ -12,6 +12,15 @@ pub enum Period {
 
 impl Period {
     pub const ALL: [Self; 3] = [Self::FourWeeks, Self::SixMonths, Self::OneYear];
+
+    /// The first day that belongs to a period ending with this day.
+    pub fn first_day(self, last: Date) -> Date {
+        match self {
+            Self::FourWeeks => last.plus(-27),
+            Self::SixMonths => last.plus(1).plus_months(-6),
+            Self::OneYear => last.plus(1).plus_months(-12),
+        }
+    }
 }
 
 /// Something that can have a place in a ranking.
