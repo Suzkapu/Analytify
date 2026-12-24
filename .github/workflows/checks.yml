@@ -22,6 +22,7 @@ jobs:
           persist-credentials: false
       - run: cargo test --workspace --locked
       - run: cargo test -p analytify-platform --features native --locked
+      - run: cargo test -p analytify-spotify --features native --locked
 
   lint:
     name: Format and lint

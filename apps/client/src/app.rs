@@ -10,7 +10,7 @@ use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
 use analytify_ui::{
-    Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui, use_ui,
+    CopyArea, Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -87,7 +87,7 @@ fn Features() -> Element {
 /// Lives inside the router because signing in and out changes the address.
 #[component]
 pub fn WithSession() -> Element {
-    Session::provide();
+    let session = Session::provide();
     #[cfg(feature = "mobile")]
     crate::native::use_back_button();
     let ui = use_ui();
@@ -99,5 +99,6 @@ pub fn WithSession() -> Element {
             Dots { across, deep }
         }
         Outlet::<Route> {}
+        CopyArea { onallow: move |(from, name): (String, String)| session.allow_saving(&from, &name) }
     }
 }

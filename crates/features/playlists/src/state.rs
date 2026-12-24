@@ -63,6 +63,17 @@ impl PlaylistsState {
         self.enter(None);
     }
 
+    /// The filter of the open playlist as text, see `pick_up`.
+    pub fn kept_filter(self) -> String {
+        self.added.peek().to_text()
+    }
+
+    /// Opens a playlist the way it was left.
+    pub fn pick_up(mut self, id: &str, filter: &str) {
+        self.enter(Some(id));
+        self.added.set(Added::from_text(filter));
+    }
+
     pub(crate) fn show_everything(mut self) {
         self.query.set(String::new());
         self.owners.set(Vec::new());
@@ -104,6 +115,24 @@ impl PlaylistsState {
 mod tests {
     use super::*;
     use std::{cell::RefCell, rc::Rc};
+
+    #[test]
+    fn a_playlist_opens_the_way_it_was_left() {
+        fn app(left: Rc<RefCell<Vec<Added>>>) -> Element {
+            let state = PlaylistsState::provide();
+            state.pick_up("night", "25");
+            assert_eq!(state.kept_filter(), "25");
+            // The page announces itself afterwards.
+            state.enter(Some("night"));
+            left.borrow_mut().push(*state.added.peek());
+            state.enter(Some("morning"));
+            left.borrow_mut().push(*state.added.peek());
+            VNode::empty()
+        }
+        let left = Rc::new(RefCell::new(Vec::new()));
+        VirtualDom::new_with_props(app, left.clone()).rebuild_in_place();
+        assert_eq!(left.take(), [Added::Latest(25), Added::All]);
+    }
 
     #[test]
     fn signing_out_forgets_search_filters_and_order() {

@@ -205,7 +205,9 @@ pub fn Notice(title: String, #[props(default)] text: String, children: Element) 
 /// Loading and error states for data from the source. Shows nothing once the data is there.
 #[component]
 pub fn LoadState<T: 'static>(of: Loaded<T>) -> Element {
-    let l = use_lang();
+    let ui = use_ui();
+    let l = ui.language();
+    let mut renewing = ui.renewing;
     let has_data = of.data.read().is_some();
     match (of.status)() {
         Status::Ready => rsx! {},
@@ -226,7 +228,9 @@ pub fn LoadState<T: 'static>(of: Loaded<T>) -> Element {
                     Notice { title, text: if has_data { format!("{text} {kept}") } else { text.to_string() },
                         div { class: "actions",
                             if error == SourceError::Reconnect {
-                                Link { class: "button primary", to: "/", {l.t("Neu verbinden", "Reconnect")} }
+                                button { class: "primary", r#type: "button", onclick: move |_| renewing.set(true),
+                                    {l.t("Neu verbinden", "Reconnect")}
+                                }
                             } else if error != SourceError::Unsupported {
                                 button { r#type: "button", onclick: move |_| of.retry(),
                                     Symbol { icon: Icon::Refresh }
@@ -241,7 +245,7 @@ pub fn LoadState<T: 'static>(of: Loaded<T>) -> Element {
     }
 }
 
-fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
+pub(super) fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
     match error {
         SourceError::Offline => (
             l.t("Keine Verbindung", "No connection"),
@@ -269,6 +273,13 @@ fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
             l.t(
                 "Spotify nimmt gerade keine Anfragen an. Warte etwas, bevor du es wieder versuchst.",
                 "Spotify is not taking requests right now. Wait a little before trying again.",
+            ),
+        ),
+        SourceError::Permission => (
+            l.t("Erlaubnis fehlt", "Permission needed"),
+            l.t(
+                "Spotify fragt dich danach, bevor Analytify das tun kann.",
+                "Spotify asks you before Analytify can do this.",
             ),
         ),
         SourceError::Unsupported => (

@@ -1,14 +1,16 @@
 use crate::{
     convert::{self, Page},
-    http::{encode, get},
-    session::{self, access_token},
+    http::{encode, get, post_json},
+    session::{self, access_token, may_save},
 };
 use analytify_core::{
-    Account, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, Owner, Pending,
-    Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, SourceId, Track, ready,
+    Account, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, NewPlaylist,
+    Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError,
+    SourceId, Track, ready,
 };
 use analytify_platform as platform;
 use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::{Value, json};
 use std::rc::Rc;
 
 const API: &str = "https://api.spotify.com/v1/me";
@@ -22,6 +24,26 @@ pub struct SpotifySource;
 
 async fn read<T: DeserializeOwned>(url: &str) -> Result<T, SourceError> {
     get(url, &access_token().await?).await
+}
+
+async fn write<T: DeserializeOwned>(url: &str, body: &Value) -> Result<T, SourceError> {
+    post_json(url, &access_token().await?, body).await
+}
+
+fn items_address(id: &str) -> String {
+    format!("https://api.spotify.com/v1/playlists/{}/items", encode(id))
+}
+
+/// Spotify makes a playlist public unless it is told not to.
+fn new_playlist(name: &str) -> Value {
+    json!({"name": name, "public": false, "collaborative": false})
+}
+
+fn new_songs(songs: &[Rc<Track>]) -> Value {
+    let addresses = songs
+        .iter()
+        .map(|song| format!("spotify:track:{}", song.id));
+    json!({"uris": addresses.collect::<Vec<_>>()})
 }
 
 /// Follows the pages until the end or until there are enough entries. Also returns how many there
@@ -100,6 +122,7 @@ impl MusicSource for SpotifySource {
         Capabilities {
             history: true,
             playlists: true,
+            copies: true,
             saved_rankings: false,
             analysis: false,
             online: false,
@@ -171,8 +194,7 @@ impl MusicSource for SpotifySource {
         let url = if id == FAVOURITES {
             format!("{API}/tracks?limit=50")
         } else {
-            let id = encode(id);
-            format!("https://api.spotify.com/v1/playlists/{id}/items?limit=100")
+            format!("{}?limit=100", items_address(id))
         };
         Box::pin(async move {
             let (items, _) = read_pages(url, usize::MAX, read).await?;
@@ -180,6 +202,34 @@ impl MusicSource for SpotifySource {
                 .into_iter()
                 .filter_map(convert::playlist_song)
                 .collect())
+        })
+    }
+
+    fn obstacle(&self, song: &Track) -> Option<Obstacle> {
+        convert::obstacle(&song.id)
+    }
+
+    fn create_playlist(&self, name: &str) -> Pending<NewPlaylist> {
+        if !may_save() {
+            return ready(Err(SourceError::Permission));
+        }
+        let body = new_playlist(name);
+        Box::pin(async move {
+            let made = write(&format!("{API}/playlists"), &body).await?;
+            Ok(convert::new_playlist(made))
+        })
+    }
+
+    fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
+        let (url, body) = (items_address(id), new_songs(songs));
+        Box::pin(async move { write::<Value>(&url, &body).await.map(drop) })
+    }
+
+    fn playlist_length(&self, id: &str) -> Pending<usize> {
+        let url = format!("{}?limit=1", items_address(id));
+        Box::pin(async move {
+            let page: Page<Value> = read(&url).await?;
+            page.total.ok_or(SourceError::Offline)
         })
     }
 }
@@ -240,6 +290,47 @@ mod tests {
     fn spotify_data_is_never_analysed_or_used_in_games() {
         let can = SpotifySource.capabilities();
         assert!(!can.analysis && !can.games && !can.online);
+    }
+
+    #[test]
+    fn a_copy_is_private_and_keeps_the_order_of_the_songs() {
+        let body = new_playlist("Mix \"2\"");
+        assert_eq!(body["public"], false);
+        assert_eq!(body["name"], "Mix \"2\"");
+        let song = |id: &str| {
+            let json = json!({"id": id, "name": "Demo"});
+            Rc::new(convert::track(serde_json::from_value(json).unwrap()))
+        };
+        assert_eq!(
+            new_songs(&[song("b"), song("a")]),
+            json!({"uris": ["spotify:track:b", "spotify:track:a"]})
+        );
+        let items = items_address("a/b");
+        assert_eq!(items, "https://api.spotify.com/v1/playlists/a%2Fb/items");
+    }
+
+    #[test]
+    fn a_local_file_stays_out_of_a_copy_and_a_song_does_not() {
+        let obstacle = |song: Value| {
+            let song = convert::track(serde_json::from_value(song).unwrap());
+            SpotifySource.obstacle(&song)
+        };
+        let song = json!({"id": "t1", "uri": "spotify:track:t1", "name": "Invented"});
+        assert_eq!(obstacle(song), None);
+        let file = json!({"uri": "spotify:local:a:b:c:1", "name": "Invented"});
+        assert_eq!(obstacle(file), Some(Obstacle::LocalFile));
+    }
+
+    #[test]
+    fn nothing_is_created_before_the_person_allowed_it() {
+        let _alone = session::alone();
+        let mut answer = SpotifySource.create_playlist("Mix");
+        let mut context = Context::from_waker(Waker::noop());
+        let Poll::Ready(answer) = answer.as_mut().poll(&mut context) else {
+            panic!("nothing waits here")
+        };
+        assert_eq!(answer, Err(SourceError::Permission));
+        assert!(SpotifySource.capabilities().copies);
     }
 
     #[test]

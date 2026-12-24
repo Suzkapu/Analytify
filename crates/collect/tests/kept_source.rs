@@ -108,6 +108,20 @@ impl MusicSource for Forgetful {
     fn playlist_songs(&self, _: &str) -> Pending<Vec<PlaylistSong>> {
         self.answer(|_| vec![])
     }
+    fn obstacle(&self, _: &Track) -> Option<Obstacle> {
+        Some(Obstacle::Podcast)
+    }
+    fn create_playlist(&self, name: &str) -> Pending<NewPlaylist> {
+        let id = name.to_string();
+        self.answer(|_| NewPlaylist { id, url: None })
+    }
+    fn add_to_playlist(&self, _: &str, _: &[Rc<Track>]) -> Pending<()> {
+        self.answer(|_| ())
+    }
+    fn playlist_length(&self, id: &str) -> Pending<usize> {
+        let length = id.len();
+        self.answer(|_| length)
+    }
 }
 
 fn track(id: &str) -> Rc<Track> {
@@ -446,6 +460,16 @@ fn the_library_can_be_read_without_the_source() {
     wait(source.collect());
     let days = wait(source.library().days(List::Artists, Period::OneYear)).unwrap();
     assert_eq!(days, [day(3)]);
+}
+
+#[test]
+fn new_playlists_go_straight_to_the_source() {
+    let live = forgetful(ALLOWED);
+    let source = start(&live, &Rc::default());
+    assert_eq!(wait(source.create_playlist("mix")).unwrap().id, "mix");
+    assert_eq!(wait(source.add_to_playlist("mix", &[])), Ok(()));
+    assert_eq!(wait(source.playlist_length("mix")), Ok(3));
+    assert_eq!(source.obstacle(&track("a")), Some(Obstacle::Podcast));
 }
 
 #[test]

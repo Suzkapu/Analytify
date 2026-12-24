@@ -19,7 +19,7 @@ pub struct Browser {
     id: u64,
     session: Value,
     pub site: site::Site,
-    fixtures: spotify::Fixtures,
+    pub fixtures: spotify::Fixtures,
 }
 
 impl Browser {
@@ -65,8 +65,11 @@ impl Browser {
                 "--disable-default-apps",
                 "--no-proxy-server",
                 "--log-level=3",
-                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
             ])
+            .arg(format!(
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE {}",
+                site.host()
+            ))
             .arg(format!("--blink-settings=defaultFontSize={pixels}"))
             .arg(format!("--user-data-dir={}", profile.display()))
             .arg("about:blank")
@@ -162,6 +165,10 @@ impl Browser {
             json!(label)
         );
         self.wait(&format!("Boolean({target})"));
+        // A dialog grows when it opens. A click on a button that still moves can miss it.
+        self.wait(&format!(
+            "(()=>{{for(let e={target};e;e=e.parentElement) if(e.getAnimations().length) return false; return true}})()"
+        ));
         let point = self.js(&format!("(()=>{{let e={target};e.scrollIntoView({{block:'center'}});let r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()"));
         for event in ["mousePressed", "mouseReleased"] {
             self.call(
