@@ -6,6 +6,9 @@ exclude_re = [
     " in [A-Z][A-Za-z]*$",
     # Makes a saved file survive a power cut. No test can pull the plug.
     "replace sync_folder with \\(\\)",
+    # The check builds neither of the two. Chrome covers `web`, and Checks runs the tests of `native`
+    # with that feature.
+    "spotify/src/http.rs.* (web|native)::(client|get|post_json|post_form)",
 ]
 exclude_globs = [
     "apps/client/**",
