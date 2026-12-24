@@ -88,7 +88,7 @@ pub fn DateControls(saved: Vec<Date>, current: Option<Date>, earlier: Option<Dat
                         state.earlier.set(previous);
                     },
                     Symbol { icon: Icon::Compare }
-                    {l.t("Vergleichen", "Compare")}
+                    {l.t("Vergleich", "Compare")}
                 }
             }
         }

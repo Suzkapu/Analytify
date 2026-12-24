@@ -1,4 +1,4 @@
-use crate::{Added, Ownership, Sort};
+use crate::{Added, Arrangement, Ownership};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -33,8 +33,7 @@ pub const STEP: usize = 80;
 pub struct PlaylistsState {
     pub(crate) query: Signal<String>,
     pub(crate) owners: Signal<Vec<Ownership>>,
-    pub(crate) sort: Signal<Sort>,
-    pub(crate) descending: Signal<bool>,
+    pub(crate) arrangement: Signal<Arrangement>,
     pub(crate) playlist: Signal<Option<String>>,
     pub(crate) tab: Signal<Tab>,
     pub(crate) views: Signal<[View; 3]>,
@@ -48,8 +47,7 @@ impl PlaylistsState {
         use_context_provider(|| Self {
             query: Signal::new(String::new()),
             owners: Signal::new(Vec::new()),
-            sort: Signal::new(Sort::default()),
-            descending: Signal::new(false),
+            arrangement: Signal::new(Arrangement::default()),
             playlist: Signal::new(None),
             tab: Signal::new(Tab::default()),
             views: Signal::new(Default::default()),
@@ -61,8 +59,7 @@ impl PlaylistsState {
 
     pub fn reset(mut self) {
         self.show_everything();
-        self.sort.set(Sort::default());
-        self.descending.set(false);
+        self.arrangement.set(Arrangement::default());
         self.enter(None);
     }
 
@@ -100,5 +97,35 @@ impl PlaylistsState {
         self.change(|view| {
             view.open = (view.open.as_deref() != Some(id)).then(|| id.to_owned());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{cell::RefCell, rc::Rc};
+
+    #[test]
+    fn signing_out_forgets_search_filters_and_order() {
+        type Left = (String, usize, Arrangement, Option<String>);
+        fn app(left: Rc<RefCell<Option<Left>>>) -> Element {
+            let mut state = PlaylistsState::provide();
+            state.query.set("night".into());
+            state.owners.set(vec![Ownership::Mine]);
+            state.arrangement.set(Arrangement::ALL[2]);
+            state.enter(Some("night"));
+            state.reset();
+            *left.borrow_mut() = Some((
+                state.query.peek().clone(),
+                state.owners.peek().len(),
+                *state.arrangement.peek(),
+                state.playlist.peek().clone(),
+            ));
+            VNode::empty()
+        }
+        let left = Rc::new(RefCell::new(None));
+        VirtualDom::new_with_props(app, left.clone()).rebuild_in_place();
+        let expected = (String::new(), 0, Arrangement::default(), None);
+        assert_eq!(left.take(), Some(expected));
     }
 }

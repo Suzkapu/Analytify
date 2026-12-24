@@ -5,20 +5,21 @@ use dioxus::prelude::*;
 
 /// The top three. Ties share a step.
 #[component]
-pub fn Podium(league: League, today: Date, onopen: EventHandler<()>) -> Element {
+pub fn Podium(league: League, today: Date) -> Element {
     let l = use_ui().language();
     let standings = league.standings(today);
     rsx! {
         ol { class: "podium",
             for standing in standings.into_iter().take(3) {
                 li { key: "{standing.member.id}", class: "place-{standing.place}",
-                    strong { class: "place", "{standing.place}" }
-                    span { class: "grow", {name(&league, standing.member.id, l)} }
-                    strong { class: "numbers", {l.number(standing.total)} }
+                    strong { {name(&league, standing.member.id, l)} }
+                    small { class: "numbers",
+                        {l.count(standing.total, ("Punkt", "Punkte"), ("point", "points"))}
+                    }
+                    span { class: "step", "{standing.place}" }
                 }
             }
         }
-        button { r#type: "button", onclick: move |_| onopen.call(()), {l.t("Ganze Tabelle", "Full standings")} }
     }
 }
 

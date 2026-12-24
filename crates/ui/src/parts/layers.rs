@@ -154,7 +154,8 @@ pub fn ToastArea() -> Element {
                     key: "{toast.text}",
                     class: "toast",
                     onanimationend: move |_| ui.toast.set(None),
-                    span { "{toast.text}" }
+                    Symbol { icon: Icon::Check }
+                    span { class: "grow", "{toast.text}" }
                     if let Some(undo) = toast.undo {
                         button {
                             class: "plain accent",

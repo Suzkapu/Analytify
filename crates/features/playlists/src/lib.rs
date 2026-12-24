@@ -10,7 +10,7 @@ pub use content::{
     Added, AlbumGroup, Analysis, ArtistGroup, albums, analyse, artists, recently_added,
 };
 pub use details::PlaylistScreen;
-pub use library::{Ownership, Sort, arrange};
+pub use library::{Arrangement, Ownership, Sort, arrange};
 pub use library_screen::LibraryScreen;
 pub use state::PlaylistsState;
 

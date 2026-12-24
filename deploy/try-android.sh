@@ -49,19 +49,23 @@ find_text() {
   return 1
 }
 # Holds a finger on the last text field and chooses Paste in the menu of Android. An empty field has
-# no text to look for. The menu is a window of its own, so all windows are read.
+# no text to look for. The menu is a window of its own, so all windows are read. The keyboard that
+# opens at the first touch can close the menu again, so the finger is held up to three times.
 paste_into_field() {
-  local field
-  field=$(find_text 'class="android.widget.EditText"') || return 1
-  adb shell input swipe $field $field 1000
-  for _ in $(seq 8); do
-    timeout 20 adb shell uiautomator dump --windows /sdcard/menu.xml > /dev/null 2>&1 || true
-    where=$(adb shell cat /sdcard/menu.xml | tr '>' '\n' | grep -F 'text="Paste"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 || true)
-    if [ -n "$where" ]; then
-      adb shell input tap $(echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
-      return
-    fi
-    sleep 1
+  local field where
+  for hold in 1 2 3; do
+    field=$(find_text 'class="android.widget.EditText"') || return 1
+    adb shell input swipe $field $field 1000
+    for _ in $(seq 4); do
+      timeout 20 adb shell uiautomator dump --windows /sdcard/menu.xml > /dev/null 2>&1 || true
+      where=$(adb shell cat /sdcard/menu.xml | tr '>' '\n' | grep -F 'text="Paste"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 || true)
+      if [ -n "$where" ]; then
+        adb shell input tap $(echo "$where" | tr -c '0-9\n' ' ' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+        return
+      fi
+      sleep 1
+    done
+    echo "No Paste after hold $hold." >&2
   done
   echo "Holding a text field does not offer Paste. The windows show:" >&2
   adb shell cat /sdcard/menu.xml | grep -oE '(text|content-desc)="[^"]+"' | head -60 >&2 || true
@@ -71,6 +75,7 @@ report() {
   picture last
   echo "Texts on the screen:"
   adb shell cat /sdcard/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
+  adb logcat -b events -d | grep wm_relaunch | tail -5 || true
   adb logcat -d | grep -E "$app|FATAL|panicked|chromium|E AndroidRuntime| $(adb shell pidof "$app" || echo none) " | tail -80 | cut -c1-300
 }
 trap report ERR
@@ -115,6 +120,14 @@ sample=$(find_text "Try it with sample data")
 adb shell input tap $sample
 find_text "Aurora, Slowly"
 picture stats
+
+# A changed setting of the phone reaches the running app and does not restart its window.
+running=$(adb shell pidof "$app")
+adb shell settings put secure font_weight_adjustment 300
+sleep 3
+find_text "Aurora, Slowly"
+test "$(adb shell pidof "$app")" = "$running"
+adb shell settings delete secure font_weight_adjustment
 
 # Back goes one page back, and the choice survives a restart.
 adb shell input tap $(find_text "History")
