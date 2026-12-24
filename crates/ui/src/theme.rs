@@ -183,9 +183,9 @@ impl Theme {
             },
             // The edge of glass from its lit corner to the shaded middle and the far corner.
             if self.light {
-                "--rim:rgb(0 0 0/.1),rgb(0 0 0/.22) 45%,rgb(0 0 0/.14);--behind:blur(16px) saturate(1.6) brightness(1.15)"
+                "--rim:rgb(0 0 0/.1),rgb(0 0 0/.22) 45%,rgb(0 0 0/.14);--behind:blur(16px) saturate(1.3) brightness(1.15)"
             } else {
-                "--rim:rgb(255 255 255/.42),rgb(255 255 255/.1) 32%,rgb(255 255 255/.07) 65%,rgb(255 255 255/.26);--behind:blur(16px) saturate(1.7) brightness(.6)"
+                "--rim:rgb(255 255 255/.42),rgb(255 255 255/.1) 32%,rgb(255 255 255/.07) 65%,rgb(255 255 255/.26);--behind:blur(16px) saturate(1.3) brightness(.6)"
             },
         );
         for (name, color) in [
@@ -347,6 +347,18 @@ mod tests {
                 css.contains(&format!("--cover:{cover}%;")),
                 "{background:?}"
             );
+        }
+    }
+
+    /// Strong colour together with a change of brightness crashed the graphics of the Android
+    /// emulator in four of five starts. With this little of it, none of eight crashed.
+    #[test]
+    fn glass_enriches_colours_only_a_little() {
+        for background in Background::ALL {
+            let css = Theme::new(Palette::Spotify, background).css();
+            let (_, rest) = css.split_once("saturate(").unwrap();
+            let amount: f32 = rest.split(')').next().unwrap().parse().unwrap();
+            assert!((1.0..=1.3).contains(&amount), "{background:?}: {amount}");
         }
     }
 
