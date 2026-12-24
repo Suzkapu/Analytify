@@ -14,6 +14,7 @@ chmod +x out/*.AppImage
 app=$PWD/out/Analytify-$VERSION-linux-x86_64.AppImage
 again=$(mktemp -d)
 (cd "$again" && "$app" --appimage-extract > /dev/null)
+bash deploy/webkit-helpers.sh "$again/squashfs-root"
 bash deploy/system-notices.sh "$again/squashfs-root"
 echo "Copyright files of $(ls "$again/squashfs-root/usr/share/doc" | wc -l) packages"
 mksquashfs "$again/squashfs-root" "$again/folder" -root-owned -noappend -no-progress -comp gzip > /dev/null
@@ -26,6 +27,11 @@ dpkg-deb --fsys-tarfile out/*.deb | tar -xO --wildcards "*usr/share/applications
 grep -qx "Name=Analytify" app.desktop
 dpkg-deb -f out/*.deb Depends | grep -q libwebkit2gtk
 
+# People may not have WebKitGTK at all, so the AppImage has to start without the one of this computer.
+system=/usr/lib/x86_64-linux-gnu
+sudo mv "$system/webkit2gtk-4.1" "$system/webkit2gtk-away"
+sudo mv "$system/gio/modules" "$system/gio/modules-away"
+
 export DISPLAY=:77 APPIMAGE_EXTRACT_AND_RUN=1 XDG_DATA_HOME=$PWD/try
 Xvfb "$DISPLAY" -screen 0 1300x900x24 &
 sleep 2
@@ -34,6 +40,9 @@ sleep 20
 import -window root out/linux.png
 echo "picture linux $(convert out/linux.png -resize 650x -quality 60 jpg:- | base64 -w0)"
 cat app.log
+for part in WebKitNetworkProcess WebKitWebProcess; do
+  pgrep -f "$part.bin" > /dev/null || { echo "$part does not run." >&2; exit 1; }
+done
 xdotool search --name '^Analytify$'
 # A window that only shows one colour means the page did not load.
 test "$(identify -format %k out/linux.png)" -gt 50
