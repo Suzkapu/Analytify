@@ -1,18 +1,11 @@
+use crate::{features::States, provider};
 use analytify_auth::Problem;
-use analytify_compare::CompareState;
-use analytify_core::{Source, SourceError};
-use analytify_history::HistoryState;
-use analytify_league::LeagueState;
+use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
-use analytify_playlists::PlaylistsState;
-use analytify_sample::{self as sample, SampleSource};
-use analytify_settings::{AdminState, Connection};
-use analytify_social::{Social, SocialState};
-use analytify_spotify::{self as spotify, AuthError, SpotifySource};
-use analytify_stats::StatsState;
-use analytify_ui::{Feature, Ui, use_ui};
+use analytify_sample::SampleSource;
+use analytify_settings::Connection;
+use analytify_ui::{Ui, use_ui};
 use dioxus::prelude::*;
-use std::collections::BTreeMap;
 
 const SAMPLE: &str = "sample";
 const DESTINATION: &str = "destination";
@@ -37,34 +30,23 @@ pub struct Session {
     /// The client ID to sign in with, once someone asked for it.
     connecting: Signal<Option<String>>,
     ui: Ui,
-    stats: StatsState,
-    history: HistoryState,
-    playlists: PlaylistsState,
-    compare: CompareState,
-    social: SocialState,
-    league: LeagueState,
-    admin: AdminState,
+    states: States,
 }
 
 impl Session {
     pub fn provide() -> Self {
         let ui = use_ui();
-        let (stats, history, playlists) = (use_context(), use_context(), use_context());
-        let (compare, social, league) = (use_context(), use_context(), use_context());
-        let admin = use_context();
+        let states = use_context::<States>();
         let session = use_context_provider(|| Self {
             phase: Signal::new(Phase::Checking),
             connecting: Signal::new(None),
             ui,
-            stats,
-            history,
-            playlists,
-            compare,
-            social,
-            league,
-            admin,
+            states,
         });
-        use_effect(move || session.count_waiting());
+        use_effect(move || {
+            let mut waiting = ui.waiting;
+            waiting.set(states.waiting());
+        });
         // Runs here and not in the button, because the page with the button may be gone by the time
         // the browser comes back.
         use_effect(move || {
@@ -79,19 +61,19 @@ impl Session {
 
     async fn restore(mut self, answer: Option<String>) {
         if let Some(answer) = answer {
-            match spotify::finish_sign_in(&answer).await {
+            match provider::finish_sign_in(&answer).await {
                 Ok(()) => {
                     self.open(Phase::Spotify);
                     let destination = platform::read(Store::Tab, DESTINATION);
                     platform::remove(Store::Tab, DESTINATION);
                     navigator().replace(destination.unwrap_or("/stats".into()));
                 }
-                Err(error) => {
-                    self.phase.set(Phase::SignedOut(Some(problem(error))));
+                Err(problem) => {
+                    self.phase.set(Phase::SignedOut(Some(problem)));
                     navigator().replace("/");
                 }
             }
-        } else if spotify::has_session() {
+        } else if provider::has_session() {
             self.open(Phase::Spotify);
         } else if platform::read(Store::Tab, SAMPLE).is_some() {
             self.open(Phase::Sample);
@@ -102,41 +84,15 @@ impl Session {
 
     /// Switches the source and clears everything the previous one left behind.
     fn open(mut self, phase: Phase) {
-        self.stats.reset();
-        self.history.reset();
-        self.playlists.reset();
+        self.states.clear();
         if phase == Phase::Sample {
-            let l = self.ui.language();
-            let (leagues, songs) = sample::leagues();
-            self.compare.load(sample::guests());
-            self.social.load(sample::social());
-            self.league.load(leagues, songs);
-            self.admin.load(sample::jobs(l), sample::reports(l));
-        } else {
-            self.compare.load(Vec::new());
-            self.social.load(Social::default());
-            self.league.load(Vec::new(), Vec::new());
-            self.admin.load(Vec::new(), Vec::new());
+            self.states.show_sample(self.ui.language());
         }
         self.ui.toast.set(None);
-        self.ui.source.set(match phase {
-            Phase::Spotify => Source::new(SpotifySource),
-            _ => Source::new(SampleSource::default()),
-        });
+        let live = provider::source().filter(|_| phase == Phase::Spotify);
+        let source = live.unwrap_or_else(|| Source::new(SampleSource::default()));
+        self.ui.source.set(source);
         self.phase.set(phase);
-    }
-
-    /// Badges in the navigation. They only count decisions that wait for this person.
-    fn count_waiting(mut self) {
-        let social = self.social.social.read();
-        let leagues = self.league.leagues.read();
-        let invitations = leagues.iter().filter(|l| l.invited_until.is_some());
-        let counts = [
-            (Feature::Friends, social.incoming.len()),
-            (Feature::Sharing, social.open_decisions()),
-            (Feature::League, invitations.count()),
-        ];
-        self.ui.waiting.set(BTreeMap::from(counts));
     }
 
     pub fn open_sample(self) {
@@ -158,16 +114,16 @@ impl Session {
     }
 
     async fn visit_spotify(mut self, client: String) {
-        match spotify::sign_in(&client).await {
+        match provider::sign_in(&client).await {
             Ok(Some(answer)) => self.restore(Some(answer)).await,
             // Nothing came back. The person can simply try again.
             Ok(None) => {}
-            Err(error) => self.phase.set(Phase::SignedOut(Some(problem(error)))),
+            Err(problem) => self.phase.set(Phase::SignedOut(Some(problem))),
         }
     }
 
     pub fn sign_out(self) {
-        spotify::sign_out();
+        provider::sign_out();
         platform::remove(Store::Tab, SAMPLE);
         self.open(Phase::SignedOut(None));
         navigator().push("/");
@@ -175,24 +131,12 @@ impl Session {
 
     pub fn connection(self) -> Connection {
         Connection {
-            client_id: spotify::saved_client_id().filter(|_| (self.phase)() == Phase::Spotify),
+            client_id: provider::saved_client_id().filter(|_| (self.phase)() == Phase::Spotify),
             sign_out: EventHandler::new(move |()| self.sign_out()),
             forget: EventHandler::new(move |()| {
-                spotify::forget_connection();
+                provider::forget_connection();
                 self.sign_out();
             }),
         }
-    }
-}
-
-fn problem(error: AuthError) -> Problem {
-    match error {
-        AuthError::InvalidId => Problem::InvalidId,
-        AuthError::Storage => Problem::Storage,
-        AuthError::Cancelled => Problem::Cancelled,
-        AuthError::Source(SourceError::Reconnect) => Problem::Expired,
-        AuthError::Source(SourceError::Busy) => Problem::Busy,
-        AuthError::Source(SourceError::Denied | SourceError::Unsupported) => Problem::Denied,
-        AuthError::Source(SourceError::Offline) => Problem::Offline,
     }
 }
