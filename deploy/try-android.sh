@@ -231,6 +231,16 @@ for _ in 1 2 3 4 5; do
   start_sign_in
   adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 done
+lost=0
+for round in $(seq 50); do
+  start_sign_in
+  answer_sign_in "trial $round" || lost=$((lost + 1))
+  if [ -n "$(open_sign_in)" ]; then echo "Still open after the touch."; fi
+  adb shell am start -n "$app/dev.dioxus.main.MainActivity" > /dev/null
+  if ! find_text 'text="Connect Spotify' > /dev/null; then adb shell input keyevent BACK; fi
+done
+echo "Trials that lost the answer: $lost of $round"
+exit 0
 # One round could succeed by chance, because an abandoned attempt only takes the answer if it looks first.
 for round in 1 2 3 4; do
   start_sign_in
