@@ -20,6 +20,8 @@ pub struct Ui {
     /// Decisions waiting for the user, by feature.
     pub waiting: Signal<BTreeMap<Feature, usize>>,
     pub toast: Signal<Option<Toast>>,
+    /// Someone asked to sign in again, because the source no longer accepts the running sign-in.
+    pub renewing: Signal<bool>,
 }
 
 impl Ui {
@@ -63,6 +65,7 @@ pub fn provide_ui(
         source: Signal::new(source()),
         waiting: Signal::new(BTreeMap::new()),
         toast: Signal::new(None),
+        renewing: Signal::new(false),
     })
 }
 

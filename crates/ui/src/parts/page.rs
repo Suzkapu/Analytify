@@ -205,7 +205,9 @@ pub fn Notice(title: String, #[props(default)] text: String, children: Element) 
 /// Loading and error states for data from the source. Shows nothing once the data is there.
 #[component]
 pub fn LoadState<T: 'static>(of: Loaded<T>) -> Element {
-    let l = use_lang();
+    let ui = use_ui();
+    let l = ui.language();
+    let mut renewing = ui.renewing;
     let has_data = of.data.read().is_some();
     match (of.status)() {
         Status::Ready => rsx! {},
@@ -226,7 +228,9 @@ pub fn LoadState<T: 'static>(of: Loaded<T>) -> Element {
                     Notice { title, text: if has_data { format!("{text} {kept}") } else { text.to_string() },
                         div { class: "actions",
                             if error == SourceError::Reconnect {
-                                Link { class: "button primary", to: "/", {l.t("Neu verbinden", "Reconnect")} }
+                                button { class: "primary", r#type: "button", onclick: move |_| renewing.set(true),
+                                    {l.t("Neu verbinden", "Reconnect")}
+                                }
                             } else if error != SourceError::Unsupported {
                                 button { r#type: "button", onclick: move |_| of.retry(),
                                     Symbol { icon: Icon::Refresh }
