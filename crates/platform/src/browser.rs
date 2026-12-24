@@ -188,3 +188,32 @@ pub fn on_dark_change(mut changed: impl FnMut(bool) + 'static) {
         std::mem::forget(query);
     }
 }
+
+/// Lets the browser keep the app itself, so that it opens without a connection.
+pub fn keep_app() {
+    // Workers are missing on pages without HTTPS and in some private windows.
+    let navigator = window().navigator();
+    let available = js_sys::Reflect::get(&navigator, &"serviceWorker".into())
+        .is_ok_and(|workers| !workers.is_undefined());
+    if available {
+        let started = navigator.service_worker().register("/offline-worker.js");
+        wasm_bindgen_futures::spawn_local(async move {
+            // Without it the app works as before, only not offline.
+            let _ = JsFuture::from(started).await;
+        });
+    }
+}
+
+pub fn is_online() -> bool {
+    window().navigator().on_line()
+}
+
+/// Calls back whenever the connection is lost or back, for as long as the app runs.
+pub fn on_connection_change(mut changed: impl FnMut(bool) + 'static) {
+    let callback = Closure::<dyn FnMut()>::new(move || changed(is_online()));
+    let listener = callback.as_ref().unchecked_ref();
+    for event in ["online", "offline"] {
+        let _ = window().add_event_listener_with_callback(event, listener);
+    }
+    callback.forget();
+}

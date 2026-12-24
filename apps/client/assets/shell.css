@@ -24,6 +24,7 @@
 .menu .overlay { place-items: stretch; padding: 0; }
 .menu .dialog { width: min(21rem, 86vw); max-height: none; height: 100dvh; border-radius: 0 var(--radius) var(--radius) 0; }
 
+.offline { max-width: none; padding: .5rem 1rem; border-bottom: 1px solid var(--divider); background: var(--raised); color: var(--text); font-size: .875em; text-align: center; }
 .sample-note { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 .75rem; max-width: none; padding: .1rem 1rem; font-size: .875em; color: var(--quiet); }
 .sample-note button { min-height: 2.75rem; padding-inline: .5rem; text-decoration: underline; text-underline-offset: .2em; }
 .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1.5rem; margin-top: 1rem; font-size: .875em; color: var(--quiet); }

@@ -44,8 +44,8 @@ The charts are drawn with RSX and CSS and need no library.
 - **Caddy:** serve the website over HTTPS and forward requests to the optional backend when it is enabled. Caddy is infrastructure, not Analytify application code.
 - **systemd:** run the backend as a separate service on a systemd-based server.
 - **GitHub Actions:** run tests and build public-project releases.
-- **Testing:** use `cargo test` and `dioxus-test` for some GUI tests. The browser automation and accessibility testing tools are not chosen yet.
+- **Testing:** use `cargo test`. `dioxus-test` was planned for some GUI tests. It is not published on crates.io, calls itself experimental and depends on a Dioxus 0.8 alpha (checked 22 December 2026). Review it again after a stable release or propose an alternative for approval. The browser automation and accessibility testing tools are not chosen yet.
 - **Checks on every push:** `cargo-deny` for licences and security warnings, `cargo-mutants` for the strength of the tests, `typos` for spelling and `lychee` for links. They only run on GitHub and are not part of the app.
 - **Dependabot:** proposes updates once a week.
 
-Notification providers and libraries still need to be evaluated. Rankings and plays are kept without a database library, see [how data is kept](../explanation/architecture.md#how-data-is-kept).
+Notification providers and libraries still need to be evaluated. Rankings and plays are kept without a database library, see [how data is kept](../explanation/architecture.md#how-data-is-kept). Saving is not switched on yet, and what the server uses is still open.

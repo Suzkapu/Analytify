@@ -19,7 +19,7 @@ Exercise a Markdown edit, a Markdown plus Rust edit, a shared theme change, a fa
 ## Required checks and operator controls
 
 - Start the full unit suite on every push, including docs and tags, without waiting for path detection. Test the actual pushed revision. Check for suppressed events and automation-created commits. Cancel only redundant PR work.
-- For major and minor releases require all unit, integration and system cases, including cross-feature combinations. Reconcile expected IDs against shard results. Missing, empty or cancelled required suites cannot pass. Preserve stricter checks in the build plan.
+- Require the results for the [release stage](../../../docs/how-to/build.md#required-results-by-release-stage). From 0.1.0 every release, including patches, needs all unit, integration and system cases with cross-feature combinations. Reconcile expected IDs against shard results. Missing, empty or cancelled required suites cannot pass. Preserve stricter checks in the build plan.
 - Draw the dependency graph. Run independent jobs concurrently, start each system shard as soon as its own target is ready and prevent contention with isolated fixtures. Compare wall time, queue, setup, cold and warm cache runs and slowest shard. Never trade required coverage for speed.
 - Verify every automated repository operation against the [GitHub controls](../../../docs/how-to/github-actions.md). Require a manual entry on the default branch calling the same jobs. Check inputs, least privilege, output and safe retries for scheduled backups, tests and deployment. Use a resource-specific queue for incompatible writes.
 
