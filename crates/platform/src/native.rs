@@ -2,8 +2,8 @@
 //! `android.rs`.
 
 use crate::{Handover, StorageBlocked, Store};
-use analytify_core::{Date, Moment};
-use chrono::{DateTime, Datelike, Local, Timelike};
+use analytify_core::Moment;
+use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -115,10 +115,9 @@ pub fn clear_all() {
 }
 
 fn moment(time: DateTime<Local>) -> Moment {
-    Moment::new(
-        Date::new(time.year(), time.month(), time.day()),
-        time.hour() as u16,
-        time.minute() as u16,
+    Moment::from_utc(
+        time.timestamp_millis(),
+        (time.offset().local_minus_utc() / 60) as i16,
     )
 }
 

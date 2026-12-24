@@ -1,5 +1,6 @@
 use crate::{
     app::WithSession,
+    provider,
     session::{Phase, Session},
     shell::Shell,
 };
@@ -11,7 +12,6 @@ use analytify_platform as platform;
 use analytify_playlists::{LibraryScreen, PlaylistScreen};
 use analytify_settings::{AdminState, LegalScreen, SettingsScreen};
 use analytify_social::{FriendsScreen, Item, SharingScreen, SocialState};
-use analytify_spotify as spotify;
 use analytify_stats::StatsScreen;
 use analytify_ui::{Feature, Icon, Notice, Symbol, use_lang, use_ui};
 use dioxus::prelude::*;
@@ -84,10 +84,11 @@ pub fn Login() -> Element {
         Phase::SignedOut(problem) => problem,
         _ => None,
     };
-    let client = spotify::saved_client_id();
+    let client = provider::saved_client_id();
     rsx! {
         LoginScreen {
             problem,
+            connectable: provider::AVAILABLE,
             returning: client.is_some(),
             onreconnect: move |()| session.connect(client.as_deref().unwrap_or_default()),
             onsample: move |()| session.open_sample(),
@@ -115,19 +116,24 @@ fn Callback() -> Element {
 #[component]
 fn Setup() -> Element {
     let session = use_context::<Session>();
+    if !provider::AVAILABLE {
+        return rsx! {
+            Login {}
+        };
+    }
     let problem = match (session.phase)() {
         Phase::SignedOut(problem) => problem,
         _ => None,
     };
-    let draft = Some(spotify::draft())
+    let draft = Some(provider::draft())
         .filter(|draft| !draft.is_empty())
-        .or_else(spotify::saved_client_id);
+        .or_else(provider::saved_client_id);
     rsx! {
         SetupScreen {
-            redirect: spotify::redirect_address(),
+            redirect: provider::redirect_address(),
             draft: draft.unwrap_or_default(),
             problem,
-            ondraft: |text: String| spotify::save_draft(&text),
+            ondraft: |text: String| provider::save_draft(&text),
             onconnect: move |id: String| session.connect(&id),
         }
     }

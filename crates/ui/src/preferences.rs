@@ -66,7 +66,8 @@ impl Feature {
             Self::History => can.history,
             Self::Playlists => can.playlists,
             Self::Compare => can.playlists && can.analysis,
-            Self::Friends | Self::Sharing | Self::League => can.online,
+            Self::Friends | Self::Sharing => can.online,
+            Self::League => can.online && can.games,
         }
     }
 }
@@ -325,13 +326,17 @@ fn known_layouts<'de, D: Deserializer<'de>>(
 mod tests {
     use super::*;
 
-    const EVERYTHING: Capabilities = Capabilities {
-        history: true,
-        playlists: true,
-        saved_rankings: true,
-        analysis: true,
-        online: true,
-    };
+    fn everything() -> Capabilities {
+        Capabilities {
+            storage: Default::default(),
+            history: true,
+            playlists: true,
+            saved_rankings: true,
+            analysis: true,
+            online: true,
+            games: true,
+        }
+    }
 
     #[test]
     fn saved_preferences_come_back_unchanged() {
@@ -382,7 +387,7 @@ mod tests {
             shortcuts: vec![Feature::League, Feature::Stats],
             ..Default::default()
         };
-        let (bar, more) = prefs.mobile_split(EVERYTHING);
+        let (bar, more) = prefs.mobile_split(everything());
         assert_eq!(bar[..2], [Feature::League, Feature::Stats]);
         assert_eq!((bar.len(), more.len()), (4, 3));
 
@@ -395,6 +400,31 @@ mod tests {
             prefs.mobile_split(small),
             (vec![Feature::Stats, Feature::History], vec![])
         );
+    }
+
+    #[test]
+    fn comparing_playlists_needs_playlists_and_analysis() {
+        for (playlists, analysis) in [(true, true), (true, false), (false, true)] {
+            let can = Capabilities {
+                playlists,
+                analysis,
+                ..Default::default()
+            };
+            assert_eq!(Feature::Compare.available(can), playlists && analysis);
+        }
+    }
+
+    #[test]
+    fn a_source_can_allow_friends_without_games() {
+        let mut can = everything();
+        can.games = false;
+        assert!(Feature::Friends.available(can));
+        assert!(!Feature::League.available(can));
+        // Playing together needs a server.
+        can.games = true;
+        assert!(Feature::League.available(can));
+        can.online = false;
+        assert!(!Feature::League.available(can));
     }
 
     #[test]

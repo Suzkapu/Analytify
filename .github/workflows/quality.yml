@@ -50,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         # Everything else builds on these. Breaking any rule in them must fail a test.
-        package: [analytify-core, analytify-rules]
+        package: [analytify-core, analytify-storage, analytify-collect, analytify-legacy, analytify-rules]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
