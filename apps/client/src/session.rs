@@ -63,6 +63,13 @@ impl Session {
                 spawn(session.visit_spotify(client));
             }
         });
+        use_effect(move || {
+            let mut renewing = ui.renewing;
+            if renewing() {
+                renewing.set(false);
+                session.expire();
+            }
+        });
         let SpotifyAnswer(answer) = use_context();
         use_future(move || {
             let answer = answer.clone();
@@ -139,6 +146,13 @@ impl Session {
             Ok(None) => {}
             Err(problem) => self.phase.set(Phase::SignedOut(Some(problem))),
         }
+    }
+
+    /// Ends a sign-in that Spotify no longer accepts. The address stays, so signing in again leads
+    /// back to the same page.
+    fn expire(self) {
+        provider::sign_out();
+        self.open(Phase::SignedOut(Some(Problem::Expired)));
     }
 
     pub fn sign_out(self) {

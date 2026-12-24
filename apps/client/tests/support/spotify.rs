@@ -5,9 +5,12 @@ use serde_json::{Value, json};
 #[derive(Default)]
 pub(super) struct Fixtures {
     attempts: usize,
+    /// Spotify no longer accepts the running sign-in.
+    ended: bool,
     token: Value,
     profile: Value,
     songs: Value,
+    playlists: Value,
 }
 
 impl Browser {
@@ -16,16 +19,23 @@ impl Browser {
         let mut encode = |value: Value| self.js(&format!("btoa({})", json!(value.to_string())));
         self.fixtures = Fixtures {
             attempts: 0,
+            ended: false,
             token: encode(json!({"access_token":"sample-only","expires_in":3600})),
             profile: encode(json!({"id":"invented-profile"})),
             songs: encode(
                 json!({"items":[{"id":"test-song","name":"Invented Orbit"}],"next":null,"total":1}),
             ),
+            playlists: encode(json!({"items":[],"next":null,"total":0})),
         };
         self.call(
             "Fetch.enable",
             json!({"patterns":[{"urlPattern":"https://*"}]}),
         );
+    }
+
+    /// Spotify refuses everything until the next sign-in.
+    pub fn end_spotify_sign_in(&mut self) {
+        self.fixtures.ended = true;
     }
 
     pub(super) fn answer(&mut self, event: &Value) {
@@ -43,6 +53,7 @@ impl Browser {
                 "code=invented"
             };
             self.fixtures.attempts += 1;
+            self.fixtures.ended = false;
             let location = format!("{}/callback?{answer}&state={state}", self.site.origin);
             self.send(
                 "Fetch.fulfillRequest",
@@ -60,11 +71,14 @@ impl Browser {
             ("POST", "https://accounts.spotify.com/api/token") => self.fixtures.token.clone(),
             ("GET", "https://api.spotify.com/v1/me") => self.fixtures.profile.clone(),
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
+            ("GET", "https://api.spotify.com/v1/me/tracks") => self.fixtures.playlists.clone(),
+            ("GET", "https://api.spotify.com/v1/me/playlists") => self.fixtures.playlists.clone(),
             _ => panic!("Unexpected external request in simulated sign-in"),
         };
+        let refused = self.fixtures.ended && request["method"] == "GET";
         self.send(
             "Fetch.fulfillRequest",
-            json!({"requestId":id,"responseCode":200,"body":body,
+            json!({"requestId":id,"responseCode":if refused { 401 } else { 200 },"body":body,
             "responseHeaders":[
                 {"name":"Content-Type","value":"application/json"},
                 {"name":"Access-Control-Allow-Origin","value":self.site.origin},
