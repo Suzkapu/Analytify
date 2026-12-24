@@ -310,6 +310,18 @@ mod tests {
     }
 
     #[test]
+    fn a_local_file_stays_out_of_a_copy_and_a_song_does_not() {
+        let obstacle = |song: Value| {
+            let song = convert::track(serde_json::from_value(song).unwrap());
+            SpotifySource.obstacle(&song)
+        };
+        let song = json!({"id": "t1", "uri": "spotify:track:t1", "name": "Invented"});
+        assert_eq!(obstacle(song), None);
+        let file = json!({"uri": "spotify:local:a:b:c:1", "name": "Invented"});
+        assert_eq!(obstacle(file), Some(Obstacle::LocalFile));
+    }
+
+    #[test]
     fn nothing_is_created_before_the_person_allowed_it() {
         let _alone = session::alone();
         let mut answer = SpotifySource.create_playlist("Mix");

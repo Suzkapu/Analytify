@@ -82,7 +82,8 @@ mod native {
         static CLIENT: OnceLock<Client> = OnceLock::new();
         CLIENT.get_or_init(|| {
             Client::builder()
-                .https_only(true)
+                // The tests talk to a server on the same computer.
+                .https_only(!cfg!(test))
                 .timeout(Duration::from_secs(20))
                 .build()
                 .expect("the certificates are part of the app")
@@ -119,6 +120,106 @@ mod native {
         let kind = "application/x-www-form-urlencoded";
         let request = client().post(url).header("Content-Type", kind);
         read(request.body(body), error_for).await
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use serde_json::json;
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+            thread::{self, JoinHandle},
+        };
+
+        /// Answers one request and returns its text in lower case.
+        fn server(answer: &'static str) -> (String, JoinHandle<String>) {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = format!("http://{}/songs", listener.local_addr().unwrap());
+            let heard = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut text = String::new();
+                let mut part = [0; 1024];
+                // The body has arrived once it is as long as announced.
+                while !complete(&text) {
+                    let length = stream.read(&mut part).unwrap();
+                    text += &String::from_utf8_lossy(&part[..length]).to_lowercase();
+                }
+                stream.write_all(answer.as_bytes()).unwrap();
+                text
+            });
+            (address, heard)
+        }
+
+        fn complete(request: &str) -> bool {
+            let Some((head, body)) = request.split_once("\r\n\r\n") else {
+                return false;
+            };
+            let length = head.split("content-length: ").nth(1);
+            let length = length.and_then(|rest| rest.lines().next()?.parse().ok());
+            body.len() >= length.unwrap_or(0)
+        }
+
+        fn wait<T>(work: impl Future<Output = T>) -> T {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(work)
+        }
+
+        const GOOD: &str = "HTTP/1.1 201 Created\r\nContent-Length: 10\r\n\r\n{\"id\":\"x\"}";
+        const REFUSED: &str = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
+
+        #[test]
+        fn reading_carries_the_token() {
+            let (url, heard) = server(GOOD);
+            assert_eq!(wait(get(&url, "secret")), Ok(json!({"id": "x"})));
+            let heard = heard.join().unwrap();
+            assert!(heard.starts_with("get /songs "), "{heard}");
+            assert!(heard.contains("authorization: bearer secret\r\n"));
+
+            let (url, _) = server(REFUSED);
+            let answer = wait(get::<Value>(&url, "secret"));
+            assert_eq!(answer, Err(SourceError::Denied));
+        }
+
+        #[test]
+        fn writing_carries_the_token_and_the_content() {
+            let (url, heard) = server(GOOD);
+            let answer = wait(post_json(&url, "secret", &json!({"name": "mix"})));
+            assert_eq!(answer, Ok(json!({"id": "x"})));
+            let heard = heard.join().unwrap();
+            assert!(heard.starts_with("post /songs "), "{heard}");
+            assert!(heard.contains("authorization: bearer secret\r\n"));
+            assert!(heard.contains("content-type: application/json\r\n"));
+            assert!(heard.ends_with(r#"{"name":"mix"}"#), "{heard}");
+
+            let (url, _) = server(REFUSED);
+            let answer = wait(post_json::<Value>(&url, "secret", &json!({})));
+            assert_eq!(answer, Err(SourceError::Denied));
+        }
+
+        #[test]
+        fn a_form_has_no_token_and_a_refusal_asks_to_sign_in_again() {
+            let (url, heard) = server(GOOD);
+            assert_eq!(
+                wait(post_form(&url, "a=1&b=2".into())),
+                Ok(json!({"id": "x"}))
+            );
+            let heard = heard.join().unwrap();
+            assert!(heard.starts_with("post /songs "), "{heard}");
+            assert!(!heard.contains("authorization"));
+            assert!(heard.contains("content-type: application/x-www-form-urlencoded\r\n"));
+            assert!(heard.ends_with("\r\n\r\na=1&b=2"), "{heard}");
+
+            let (url, _) = server(REFUSED);
+            let answer = wait(post_form::<Value>(&url, String::new()));
+            assert_eq!(answer, Err(SourceError::Reconnect));
+        }
     }
 }
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
