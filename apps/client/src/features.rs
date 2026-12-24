@@ -71,6 +71,10 @@ impl States {
         admin.load(Vec::new(), Vec::new());
     }
 
+    pub fn playlists(self) -> PlaylistsState {
+        self.playlists
+    }
+
     /// Fills the pages that have no server yet with invented people.
     pub fn show_sample(self, l: Language) {
         let (leagues, songs) = sample::leagues();

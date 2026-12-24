@@ -1,6 +1,6 @@
 use analytify_auth::Problem;
 use analytify_core::{Source, SourceError};
-use analytify_spotify::{self as spotify, AuthError, SpotifySource};
+use analytify_spotify::{self as spotify, Access, AuthError, SpotifySource};
 
 pub use spotify::{
     draft, forget_connection, has_session, redirect_address, resume_sign_in, save_draft,
@@ -14,7 +14,14 @@ pub fn source() -> Option<Source> {
 }
 
 pub async fn sign_in(client: &str) -> Result<Option<String>, Problem> {
-    spotify::sign_in(client).await.map_err(problem)
+    let answer = spotify::sign_in(client, Access::Read).await;
+    answer.map_err(problem)
+}
+
+/// Asks someone who is signed in to also allow new private playlists.
+pub async fn allow_saving(client: &str) -> Result<Option<String>, Problem> {
+    let answer = spotify::sign_in(client, Access::ReadAndSave).await;
+    answer.map_err(problem)
 }
 
 pub async fn finish_sign_in(answer: &str) -> Result<(), Problem> {
@@ -28,7 +35,9 @@ fn problem(error: AuthError) -> Problem {
         AuthError::Cancelled => Problem::Cancelled,
         AuthError::Source(SourceError::Reconnect) => Problem::Expired,
         AuthError::Source(SourceError::Busy) => Problem::Busy,
-        AuthError::Source(SourceError::Denied | SourceError::Unsupported) => Problem::Denied,
+        AuthError::Source(
+            SourceError::Denied | SourceError::Permission | SourceError::Unsupported,
+        ) => Problem::Denied,
         AuthError::Source(SourceError::Offline) => Problem::Offline,
     }
 }

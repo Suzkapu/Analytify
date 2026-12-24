@@ -19,7 +19,7 @@ pub struct Browser {
     id: u64,
     session: Value,
     pub site: site::Site,
-    fixtures: spotify::Fixtures,
+    pub fixtures: spotify::Fixtures,
 }
 
 impl Browser {

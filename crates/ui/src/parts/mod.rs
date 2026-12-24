@@ -14,7 +14,7 @@ pub use calendar::{Calendar, WeekStrip};
 pub use chart::{ChartPoint, RankChart};
 pub use collection::{Collection, Cover, Flame, MovementBadge, Row, SearchField, ShowMore, Split};
 pub use controls::{Check, Chip, Choice, Segmented, Steps, Switch};
-pub use copy::SaveCopy;
+pub use copy::{CopyArea, SaveCopy};
 pub use dots::Dots;
 pub use icon::{Icon, Symbol};
 pub use invite::InviteLink;

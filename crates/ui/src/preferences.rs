@@ -331,6 +331,7 @@ mod tests {
             storage: Default::default(),
             history: true,
             playlists: true,
+            copies: true,
             saved_rankings: true,
             analysis: true,
             online: true,

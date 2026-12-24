@@ -1,8 +1,8 @@
 //! Spotify's answers and how they become our own types. Missing fields never fail a whole list.
 
 use analytify_core::{
-    Album, Art, Artist, ArtistRef, Date, Owner, Play, PlayLog, Playlist, PlaylistSong, SourceId,
-    Track, UNVERIFIED, is_verified,
+    Album, Art, Artist, ArtistRef, Date, NewPlaylist, Obstacle, Owner, Play, PlayLog, Playlist,
+    PlaylistSong, SourceId, Track, UNVERIFIED, is_verified,
 };
 use serde::Deserialize;
 use std::rc::Rc;
@@ -142,9 +142,28 @@ pub fn artist(json: ArtistJson) -> Artist {
     }
 }
 
+const LOCAL_FILE: &str = "spotify:local:";
+const EPISODE: &str = "spotify:episode:";
+
+/// Why Spotify does not take this into another playlist, see `song_id`.
+pub fn obstacle(id: &str) -> Option<Obstacle> {
+    if id.starts_with(LOCAL_FILE) {
+        Some(Obstacle::LocalFile)
+    } else if id.starts_with(EPISODE) {
+        Some(Obstacle::Podcast)
+    } else if !is_verified(id) || id.contains(':') {
+        Some(Obstacle::Unidentified)
+    } else {
+        None
+    }
+}
+
 /// The ID of a song, whichever way Spotify wrote it this time. Local files have no ID and keep
-/// their address.
+/// their address. Podcasts keep it too, because their ID alone looks like the one of a song.
 fn song_id(json: &TrackJson) -> Option<String> {
+    if let Some(uri) = json.uri.as_deref().filter(|uri| uri.starts_with(EPISODE)) {
+        return Some(uri.into());
+    }
     let from_uri = |uri: &str| match uri.strip_prefix("spotify:track:") {
         Some("") => None,
         Some(id) => Some(id.to_string()),
@@ -257,6 +276,20 @@ pub fn playlist(json: PlaylistJson, me: &str) -> Playlist {
     }
 }
 
+#[derive(Deserialize)]
+pub struct NewPlaylistJson {
+    id: String,
+    #[serde(default)]
+    external_urls: Links,
+}
+
+pub fn new_playlist(json: NewPlaylistJson) -> NewPlaylist {
+    NewPlaylist {
+        id: json.id,
+        url: link(json.external_urls),
+    }
+}
+
 /// `None` for entries that are no longer available.
 pub fn playlist_song(json: PlaylistItemJson) -> Option<PlaylistSong> {
     Some(PlaylistSong {
@@ -324,6 +357,18 @@ mod tests {
     }
 
     #[test]
+    fn a_new_playlist_only_links_to_spotify() {
+        let made = |url: &str| {
+            let json = format!(r#"{{"id": "p", "external_urls": {{"spotify": "{url}"}}}}"#);
+            new_playlist(serde_json::from_str(&json).unwrap())
+        };
+        let address = "https://open.spotify.com/playlist/p";
+        assert_eq!(made(address).url.as_deref(), Some(address));
+        assert_eq!(made("https://evil.example/").url, None);
+        assert_eq!(made(address).id, "p");
+    }
+
+    #[test]
     fn two_plays_in_the_same_second_keep_distinct_instants() {
         let at = |stamp| analytify_platform::local_moment(stamp).unwrap();
         let first = at("2026-05-14T08:30:00.123Z");
@@ -355,6 +400,22 @@ mod tests {
         ] {
             assert!(!analytify_core::is_verified(&id(other)), "{other}");
         }
+    }
+
+    #[test]
+    fn only_songs_with_an_id_go_into_a_copy() {
+        let obstacle = |fields: &str| {
+            let json = format!(r#"{{"name": "Demo"{fields}}}"#);
+            obstacle(&track(serde_json::from_str(&json).unwrap()).id)
+        };
+        assert_eq!(obstacle(r#", "id": "t1", "uri": "spotify:track:t1""#), None);
+        let local = r#", "uri": "spotify:local:demo""#;
+        assert_eq!(obstacle(local), Some(Obstacle::LocalFile));
+        let episode = r#", "id": "e1", "uri": "spotify:episode:e1""#;
+        assert_eq!(obstacle(episode), Some(Obstacle::Podcast));
+        let other = r#", "uri": "spotify:something:x""#;
+        assert_eq!(obstacle(other), Some(Obstacle::Unidentified));
+        assert_eq!(obstacle(""), Some(Obstacle::Unidentified));
     }
 
     #[test]

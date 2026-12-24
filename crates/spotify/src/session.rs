@@ -11,6 +11,9 @@ use sha2::{Digest, Sha256};
 const TOKEN: &str = "https://accounts.spotify.com/api/token";
 const SCOPES: &str =
     "user-top-read user-read-recently-played playlist-read-private user-library-read";
+/// Only asked for once someone saves a copy. It covers every private playlist, but Analytify only
+/// creates new ones.
+const SAVE_SCOPE: &str = "playlist-modify-private";
 const CALLBACK: &str = "/callback";
 
 const CLIENT: &str = "spotify.client";
@@ -27,6 +30,14 @@ pub enum AuthError {
     /// The user cancelled, or the return does not belong to a sign-in started in this tab.
     Cancelled,
     Source(SourceError),
+}
+
+/// What the person is asked to allow.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Access {
+    Read,
+    /// Reading and creating private playlists.
+    ReadAndSave,
 }
 
 /// The client ID while it is being typed. Survives leaving the page for the dashboard.
@@ -56,6 +67,15 @@ struct Session {
     refresh: String,
     /// Milliseconds since 1970.
     expires: f64,
+    /// What Spotify said the person allowed. Older sessions did not write it down.
+    #[serde(default)]
+    scope: String,
+}
+
+impl Session {
+    fn may_save(&self) -> bool {
+        self.scope.split(' ').any(|scope| scope == SAVE_SCOPE)
+    }
 }
 
 #[derive(Deserialize)]
@@ -63,6 +83,7 @@ struct TokenAnswer {
     access_token: String,
     expires_in: f64,
     refresh_token: Option<String>,
+    scope: Option<String>,
 }
 
 fn load<T: DeserializeOwned>(key: &str) -> Option<T> {
@@ -95,6 +116,11 @@ pub fn save_draft(text: &str) {
     let _ = platform::write(Store::Tab, DRAFT, text);
 }
 
+/// Whether this session may create private playlists.
+pub fn may_save() -> bool {
+    load::<Session>(SESSION).is_some_and(|session| session.may_save())
+}
+
 pub fn has_session() -> bool {
     load::<Session>(SESSION).is_some()
 }
@@ -113,7 +139,7 @@ pub fn take_answer() -> Option<String> {
 
 /// Opens Spotify's own sign-in page. An app gets the answer here once the browser is done. On the
 /// website the page is gone by then and the answer arrives through `take_answer`.
-pub async fn sign_in(client: &str) -> Result<Option<String>, AuthError> {
+pub async fn sign_in(client: &str, access: Access) -> Result<Option<String>, AuthError> {
     if !is_client_id(client) {
         return Err(AuthError::InvalidId);
     }
@@ -128,7 +154,7 @@ pub async fn sign_in(client: &str) -> Result<Option<String>, AuthError> {
     };
     save(PENDING, &pending)?;
     Ok(way
-        .visit(&authorize_address(&pending), &pending.proof())
+        .visit(&authorize_address(&pending, access), &pending.proof())
         .await)
 }
 
@@ -143,13 +169,17 @@ pub async fn resume_sign_in() -> Option<String> {
     platform::WayBack::resume(CALLBACK, &open_proof()?).await
 }
 
-fn authorize_address(pending: &PendingSignIn) -> String {
+fn authorize_address(pending: &PendingSignIn, access: Access) -> String {
+    let scopes = match access {
+        Access::Read => SCOPES.to_string(),
+        Access::ReadAndSave => format!("{SCOPES} {SAVE_SCOPE}"),
+    };
     let query = form(&[
         ("client_id", &pending.client),
         ("response_type", "code"),
         ("redirect_uri", &pending.redirect),
         ("state", &pending.state),
-        ("scope", SCOPES),
+        ("scope", &scopes),
         ("code_challenge_method", "S256"),
         ("code_challenge", &challenge(&pending.verifier)),
     ]);
@@ -192,6 +222,7 @@ pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
         client: pending.client.clone(),
         access: answer.access_token,
         refresh: answer.refresh_token.unwrap_or_default(),
+        scope: answer.scope.unwrap_or_default(),
         expires: platform::millis() + answer.expires_in * 1000.0,
     };
     // A working sign-in proves the ID, so it can be kept for next time.
@@ -250,6 +281,7 @@ pub async fn access_token() -> Result<String, SourceError> {
     let renewed = Session {
         access: answer.access_token,
         refresh: answer.refresh_token.unwrap_or(session.refresh),
+        scope: answer.scope.unwrap_or(session.scope),
         expires: platform::millis() + answer.expires_in * 1000.0,
         client: session.client,
     };
@@ -316,12 +348,15 @@ mod tests {
     #[test]
     fn signing_in_returns_only_its_own_answer() {
         let client = pending().client;
-        assert_eq!(at_once(sign_in("0123")), Err(AuthError::InvalidId));
+        assert_eq!(
+            at_once(sign_in("0123", Access::Read)),
+            Err(AuthError::InvalidId)
+        );
         browser_answers("code=abc&state=other");
-        assert_eq!(at_once(sign_in(&client)), Ok(None));
+        assert_eq!(at_once(sign_in(&client, Access::Read)), Ok(None));
         let own = format!("code=abc&{}", open_proof().unwrap());
         browser_answers(&own);
-        assert_eq!(at_once(sign_in(&client)), Ok(Some(own)));
+        assert_eq!(at_once(sign_in(&client, Access::Read)), Ok(Some(own)));
     }
 
     /// Android can end the app while the browser is open.
@@ -352,10 +387,42 @@ mod tests {
 
     #[test]
     fn the_address_never_contains_the_verifier() {
-        let address = authorize_address(&pending());
+        let address = authorize_address(&pending(), Access::Read);
         assert!(address.contains("code_challenge_method=S256"));
         assert!(address.contains("redirect_uri=https%3A%2F%2Fexample.org%2Fcallback"));
         assert!(!address.contains(&pending().verifier));
+    }
+
+    #[test]
+    fn saving_is_only_asked_for_when_it_is_needed() {
+        let asks = |access| authorize_address(&pending(), access).contains("playlist-modify");
+        assert!(!asks(Access::Read));
+        assert!(asks(Access::ReadAndSave));
+        // The public ones are never part of it.
+        let address = authorize_address(&pending(), Access::ReadAndSave);
+        assert!(address.contains("playlist-read-private"));
+        assert!(!address.contains("playlist-modify-public"));
+    }
+
+    #[test]
+    fn a_session_may_save_only_after_spotify_said_so() {
+        assert!(!may_save());
+        let mut session = serde_json::json!(
+            {"client": "", "access": "a", "refresh": "r", "expires": 0.0}
+        );
+        let mut may = |scope: Option<&str>| {
+            if let Some(scope) = scope {
+                session["scope"] = scope.into();
+            }
+            save(SESSION, &session).unwrap();
+            may_save()
+        };
+        // Written before the app could save anything.
+        assert!(!may(None));
+        assert!(!may(Some(SCOPES)));
+        assert!(!may(Some("playlist-modify-private-x")));
+        assert!(may(Some("user-top-read playlist-modify-private")));
+        assert!(has_session());
     }
 
     #[test]

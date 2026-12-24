@@ -251,8 +251,8 @@ pub fn SetupScreen(
                 }
                 p {
                     {l.t(
-                        "Analytify kann in deinem Konto nichts ändern. Die Daten gehen direkt von Spotify auf dieses Gerät.",
-                        "Analytify can’t change anything in your account. The data goes straight from Spotify to this device.",
+                        "Damit kann Analytify in deinem Konto nichts ändern. Die Daten gehen direkt von Spotify auf dieses Gerät.",
+                        "With this, Analytify can’t change anything in your account. The data goes straight from Spotify to this device.",
                     )}
                 }
                 p {

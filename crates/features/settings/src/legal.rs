@@ -3,7 +3,7 @@ use analytify_ui::{Icon, Language, PanelHead, Symbol, TabTitle, use_ui};
 use dioxus::prelude::*;
 
 /// Changes whenever the terms below change. The consent on a device refers to this version.
-pub const AGREEMENT_VERSION: &str = "0.1-draft";
+pub const AGREEMENT_VERSION: &str = "0.2-draft";
 
 type Question = (&'static str, &'static [&'static str]);
 
@@ -153,7 +153,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "Was erfährt Spotify?",
                     &[
-                        "Dein Gerät spricht direkt mit Spotify. Du meldest dich dort an und erlaubst Analytify, Top Songs, zuletzt gehörte Songs, Playlists und Lieblingssongs zu lesen. Schreiben darf Analytify nichts.",
+                        "Dein Gerät spricht direkt mit Spotify. Du meldest dich dort an und erlaubst Analytify, Top Songs, zuletzt gehörte Songs, Playlists und Lieblingssongs zu lesen. Wenn du eine Playlist als Kopie speichern willst, fragt Spotify dich noch einmal. Diese Erlaubnis gilt für alle deine privaten Playlists. Analytify legt damit nur neue an.",
                         "Beim Abmelden löscht Analytify den Zugang von diesem Gerät. Die Erlaubnis selbst kannst du in deinem Spotify-Konto unter „Apps verwalten“ entziehen.",
                     ],
                 ),
@@ -208,7 +208,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "What does Spotify receive?",
                     &[
-                        "Your device talks to Spotify directly. You sign in there and allow Analytify to read top songs, recently played songs, playlists and liked songs. Analytify can’t write anything.",
+                        "Your device talks to Spotify directly. You sign in there and allow Analytify to read top songs, recently played songs, playlists and liked songs. If you want to save a copy of a playlist, Spotify asks you once more. That permission covers all your private playlists. Analytify only creates new ones with it.",
                         "Signing out deletes the access from this device. You can withdraw the permission itself in your Spotify account under “Manage apps”.",
                     ],
                 ),

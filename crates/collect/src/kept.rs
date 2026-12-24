@@ -1,7 +1,8 @@
 use crate::window::covered;
 use analytify_core::{
-    Artist, Capabilities, CoverageResult, Date, Moment, MusicSource, Pending, Period, PlayLog,
-    Playlist, PlaylistSong, Ranking, SourceError, Track, is_verified, ready,
+    Artist, Capabilities, CoverageResult, Date, Moment, MusicSource, NewPlaylist, Obstacle,
+    Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, Track, is_verified,
+    ready,
 };
 use analytify_storage::{Kept, Library, List, Origin, StoreError};
 use std::{
@@ -289,5 +290,21 @@ impl MusicSource for KeptSource {
 
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
         self.0.live.playlist_songs(id)
+    }
+
+    fn obstacle(&self, song: &Track) -> Option<Obstacle> {
+        self.0.live.obstacle(song)
+    }
+
+    fn create_playlist(&self, name: &str) -> Pending<NewPlaylist> {
+        self.0.live.create_playlist(name)
+    }
+
+    fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
+        self.0.live.add_to_playlist(id, songs)
+    }
+
+    fn playlist_length(&self, id: &str) -> Pending<usize> {
+        self.0.live.playlist_length(id)
     }
 }

@@ -108,3 +108,19 @@ fn two_accounts_never_count_as_the_same_source() {
     assert!(first == first.clone());
     assert!(first != Source::new(Empty));
 }
+
+#[test]
+fn a_source_without_copies_says_so() {
+    fn error<T>(mut answer: Pending<T>) -> Option<SourceError> {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match answer.as_mut().poll(&mut context) {
+            std::task::Poll::Ready(answer) => answer.err(),
+            std::task::Poll::Pending => panic!("nothing waits here"),
+        }
+    }
+    let unsupported = Some(SourceError::Unsupported);
+    assert_eq!(error(Empty.create_playlist("Mix")), unsupported);
+    assert_eq!(error(Empty.add_to_playlist("mix", &[])), unsupported);
+    assert_eq!(error(Empty.playlist_length("mix")), unsupported);
+    assert_eq!(Empty.obstacle(&track("a", &["Mara"])), None);
+}

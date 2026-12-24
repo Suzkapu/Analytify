@@ -241,7 +241,7 @@ pub fn LoadState<T: 'static>(of: Loaded<T>) -> Element {
     }
 }
 
-fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
+pub(super) fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
     match error {
         SourceError::Offline => (
             l.t("Keine Verbindung", "No connection"),
@@ -269,6 +269,13 @@ fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
             l.t(
                 "Spotify nimmt gerade keine Anfragen an. Warte etwas, bevor du es wieder versuchst.",
                 "Spotify is not taking requests right now. Wait a little before trying again.",
+            ),
+        ),
+        SourceError::Permission => (
+            l.t("Erlaubnis fehlt", "Permission needed"),
+            l.t(
+                "Spotify fragt dich danach, bevor Analytify das tun kann.",
+                "Spotify asks you before Analytify can do this.",
             ),
         ),
         SourceError::Unsupported => (

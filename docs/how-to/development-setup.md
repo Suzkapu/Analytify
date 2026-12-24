@@ -51,7 +51,7 @@ A feature keeps its rules in plain functions with tests next to them. Screens ca
 
 ## What needs a server
 
-The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists. Sync, background collection, push notifications, pairing and invitations to real people need `apps/server`, which does not exist yet.
+The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists, and saves a playlist as a private copy. Sync, background collection, push notifications, pairing and invitations to real people need `apps/server`, which does not exist yet.
 
 ## Publish the apps
 

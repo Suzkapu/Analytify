@@ -2,11 +2,13 @@
 //!
 //! This crate knows nothing about Dioxus, browsers or a specific provider.
 
+mod copy;
 mod date;
 mod music;
 mod ranking;
 mod source;
 
+pub use copy::{COPY_STEP, CopyProblem, NewPlaylist, Obstacle, PlaylistCopy};
 pub use date::{Date, Moment};
 pub use music::{
     Album, Art, Artist, ArtistRef, Coverage, CoverageResult, Owner, Play, PlayLog, Playlist,
