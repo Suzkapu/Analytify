@@ -1,6 +1,7 @@
 use super::*;
 use jni::objects::{JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
+use std::sync::atomic::AtomicU64;
 use std::time::Duration;
 
 pub const KEEPS_SESSION: bool = true;
@@ -165,10 +166,7 @@ fn opened_with() -> Option<String> {
 
 /// Android may have ended the app while the browser was open. Then the answer arrives here.
 pub fn path_and_query() -> (String, String) {
-    let address = opened_with().unwrap_or_default();
-    let address = address.strip_prefix(SCHEME).unwrap_or("/");
-    let (path, query) = address.split_once('?').unwrap_or((address, ""));
-    (path.into(), query.into())
+    returns::parts(&opened_with().unwrap_or_default(), SCHEME)
 }
 
 /// Comes back from another website through an address that only this app opens.
@@ -191,18 +189,17 @@ impl WayBack {
     }
 
     /// Opens the browser and returns the query it comes back with. Answers without `proof`
-    /// come from somewhere else and are ignored.
+    /// come from somewhere else and are ignored. `None` if a newer sign-in took over.
     pub async fn visit(self, url: &str, proof: &str) -> Option<String> {
         webbrowser::open(url).ok()?;
-        let wait = async {
-            loop {
-                tokio::time::sleep(Duration::from_millis(300)).await;
-                let (path, query) = path_and_query();
-                if path == self.path && query.split('&').any(|part| part == proof) {
-                    return query;
-                }
-            }
-        };
-        tokio::time::timeout(PATIENCE, wait).await.ok()
+        Self::resume(self.path, proof).await
+    }
+
+    /// Waits for the browser to come back, also when the app was ended after opening it. Android hands
+    /// over the address only after such a start, so `path_and_query` can miss it.
+    pub async fn resume(path: &str, proof: &str) -> Option<String> {
+        static NEWEST: AtomicU64 = AtomicU64::new(0);
+        let wait = returns::wait(&NEWEST, path_and_query, path, proof);
+        tokio::time::timeout(PATIENCE, wait).await.ok().flatten()
     }
 }

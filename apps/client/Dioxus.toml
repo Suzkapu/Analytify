@@ -9,7 +9,7 @@ title = "Analytify"
 [bundle]
 identifier = "net.dynv6.analytify"
 publisher = "Analytify"
-icon = ["icons/32x32.png", "icons/128x128.png", "icons/256x256.png", "icons/512x512.png"]
+icon = ["icons/32x32.png", "icons/128x128.png", "icons/256x256.png", "icons/512x512.png", "icons/icon.ico"]
 category = "Music"
 short_description = "What did I actually listen to?"
 
@@ -21,3 +21,11 @@ compile_sdk = 35
 [bundle.deb]
 depends = ["libwebkit2gtk-4.1-0", "libgtk-3-0 | libgtk-3-0t64", "libxdo3", "libssl3 | libssl3t64"]
 desktop_template = "apps/client/icons/analytify.desktop"
+
+[bundle.windows]
+# Windows 11 already has WebView2, the part that shows the page.
+webview_install_mode = "Skip"
+
+[bundle.windows.nsis]
+template = "windows/installer.nsi"
+installer_icon = "icons/icon.ico"
