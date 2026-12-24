@@ -26,11 +26,7 @@ fn main() {
             // Someone else deletes the database while it is open. That must not wait for this tab.
             "deleted" => {
                 engine.commit(vec![put("a", "one".into())]).await?;
-                let window = web_sys::window().unwrap();
-                let factory = window.indexed_db().unwrap().unwrap();
-                let request = factory.delete_database("steps").unwrap();
-                let gone = js_sys::Promise::new(&mut |done, _| request.set_onsuccess(Some(&done)));
-                wasm_bindgen_futures::JsFuture::from(gone).await.unwrap();
+                BrowserEngine::delete("steps").await?;
                 let left = engine.keys(String::new()).await?;
                 assert_eq!(left, Vec::<String>::new());
                 engine.commit(vec![put("a", "new".into())]).await?;

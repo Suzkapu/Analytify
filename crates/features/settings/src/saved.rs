@@ -1,0 +1,244 @@
+use crate::screen::Section;
+use analytify_platform::FileSaved;
+use analytify_ui::{Confirm, Language, use_ui};
+use dioxus::prelude::*;
+use std::pin::Pin;
+
+/// Whether songs, rankings and plays of this account stay on the device.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SavedState {
+    /// The source does not allow it, so nothing is there.
+    Off,
+    On,
+    /// They should stay, but the device or the saved data stops it.
+    Failed,
+}
+
+/// Why something with the saved data did not work.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SavedProblem {
+    /// The device does not allow it, or there is no space left.
+    Blocked,
+    Damaged,
+    Newer,
+    OtherAccount,
+}
+
+impl SavedProblem {
+    pub fn text(self, l: Language) -> &'static str {
+        match self {
+            Self::Blocked => l.t(
+                "Das Gerät hat es nicht zugelassen. Vielleicht ist kein Platz mehr frei.",
+                "The device did not allow it. There may be no space left.",
+            ),
+            Self::Damaged => l.t(
+                "Diese Daten sind beschädigt oder nicht von Analytify. Es wurde nichts geändert.",
+                "This data is damaged or not from Analytify. Nothing was changed.",
+            ),
+            Self::Newer => l.t(
+                "Diese Daten sind von einer neueren Version. Aktualisiere zuerst Analytify.",
+                "This data is from a newer version. Update Analytify first.",
+            ),
+            Self::OtherAccount => l.t(
+                "Diese Daten gehören zu einem anderen Konto. Es wurde nichts geändert.",
+                "This data belongs to another account. Nothing was changed.",
+            ),
+        }
+    }
+}
+
+/// What an import added.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Added {
+    pub rankings: usize,
+    pub plays: usize,
+}
+
+pub type Answer<T> = Pin<Box<dyn Future<Output = Result<T, SavedProblem>>>>;
+
+/// The saved music of the active account, without knowing how it is kept.
+#[derive(Clone, PartialEq)]
+pub struct SavedData {
+    pub state: SavedState,
+    pub export: Callback<(), Answer<FileSaved>>,
+    /// Takes the text of an exported file.
+    pub import: Callback<String, Answer<Added>>,
+    /// Deletes the saved music of this account.
+    pub clear: Callback<(), Answer<()>>,
+    /// Deletes the saved music of every account on this device.
+    pub wipe: Callback<(), Answer<()>>,
+}
+
+fn exported(result: Result<FileSaved, SavedProblem>, l: Language) -> String {
+    match result {
+        Ok(FileSaved::Downloads(name)) => match l {
+            Language::De => format!("„{name}“ liegt bei deinen Downloads."),
+            Language::En => format!("“{name}” is in your downloads."),
+        },
+        Ok(FileSaved::Failed) => SavedProblem::Blocked.text(l).into(),
+        Err(problem) => problem.text(l).into(),
+    }
+}
+
+fn imported(result: Result<Added, SavedProblem>, l: Language) -> String {
+    match result {
+        Ok(added) if added == Added::default() => l
+            .t("Es war schon alles da.", "Everything was already here.")
+            .into(),
+        Ok(Added { rankings, plays }) => {
+            let rankings = l.count(rankings, ("Ranking", "Rankings"), ("ranking", "rankings"));
+            let plays = l.count(plays, ("Wiedergabe", "Wiedergaben"), ("play", "plays"));
+            match l {
+                Language::De => format!("Hinzugefügt: {rankings} und {plays}."),
+                Language::En => format!("Added {rankings} and {plays}."),
+            }
+        }
+        Err(problem) => problem.text(l).into(),
+    }
+}
+
+#[component]
+fn ImportField(saved: SavedData, busy: Signal<bool>, ondone: EventHandler<()>) -> Element {
+    let ui = use_ui();
+    rsx! {
+        label { class: "stack",
+            {ui.language().t("Gesicherte Datei zurückholen", "Bring back an exported file")}
+            input {
+                r#type: "file",
+                accept: ".json,application/json",
+                disabled: busy(),
+                onchange: move |event| {
+                    let saved = saved.clone();
+                    busy.set(true);
+                    async move {
+                        if let Some(file) = event.files().into_iter().next() {
+                            let result = match file.read_string().await {
+                                Ok(text) => saved.import.call(text).await,
+                                // A file that is not text cannot be an export.
+                                Err(_) => Err(SavedProblem::Damaged),
+                            };
+                            ui.say(imported(result, ui.language()));
+                        }
+                        busy.set(false);
+                        ondone.call(());
+                    }
+                },
+            }
+        }
+    }
+}
+
+/// Take the saved music along, bring it back or delete it.
+#[component]
+pub fn SavedMusic(saved: SavedData) -> Element {
+    let ui = use_ui();
+    let l = ui.language();
+    let mut confirm = use_signal(|| false);
+    // One thing at a time, also if someone taps twice.
+    let mut busy = use_signal(|| false);
+    let mut round = use_signal(|| 0);
+    let (exporting, clearing) = (saved.clone(), saved.clone());
+    rsx! {
+        Section {
+            title: l.t("Gespeicherte Musik", "Saved music"),
+            scope: l.t("Dieses Gerät", "This device"),
+            if saved.state == SavedState::Failed {
+                p { role: "alert",
+                    {l.t(
+                        "Neue Daten können gerade nicht gespeichert werden.",
+                        "New data cannot be saved right now.",
+                    )}
+                }
+            }
+            p {
+                {l.t(
+                    "Eine Datei mit allem, was Analytify von diesem Konto gespeichert hat. Bewahre sie auf, um später alles zurückzuholen.",
+                    "One file with everything Analytify saved of this account. Keep it to bring everything back later.",
+                )}
+            }
+            div { class: "actions",
+                button {
+                    r#type: "button",
+                    disabled: busy(),
+                    onclick: move |_| {
+                        let answer = exporting.export.call(());
+                        busy.set(true);
+                        async move {
+                            ui.say(exported(answer.await, l));
+                            busy.set(false);
+                        }
+                    },
+                    {l.t("Als Datei sichern", "Export as a file")}
+                }
+                button {
+                    r#type: "button",
+                    disabled: busy(),
+                    onclick: move |_| confirm.set(true),
+                    {l.t("Gespeicherte Musik löschen …", "Delete saved music…")}
+                }
+            }
+            // A browser stays silent if the same file is chosen again, so every import gets a new field.
+            for number in [round()] {
+                ImportField {
+                    key: "{number}",
+                    saved: saved.clone(),
+                    busy,
+                    ondone: move |()| round += 1,
+                }
+            }
+        }
+        if confirm() {
+            Confirm {
+                title: l.t("Gespeicherte Musik löschen?", "Delete saved music?"),
+                text: l.t(
+                    "Alle gespeicherten Songs, Rankings und Wiedergaben dieses Kontos werden von diesem Gerät entfernt. Nur eine gesicherte Datei bringt sie zurück.",
+                    "This removes all saved songs, rankings and plays of this account from this device. Only an exported file brings them back.",
+                ),
+                action: l.t("Löschen", "Delete"),
+                onclose: move |()| confirm.set(false),
+                onconfirm: move |()| {
+                    let answer = clearing.clear.call(());
+                    busy.set(true);
+                    spawn(async move {
+                        ui.say(match answer.await {
+                            Ok(()) => l.t("Gelöscht.", "Deleted."),
+                            Err(problem) => problem.text(l),
+                        });
+                        busy.set(false);
+                    });
+                },
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_problem_has_its_own_explanation() {
+        use SavedProblem::*;
+        let all = [Blocked, Damaged, Newer, OtherAccount];
+        let texts = [Language::De, Language::En].map(|l| all.map(|p| p.text(l)));
+        let texts: std::collections::HashSet<_> = texts.concat().into_iter().collect();
+        assert_eq!(texts.len(), 8);
+        assert!(texts.iter().all(|text| text.ends_with('.')));
+    }
+
+    #[test]
+    fn a_result_says_what_happened() {
+        let l = Language::En;
+        let name = FileSaved::Downloads("music.json".into());
+        assert_eq!(exported(Ok(name), l), "“music.json” is in your downloads.");
+        let blocked = SavedProblem::Blocked.text(l);
+        assert_eq!(exported(Ok(FileSaved::Failed), l), blocked);
+        assert_eq!(exported(Err(SavedProblem::Blocked), l), blocked);
+        let added = |rankings, plays| imported(Ok(Added { rankings, plays }), l);
+        assert_eq!(added(0, 0), "Everything was already here.");
+        assert_eq!(added(1, 0), "Added 1 ranking and 0 plays.");
+        assert_eq!(added(0, 2), "Added 0 rankings and 2 plays.");
+        let other = SavedProblem::OtherAccount;
+        assert_eq!(imported(Err(other), l), other.text(l));
+    }
+}

@@ -26,7 +26,7 @@ The previous app broke because the same rule lived in several places: in Angular
 
 ## How data is kept
 
-A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. `KeptSource::start` asks the source whose data it is. Without a permanent ID nothing is saved. Screens use it like any other source.
+A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. `KeptSource::start` asks the source whose data it is. Without a permanent ID nothing is saved. Screens use it like any other source. The app starts it in `apps/client/src/saving.rs`. As long as a source forbids saving, no file or database is created there. Settings gets export, import and deletion as functions and does not know how records are kept.
 
 - **`Library`** holds the rules of one account at one source. It has no function that takes another account, so mixing two is not possible by mistake. `clear` removes everything of one origin.
 - **`Engine`** only keeps text under a key and saves several changes together or not at all. There is one for memory, one for a file and one for IndexedDB in the browser. Every engine has to pass the same tests in `contract.rs`. For IndexedDB they run in Chrome.

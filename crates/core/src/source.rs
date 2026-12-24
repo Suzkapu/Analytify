@@ -120,6 +120,11 @@ impl Source {
         Self(Rc::new(source))
     }
 }
+impl From<Source> for Rc<dyn MusicSource> {
+    fn from(source: Source) -> Self {
+        source.0
+    }
+}
 impl PartialEq for Source {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.0, &other.0)

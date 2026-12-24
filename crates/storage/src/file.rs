@@ -147,6 +147,20 @@ impl FileEngine {
     }
 }
 
+impl FileEngine {
+    /// Empties a file that can't be read any more. A file that is open somewhere else stays.
+    pub fn delete(path: impl Into<PathBuf>) -> Result<(), StoreError> {
+        let path = path.into();
+        let file = open_locked(&path)?;
+        file.set_len(0).map_err(blocked)?;
+        file.sync_all().map_err(blocked)?;
+        match fs::remove_file(draft(&path)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(blocked(error)),
+            _ => Ok(()),
+        }
+    }
+}
+
 impl State {
     fn append(&mut self, changes: Vec<Change>) -> Result<(), StoreError> {
         if changes.is_empty() {
@@ -307,6 +321,26 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_file_can_be_deleted_but_not_one_in_use() {
+        let place = Place::new();
+        let engine = place.open();
+        now(engine.commit(vec![put("a", "1")])).unwrap();
+        assert_eq!(FileEngine::delete(place.file()), Err(StoreError::Blocked));
+        assert_eq!(all(&engine).len(), 1);
+        drop(engine);
+        fs::write(place.file(), "damaged\n").unwrap();
+        fs::write(draft(&place.file()), "left over").unwrap();
+        assert!(FileEngine::open(place.file()).is_err());
+        assert_eq!(FileEngine::delete(place.file()), Ok(()));
+        assert!(!draft(&place.file()).exists());
+        assert_eq!(FileEngine::delete(place.file()), Ok(()));
+        assert!(all(&place.open()).is_empty());
+        // Something else in the way of the second file is reported.
+        fs::create_dir(draft(&place.file())).unwrap();
+        assert_eq!(FileEngine::delete(place.file()), Err(StoreError::Blocked));
+    }
+
+    #[test]
     fn cleaning_up_waits_until_it_is_worth_it() {
         let (small, large) = (CLEAN_UP_FROM / 4, CLEAN_UP_FROM * 4);
         assert!(!is_wasteful(CLEAN_UP_FROM, small));
@@ -420,7 +454,7 @@ mod tests {
                 }
                 2 => assert_eq!(now(library(&engine, DAY).forget_expired(later)), Ok(1)),
                 3 => assert_eq!(now(kept.import(removal.clone())).unwrap().plays, 0),
-                _ => now(crate::wipe(&*engine)).unwrap(),
+                _ => now(crate::wipe(&*engine, None)).unwrap(),
             }
             assert!(!tells_the_title(&engine), "way {way}");
         }
