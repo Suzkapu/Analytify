@@ -4,7 +4,7 @@ This is the planned flow from opening Analytify to the first usable screen. The 
 
 ## What happens while the app loads?
 
-Read the saved appearance and motion preferences first. Use Spotify + Dark on a new device. Start restoring the session and resolving the destination while the logo is visible. Carry through a pending invitation or interrupted action. Keep personal content hidden until the account check succeeds.
+Read the saved appearance and motion preferences first. Use Spotify + Dark on a new device. The app saves the colours of the next start beside the preferences. On the website a small script in the head of the page applies them before anything shows. The installed apps write them into the page. Android draws its own launch screen before that and always uses the dark page. Start restoring the session and resolving the destination while the logo is visible. Carry through a pending invitation or interrupted action. Keep personal content hidden until the account check succeeds.
 
 The app can open the destination as soon as it is ready. On the website, a quick start can skip part or all of the effect. An installed app is ready within a moment, so it plays the strike to its end, about 1.7 seconds, and then fades into the page. A slow start gets a steady logo and a plain status such as “Checking your account…”. A failed check leads to an explanation and a retry or reconnect action. Never leave someone waiting behind the logo for a decision they need to make.
 

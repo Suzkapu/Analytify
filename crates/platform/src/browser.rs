@@ -168,6 +168,16 @@ pub fn set_title(title: &str) {
     }
 }
 
+/// The colour of the browser's own bars on a phone.
+pub fn set_bar_color(color: &str) {
+    let bar = window()
+        .document()
+        .and_then(|document| document.query_selector("meta[name=theme-color]").ok()?);
+    if let Some(bar) = bar {
+        let _ = bar.set_attribute("content", color);
+    }
+}
+
 pub fn device_language() -> String {
     window().navigator().language().unwrap_or_default()
 }

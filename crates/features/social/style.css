@@ -1,13 +1,13 @@
-.beside { display: grid; gap: 1.5rem; align-items: start; }
+.beside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 @media (min-width: 67.5rem) { .beside { grid-template-columns: 3fr minmax(20rem, 2fr); }
   .beside > .requests { order: 1; } }
 .face { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 1px solid var(--edge); border-radius: .95rem; background: var(--control); color: var(--accent); font-weight: 650; }
-.request { display: grid; gap: .75rem; padding-block: .5rem .9rem; }
-.reply { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.request { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding-block: .5rem .9rem; }
+.reply { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); gap: .5rem; }
 .sent summary { display: flex; align-items: center; gap: .75rem; min-height: 3rem; }
 .sent .line { padding-block: .5rem; flex-wrap: nowrap; }
 .sent .grow > * { display: block; }
-.share-actions { display: flex; gap: .5rem; }
+.share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 34rem) { .share-actions > * { flex: 1; } }
 .contacts > .panel-head { padding-bottom: .5rem; border-bottom: 1px solid var(--divider); }
 .contacts .anchor > button { color: var(--accent); background: var(--tint); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
@@ -19,3 +19,5 @@
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; font-weight: 650; }
 summary { cursor: pointer; font-weight: 650; }
+.rows.people .item { flex-wrap: wrap; }
+.rows.people .entry { flex: 1 1 8rem; }

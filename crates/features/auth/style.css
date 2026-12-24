@@ -18,3 +18,4 @@
 .copy { display: flex; flex-wrap: wrap; gap: .5rem; }
 .copy input { flex: 1 1 14rem; width: 0; }
 .bullets { list-style: disc; padding-inline-start: 1.25rem; }
+@media (max-width: 15em) { .setup-steps > li { grid-template-columns: minmax(0, 1fr); } }

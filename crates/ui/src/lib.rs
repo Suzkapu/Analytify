@@ -7,6 +7,7 @@ mod events;
 mod language;
 mod parts;
 mod preferences;
+mod start;
 mod theme;
 
 pub use context::{
@@ -18,6 +19,7 @@ pub use parts::*;
 pub use preferences::{
     CompareStart, Density, Feature, Glass, Layout, Preferences, SHORTCUTS, TextSize, Width, shift,
 };
+pub use start::start_style;
 pub use theme::{Background, Palette, Rgb, Theme};
 
 /// Styles for everything in this crate.

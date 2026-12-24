@@ -11,7 +11,7 @@
 .song-lines strong, .song-lines small { display: block; }
 .features-switch .switch-row { min-height: 2.75rem; }
 
-.numbers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1.25rem; }
+.numbers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: 1.25rem; }
 .numbers-grid > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .numbers-grid dt { color: var(--quiet); }
 .numbers-grid dd { font-size: 1.6em; font-weight: 700; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
