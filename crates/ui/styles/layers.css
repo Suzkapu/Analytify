@@ -1,13 +1,13 @@
 .backdrop { position: fixed; inset: 0; z-index: 40; }
-.overlay .backdrop, .sheet-only { background: rgb(0 0 0/.55); }
+.overlay .backdrop, .sheet-only { background: rgb(0 0 0/.5); }
 .overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; }
 .layer { z-index: 41; border-radius: var(--radius); display: flex; flex-direction: column; font-weight: 400; text-align: start; }
-.dialog { position: relative; width: min(100%, 34rem); max-height: calc(100dvh - 2rem); --glass: 96%; }
+.dialog { position: relative; width: min(100%, 34rem); max-height: calc(100dvh - 2rem); --glass: 88%; }
 .layer-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem .75rem .5rem 1.25rem; }
 .layer-head h2 { min-width: 0; }
 .layer-body { display: grid; gap: 1rem; align-content: start; padding: .25rem 1.25rem 1.25rem; overflow: auto; overscroll-behavior: contain; }
 .anchor { position: relative; display: inline-flex; }
-.popover { position: absolute; top: calc(100% + .6rem); inset-inline-end: 0; width: max-content; max-width: min(27rem, calc(100vw - 2rem)); min-width: 18rem; max-height: 70dvh; --glass: 94%; }
+.popover { position: absolute; top: calc(100% + .6rem); inset-inline-end: 0; width: max-content; max-width: min(27rem, calc(100vw - 2rem)); min-width: 18rem; max-height: 70dvh; --glass: 88%; }
 .anchor.start .popover { inset-inline: 0 auto; }
 .anchor.middle .popover { inset-inline: 50% auto; translate: -50%; }
 
@@ -17,11 +17,9 @@
     border-radius: 1.5rem 1.5rem 0 0; padding-bottom: env(safe-area-inset-bottom);
   }
   .anchor.middle .popover { inset-inline: 0; translate: none; }
-  .anchor .backdrop { background: rgb(0 0 0/.55); z-index: 44; }
+  .anchor .backdrop { background: rgb(0 0 0/.5); z-index: 44; }
   .popover::before, .details::before { content: ""; flex: none; align-self: center; width: 2.75rem; height: .3rem; margin-top: .6rem; border-radius: 1rem; background: var(--border); }
-  .app:not(.less-motion) :is(.popover, .details) { animation: sheet .28s cubic-bezier(.2,.8,.3,1); }
 }
-@keyframes sheet { from { transform: translateY(2.5rem); opacity: .3; } }
 
 .split { display: grid; gap: 1.5rem; }
 .split-list { min-width: 0; display: grid; gap: 1rem; align-content: start; }
@@ -35,8 +33,7 @@
 }
 
 .toast-area { position: fixed; z-index: 60; inset: auto 1rem calc(var(--bar) + 1.75rem + env(safe-area-inset-bottom)); display: grid; justify-items: center; pointer-events: none; }
-.toast { --glass: 97%; display: flex; align-items: center; gap: .75rem; width: min(100%, 25rem); padding: .4rem .5rem .4rem 1.1rem; min-height: 3.25rem; border-radius: var(--radius); pointer-events: auto; font-weight: 600; animation: toast 6s both; }
+.toast { position: relative; --glass: 90%; display: flex; align-items: center; gap: .75rem; width: min(100%, 25rem); padding: .4rem .5rem .4rem 1.1rem; min-height: 3.25rem; border-radius: var(--radius); pointer-events: auto; font-weight: 600; animation: toast 6s both; }
 .toast:is(:hover, :focus-within) { animation-play-state: paused; }
 @keyframes toast { 0%, 100% { opacity: 0; } 3%, 96% { opacity: 1; } }
 @media (min-width: 67.5rem) { .toast-area { bottom: 2rem; } }
-@media (prefers-reduced-motion: reduce) { .app :is(.popover, .details) { animation: none !important; } }

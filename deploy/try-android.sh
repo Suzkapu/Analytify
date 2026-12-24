@@ -13,7 +13,10 @@ image="system-images;android-34;default;x86_64"
 (yes || true) | sdkmanager "$image" emulator platform-tools > /dev/null
 echo no | avdmanager create avd -n try -k "$image" -d pixel_6
 df -h /home /mnt | cat
-emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+# The renderer "swiftshader_indirect" crashed the emulator itself in most starts once the app had
+# several blurred areas over moving layers. The crash was always at the same place in the emulator's own
+# thread, not in the app. The same app passed 24 of 24 starts with this renderer.
+emulator -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect > emulator.log 2>&1 &
 timeout 90 adb wait-for-device || { cat emulator.log; exit 1; }
 timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
 
@@ -144,6 +147,16 @@ find_text "Aurora, Slowly"
 # The search is another kind of field. It only offers to clear a text that has arrived in the app.
 paste_into_field
 adb shell input tap $(find_text "Clear search")
+find_text "Aurora, Slowly"
+
+# Some changes always replace the window, such as new system colours. The app then starts again.
+overlay=com.android.internal.display.cutout.emulation.tall
+adb shell cmd overlay enable "$overlay"
+sleep 4
+find_text "Aurora, Slowly"
+adb logcat -b events -d | grep -E "wm_relaunch.*$app"
+adb shell cmd overlay disable "$overlay"
+sleep 4
 find_text "Aurora, Slowly"
 
 crashes=$(adb logcat -d | bash deploy/app-crashes.sh "$app")

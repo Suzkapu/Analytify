@@ -23,11 +23,11 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 @media (hover: hover) { .entry:hover strong { text-decoration: underline 2px var(--accent); text-underline-offset: .2em; } }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; }
 .item.active::before { content: ""; position: absolute; inset-block: .6rem; inset-inline-start: 0; width: .25rem; border-radius: 1rem; background: var(--accent); }
-.item.active { background: var(--tint); }
+.item.active { background: color-mix(in srgb, var(--tint) 72%, transparent); }
 
 .tiles { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); }
 .tiles .item { display: flex; flex-direction: column; gap: .75rem; padding: .75rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
-.tiles .item.active { background: var(--tint); }
+.tiles .item.active { background: color-mix(in srgb, var(--tint) 72%, transparent); }
 /* The picture reaches the edge of its card. */
 .tiles .item > .cover:not(.round) { width: calc(100% + 1.5rem); margin: -.75rem -.75rem 0; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) .3rem .3rem; }
 .tiles .cover.round { width: 100%; }
@@ -76,6 +76,7 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 .calendar-grid button:disabled { background: none; font-weight: 400; }
 .calendar-grid button[aria-pressed=true] { background: var(--fill); color: var(--on-fill); }
 .week-strip { padding: .35rem clamp(0rem, 4vw - .8rem, .75rem) .75rem; }
+.calendar-head button:disabled { border-color: transparent; background: none; opacity: .5; }
 .week-strip .calendar-head .anchor > button { border-color: transparent; background: none; font-size: 1.1em; }
 .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .week-day { flex-direction: column; gap: .1rem; min-height: 3.75rem; padding: 0; border-color: transparent; border-radius: 1rem; background: none; font-variant-numeric: tabular-nums; }

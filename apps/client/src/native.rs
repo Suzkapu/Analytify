@@ -20,7 +20,7 @@ pub fn launch() {
     let config = Config::new()
         .with_window(window)
         .with_menu(None)
-        .with_background_color((0x15, 0x15, 0x15, 0xff))
+        .with_background_color((0x1c, 0x1c, 0x1c, 0xff))
         .with_disable_context_menu(!cfg!(debug_assertions))
         .with_custom_index(include_str!("../index.html").replace("{app_title}", "Analytify"));
     LaunchBuilder::new()

@@ -1,5 +1,6 @@
 //! Exercise the release build with an isolated Chrome profile and invented data.
 #![cfg(unix)]
+mod look;
 mod support;
 use serde_json::json;
 use support::{Browser, site::Release};
@@ -177,12 +178,14 @@ fn navigation_stays_on_screen_in_older_browsers() {
 #[test]
 #[ignore = "requires Chrome and a release web build"]
 fn rendered_theme_contrast() {
+    // Dots pass behind the text. `main_text_is_readable_even_with_a_dot_behind_it` covers those.
     use analytify_ui::{Background, Palette};
     let mut page = Browser::open();
     let mut themes = std::collections::BTreeSet::new();
     for palette in Palette::ALL {
         for background in Background::ALL {
-            let prefs = json!({"palette":palette,"background":background,"less_motion":true});
+            let prefs =
+                json!({"palette":palette,"background":background,"less_motion":true,"dots":false});
             page.js(&format!("localStorage.setItem('analytify.preferences',JSON.stringify({prefs})); sessionStorage.removeItem('analytify.sample')"));
             page.reload();
             page.wait("!!document.querySelector('.login-card')");
