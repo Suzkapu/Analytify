@@ -2,7 +2,7 @@
 # Builds the AppImage and the Debian package, then starts the AppImage once.
 set -euo pipefail
 sed -i "0,/^version = .*/s//version = \"$VERSION\"/" Cargo.toml
-APPIMAGE_EXTRACT_AND_RUN=1 dx bundle --desktop --release --package analytify-client \
+APPIMAGE_EXTRACT_AND_RUN=1 bash deploy/when-refused.sh dx bundle --desktop --release --package analytify-client \
   --package-types appimage --package-types deb --out-dir "$PWD/bundle"
 find bundle -type f
 mkdir -p out
