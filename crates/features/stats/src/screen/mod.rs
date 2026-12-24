@@ -6,7 +6,7 @@ mod ranking_view;
 
 use crate::compare::{Suggestion, nearest_before, suggest};
 use analytify_core::{Date, Period};
-use analytify_ui::{Feature, Icon, Notice, PageHead, SearchField, Segmented, Symbol, use_ui};
+use analytify_ui::{Feature, Notice, PageHead, RefreshButton, SearchField, Segmented, use_ui};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -127,21 +127,19 @@ pub fn StatsScreen(selected: Option<String>, onselect: EventHandler<Option<Strin
 
     rsx! {
         PageHead { feature: Feature::Stats, note,
-            button { r#type: "button", onclick: move |_| state.refresh += 1,
-                Symbol { icon: Icon::Refresh }
-                {l.t("Aktualisieren", "Refresh")}
-            }
+            RefreshButton { onclick: move |()| state.refresh += 1 }
         }
-        div { class: "toolbar",
-            Segmented {
-                label: l.t("Kategorie", "Category"),
-                options: kinds,
-                value: kind,
-                onchange: move |kind| {
-                    state.kind.set(kind);
-                    onselect.call(None);
-                },
-            }
+        Segmented {
+            label: l.t("Kategorie", "Category"),
+            options: kinds,
+            value: kind,
+            wide: true,
+            onchange: move |kind| {
+                state.kind.set(kind);
+                onselect.call(None);
+            },
+        }
+        div { class: "choices",
             controls::DateControls { saved: saved.clone(), current, earlier }
         }
         SearchField {

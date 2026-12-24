@@ -7,6 +7,7 @@ mod device;
 mod legal;
 mod notifications;
 mod screen;
+mod tiles;
 
 pub use account::Connection;
 pub use admin::{AdminState, Job, JobState, Outcome, Report};

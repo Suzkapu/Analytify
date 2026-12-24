@@ -1,5 +1,5 @@
 .plays time { color: var(--quiet); font-size: .9em; }
-.rows.plays time { flex: none; width: 3.1rem; }
+.rows.plays time { order: 1; flex: none; }
 .tiles.plays time { order: 3; padding-inline: .25rem; margin-top: -.5rem; }
 .gap { padding: .9rem 1.1rem; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--quiet); }
 .play-times li { display: flex; justify-content: space-between; padding: .55rem 0; border-bottom: 1px solid var(--divider); }

@@ -1,11 +1,13 @@
-.login { min-height: 100dvh; display: grid; place-items: center; padding: 2rem 1.25rem; }
-.login-card { width: min(100%, 23rem); display: grid; gap: .85rem; text-align: center; }
+.login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 2rem 1.25rem; }
+.login-card { width: min(100%, 23rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; text-align: center; }
 .login-card .wordmark { width: 100%; margin-bottom: .5rem; filter: drop-shadow(0 0 1.4rem color-mix(in srgb, var(--accent) 35%, transparent)); }
 .login-card > p { margin: 0 auto 1.25rem; font-size: 1.2em; line-height: 1.4; text-wrap: balance; }
 .login-card > button, .login-card > .button { min-height: 3.4rem; border-radius: 1.8rem; }
+.login-card > .look { min-height: 2.75rem; }
 .login-card > .primary { box-shadow: inset 0 1px 0 rgb(255 255 255/.5), 0 .6rem 2rem color-mix(in srgb, var(--accent) 22%, transparent); }
-.login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .75rem; margin-top: .5rem; }
-.login-links > * { color: var(--quiet); font-weight: 500; }
+.login-links { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0; margin-top: .5rem; }
+.login-links > * { color: var(--quiet); font-weight: 500; text-decoration: none; }
+@media (hover: hover) { .login-links > :hover { text-decoration: underline; } }
 .login-card > .problem, .problem { padding: .9rem 1.1rem; border: 1px solid var(--accent); border-radius: 1rem; background: var(--tint); font-size: 1em; text-align: start; }
 .setup-bar { padding: .75rem max(.5rem, (100vw - 47rem)/2); }
 .setup-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; counter-reset: step; margin: .75rem 0; }

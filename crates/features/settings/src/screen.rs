@@ -5,8 +5,9 @@ use crate::{
     device::{AccessibilitySettings, PrivacySettings},
     legal::LegalTopics,
     notifications::NotificationSettings,
+    tiles::{Tile, Tiles},
 };
-use analytify_ui::{Glass, Icon, Language, Preferences, Symbol, TabTitle, use_ui};
+use analytify_ui::{Glass, Icon, Language, Preferences, Symbol, TabTitle, TextSize, use_ui};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,76 +54,69 @@ impl Category {
     fn icon(self) -> Icon {
         match self {
             Self::Appearance => Icon::Palette,
-            Self::Accessibility => Icon::Eye,
+            Self::Accessibility => Icon::Accessible,
             Self::Account => Icon::User,
-            Self::Sync => Icon::Sync,
+            Self::Sync => Icon::Refresh,
             Self::Notifications => Icon::Bell,
             Self::Privacy => Icon::Shield,
-            Self::Legal => Icon::Book,
-            Self::Admin => Icon::Settings,
+            Self::Legal => Icon::Document,
+            Self::Admin => Icon::Sliders,
         }
     }
 
     fn name(self, l: Language) -> &'static str {
         match self {
             Self::Appearance => l.t("Darstellung", "Appearance"),
-            Self::Accessibility => l.t("Bedienungshilfen", "Accessibility"),
+            Self::Accessibility => l.t("Barrierefreiheit", "Accessibility"),
             Self::Account => l.t("Konto & Verbindungen", "Account & connections"),
-            Self::Sync => l.t(
-                "Sync & automatische Erfassung",
-                "Sync & automatic collection",
-            ),
+            Self::Sync => l.t("Sync & Erfassung", "Sync & automatic collection"),
             Self::Notifications => l.t("Benachrichtigungen", "Notifications"),
-            Self::Privacy => l.t("Privatsphäre & Daten", "Privacy & data"),
-            Self::Legal => l.t("Rechtliches & Datenschutz", "Legal & Privacy"),
-            Self::Admin => l.t("Administration", "Admin settings"),
+            Self::Privacy => l.t("Datenschutz & Daten", "Privacy & data"),
+            Self::Legal => l.t("Rechtliches", "Legal & Privacy"),
+            Self::Admin => l.t("Admin-Einstellungen", "Admin settings"),
         }
     }
 
-    /// The current value where there is one, otherwise a short description.
-    fn summary(self, prefs: &Preferences, connection: &Connection, l: Language) -> String {
+    /// The current value where there is one, otherwise a short description. `account` names the
+    /// connected service.
+    fn summary(self, prefs: &Preferences, account: &str, l: Language) -> String {
         match self {
             Self::Appearance => {
                 format!("{}, {}", prefs.palette.name(), prefs.background.name())
             }
             Self::Accessibility => {
-                let motion = if prefs.less_motion {
-                    l.t("Weniger Bewegung", "Less motion")
+                let untouched = !prefs.less_motion
+                    && prefs.glass == Glass::Full
+                    && prefs.text_size == TextSize::Normal;
+                if untouched {
+                    l.t("Systemvorgaben", "System defaults").to_string()
                 } else {
-                    l.t("Bewegung wie am Gerät", "Motion follows the device")
-                };
-                let glass = match prefs.glass {
-                    Glass::Full => l.t("volles Glas", "full glass"),
-                    Glass::Soft => l.t("wenig Glas", "soft glass"),
-                    Glass::Off => l.t("kein Glas", "no glass"),
-                };
-                format!("{motion}, {glass}")
+                    l.t("Angepasst", "Customised").to_string()
+                }
             }
-            Self::Account => connection.name(l).to_string(),
-            Self::Sync => l.t("Beides aus", "Both off").to_string(),
+            Self::Account => account.to_string(),
+            Self::Sync => l.t("Aus", "Off").to_string(),
             Self::Notifications => l
-                .t("Aus auf diesem Gerät", "Off on this device")
+                .t("Auf diesem Gerät aus", "Off on this device")
                 .to_string(),
-            Self::Privacy => l
-                .t(
-                    "Gespeichertes ansehen und löschen",
-                    "See and delete what is saved",
-                )
-                .to_string(),
+            Self::Privacy => l.t("Ansehen und löschen", "See and delete").to_string(),
             Self::Legal => l
-                .t(
-                    "Datenschutz, Bedingungen, Quellcode",
-                    "Privacy, terms, source code",
-                )
+                .t("Bedingungen & Lizenzen", "Terms & licences")
                 .to_string(),
-            Self::Admin => l.t("Ganzer Dienst", "Entire service").to_string(),
+            Self::Admin => l.t("Gesamter Dienst", "Entire service").to_string(),
         }
     }
 }
 
 /// All settings. Without a category it shows the overview.
 #[component]
-pub fn SettingsScreen(category: Option<String>, connection: Connection) -> Element {
+pub fn SettingsScreen(
+    category: Option<String>,
+    /// The open question under Legal.
+    #[props(default)]
+    topic: String,
+    connection: Connection,
+) -> Element {
     let ui = use_ui();
     let l = ui.language();
     // Administration exists only where the service confirmed the role.
@@ -138,7 +132,7 @@ pub fn SettingsScreen(category: Option<String>, connection: Connection) -> Eleme
     }
     let groups = [
         (
-            l.t("Dieses Gerät", "This device"),
+            l.t("Auf diesem Gerät", "This device"),
             vec![Category::Appearance, Category::Accessibility],
         ),
         (
@@ -152,12 +146,9 @@ pub fn SettingsScreen(category: Option<String>, connection: Connection) -> Eleme
         ),
         (
             if is_admin {
-                l.t(
-                    "Informationen & Administration",
-                    "Information & administration",
-                )
+                l.t("Information & Verwaltung", "Information & administration")
             } else {
-                l.t("Informationen", "Information")
+                "Information"
             },
             about,
         ),
@@ -171,17 +162,16 @@ pub fn SettingsScreen(category: Option<String>, connection: Connection) -> Eleme
                 for (name, items) in groups {
                     section { key: "{name}",
                         h2 { "{name}" }
-                        div { class: "setting-tiles", "data-count": "{items.len()}",
-                            for item in items.iter().copied() {
-                                Link {
-                                    key: "{item.slug()}",
-                                    class: "setting-tile",
-                                    to: "/settings/{item.slug()}",
-                                    Symbol { icon: item.icon() }
-                                    strong { "{item.name(l)}" }
-                                    small { "{item.summary(&prefs, &connection, l)}" }
-                                }
-                            }
+                        Tiles {
+                            tiles: items
+                                .into_iter()
+                                .map(|item| Tile {
+                                    to: format!("/settings/{}", item.slug()),
+                                    icon: item.icon(),
+                                    name: item.name(l),
+                                    text: item.summary(&prefs, connection.name(l), l),
+                                })
+                                .collect::<Vec<_>>(),
                         }
                     }
                 }
@@ -215,7 +205,7 @@ pub fn SettingsScreen(category: Option<String>, connection: Connection) -> Eleme
                     Category::Sync => rsx! { SyncSettings {} },
                     Category::Notifications => rsx! { NotificationSettings {} },
                     Category::Privacy => rsx! { PrivacySettings { connection } },
-                    Category::Legal => rsx! { LegalTopics {} },
+                    Category::Legal => rsx! { LegalTopics { path: "/settings/legal", topic } },
                     Category::Admin => rsx! { AdminScreen {} },
                 }
             }
@@ -235,6 +225,53 @@ pub fn Section(title: String, #[props(default)] scope: String, children: Element
                 }
             }
             {children}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_have_the_short_names_of_the_design() {
+        assert_eq!(
+            Category::ALL.map(|c| c.name(Language::En)),
+            [
+                "Appearance",
+                "Accessibility",
+                "Account & connections",
+                "Sync & automatic collection",
+                "Notifications",
+                "Privacy & data",
+                "Legal & Privacy",
+                "Admin settings",
+            ]
+        );
+    }
+
+    #[test]
+    fn tiles_show_the_current_value() {
+        let summary = |c: Category, prefs: &Preferences| c.summary(prefs, "Spotify", Language::En);
+        let prefs = Preferences::default();
+        assert_eq!(summary(Category::Appearance, &prefs), "Spotify, Dark");
+        assert_eq!(summary(Category::Account, &prefs), "Spotify");
+        assert_eq!(summary(Category::Sync, &prefs), "Off");
+        assert_eq!(summary(Category::Accessibility, &prefs), "System defaults");
+    }
+
+    #[test]
+    fn any_change_to_accessibility_is_noticed() {
+        let changes: [fn(&mut Preferences); 3] = [
+            |p| p.less_motion = true,
+            |p| p.glass = Glass::Off,
+            |p| p.text_size = TextSize::Large,
+        ];
+        for change in changes {
+            let mut prefs = Preferences::default();
+            change(&mut prefs);
+            let text = Category::Accessibility.summary(&prefs, "Spotify", Language::En);
+            assert_eq!(text, "Customised");
         }
     }
 }

@@ -35,7 +35,7 @@ pub fn PageHead(
     children: Element,
 ) -> Element {
     let l = use_lang();
-    let name = feature.name(l);
+    let name = feature.title(l);
     rsx! {
         TabTitle { text: "{name} · Analytify" }
         header { class: "page-head",
@@ -50,6 +50,38 @@ pub fn PageHead(
                 ViewMenu { feature, widths }
                 Bell { feature }
             }
+        }
+    }
+}
+
+/// Asks the source again. Stands first in the heading of every page with music.
+#[component]
+pub fn RefreshButton(onclick: EventHandler<()>) -> Element {
+    let label = use_lang().t("Aktualisieren", "Refresh");
+    rsx! {
+        button {
+            class: "icon-button",
+            r#type: "button",
+            "aria-label": label,
+            title: label,
+            onclick: move |_| onclick.call(()),
+            Symbol { icon: Icon::Refresh }
+        }
+    }
+}
+
+/// The first line of a panel: what is in it, how many there are and what can be done here.
+#[component]
+pub fn PanelHead(title: String, count: Option<usize>, children: Element) -> Element {
+    rsx! {
+        div { class: "panel-head",
+            h2 { "{title}"
+                if let Some(count) = count {
+                    " "
+                    span { class: "count", "{count}" }
+                }
+            }
+            {children}
         }
     }
 }

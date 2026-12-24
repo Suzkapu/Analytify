@@ -1,4 +1,5 @@
 use analytify_core::{Owner, Playlist, matches};
+use analytify_ui::Language;
 use std::cmp::Ordering;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -26,6 +27,44 @@ pub enum Sort {
     Custom,
     Name,
     Count,
+}
+
+/// One line of the sort menu: what to sort by and in which direction.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Arrangement {
+    pub sort: Sort,
+    pub descending: bool,
+}
+
+impl Default for Arrangement {
+    fn default() -> Self {
+        Self::ALL[0]
+    }
+}
+
+impl Arrangement {
+    pub const ALL: [Self; 5] = [
+        Self::new(Sort::Custom, false),
+        Self::new(Sort::Name, false),
+        Self::new(Sort::Name, true),
+        Self::new(Sort::Count, true),
+        Self::new(Sort::Count, false),
+    ];
+
+    const fn new(sort: Sort, descending: bool) -> Self {
+        Self { sort, descending }
+    }
+
+    /// Short enough for the button that opens the menu.
+    pub fn short(self, l: Language) -> &'static str {
+        match (self.sort, self.descending) {
+            (Sort::Custom, _) => l.t("Eigene", "Custom"),
+            (Sort::Name, false) => "A–Z",
+            (Sort::Name, true) => "Z–A",
+            (Sort::Count, true) => l.t("Meiste Songs", "Most songs"),
+            (Sort::Count, false) => l.t("Wenigste Songs", "Fewest songs"),
+        }
+    }
 }
 
 /// The library as it is shown: searched, filtered and sorted, with the favourites on top.
@@ -124,6 +163,16 @@ mod tests {
             ids(&[], Sort::Custom, false, &["c", "gone", "a"]),
             "favcabx"
         );
+    }
+
+    #[test]
+    fn every_order_says_its_direction() {
+        let names: Vec<_> = Arrangement::ALL.map(|a| a.short(Language::De)).to_vec();
+        assert_eq!(
+            names,
+            ["Eigene", "A–Z", "Z–A", "Meiste Songs", "Wenigste Songs"]
+        );
+        assert_eq!(Arrangement::default(), Arrangement::ALL[0]);
     }
 
     #[test]
