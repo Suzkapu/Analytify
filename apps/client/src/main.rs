@@ -2,6 +2,7 @@
 //! navigation. Everything is shared, only `native.rs` differs for apps with their own window.
 
 mod app;
+mod connection;
 mod features;
 #[cfg(feature = "native")]
 mod native;
@@ -16,5 +17,8 @@ fn main() {
     #[cfg(feature = "native")]
     native::launch();
     #[cfg(not(feature = "native"))]
-    dioxus::launch(app::App);
+    {
+        analytify_platform::keep_app();
+        dioxus::launch(app::App);
+    }
 }

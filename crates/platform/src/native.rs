@@ -160,3 +160,11 @@ pub fn prefers_dark() -> bool {
     true
 }
 pub fn on_dark_change(_: impl FnMut(bool) + 'static) {}
+
+/// A website opens without a connection only if the browser keeps it. An app is on the device anyway.
+pub fn keep_app() {}
+/// Only the browser reports this. Apps notice it when a request fails.
+pub fn is_online() -> bool {
+    true
+}
+pub fn on_connection_change(_: impl FnMut(bool) + 'static) {}

@@ -146,6 +146,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                     &[
                         "Deine Einstellungen, die Client-ID und die Zustimmung zu den Bedingungen bleiben auf diesem Gerät, bis du sie löschst.",
                         "Auf der Website endet die Anmeldung bei Spotify mit dem Tab, am Computer mit der App. In der Android-App bleibt sie, bis du dich abmeldest. Songs, Rankings und Verlauf werden angezeigt, aber nicht gespeichert.",
+                        "Der Browser hebt die Dateien der Website auf, damit sie ohne Verbindung aufgeht. Deine Musikdaten sind nicht dabei. Die Dateien verschwinden, wenn du im Browser die Daten dieser Website löschst.",
                         "Beim Laden der Website sieht der Server deine IP-Adresse, wie bei jeder Website. Was davon protokolliert wird, muss der Betreiber hier noch angeben.",
                     ],
                 ),
@@ -200,6 +201,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                     &[
                         "Your settings, the client ID and your acceptance of the terms stay on this device until you delete them.",
                         "On the website the Spotify sign-in ends with the tab, on a computer with the app. In the Android app it stays until you sign out. Songs, rankings and history are shown but not saved.",
+                        "The browser keeps the files of the website, so that it opens without a connection. Your music data is not part of that. The files are gone once you delete this website’s data in the browser.",
                         "The server sees your IP address when the website loads, as with any website. The operator still has to state here what is logged.",
                     ],
                 ),

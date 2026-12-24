@@ -74,6 +74,11 @@ pub fn prefers_dark() -> bool {
     true
 }
 pub fn on_dark_change(_: impl FnMut(bool) + 'static) {}
+pub fn keep_app() {}
+pub fn is_online() -> bool {
+    true
+}
+pub fn on_connection_change(_: impl FnMut(bool) + 'static) {}
 pub fn leave_app() {}
 
 pub struct WayBack;
