@@ -257,6 +257,7 @@ fn Result(combined: Memo<Combined>, names: [String; 2]) -> Element {
         Some(_) => l.t("Eigene Auswahl", "Your selection").to_string(),
         None => region_name(region, &names, l),
     };
+    let tracks: Vec<_> = entries.iter().map(|e| e.track.clone()).collect();
     let ids: BTreeSet<_> = entries.iter().map(|e| e.track.id.clone()).collect();
     rsx! {
         Venn {
@@ -280,7 +281,11 @@ fn Result(combined: Memo<Combined>, names: [String; 2]) -> Element {
                     },
                     {l.t("Selbst zusammenstellen", "Build manually")}
                 }
-                SaveCopy { name: names.join(" + "), songs: total }
+                SaveCopy {
+                    name: names.join(" + "),
+                    count: total,
+                    songs: move |()| tracks.clone(),
+                }
             }
         }
         if entries.is_empty() {

@@ -1,7 +1,7 @@
 //! Sign-in with PKCE. The app never sees a password and never asks for a client secret.
 
 use crate::http::{form, get, post_form, query_value};
-use analytify_core::SourceError;
+use analytify_core::{Account, SourceError, SourceId};
 use analytify_platform as platform;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use platform::Store;
@@ -11,6 +11,9 @@ use sha2::{Digest, Sha256};
 const TOKEN: &str = "https://accounts.spotify.com/api/token";
 const SCOPES: &str =
     "user-top-read user-read-recently-played playlist-read-private user-library-read";
+/// Only asked for once someone saves a copy. It covers every private playlist, but Analytify only
+/// creates new ones.
+const SAVE_SCOPE: &str = "playlist-modify-private";
 const CALLBACK: &str = "/callback";
 
 const CLIENT: &str = "spotify.client";
@@ -27,6 +30,14 @@ pub enum AuthError {
     /// The user cancelled, or the return does not belong to a sign-in started in this tab.
     Cancelled,
     Source(SourceError),
+}
+
+/// What the person is asked to allow.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Access {
+    Read,
+    /// Reading and creating private playlists.
+    ReadAndSave,
 }
 
 /// The client ID while it is being typed. Survives leaving the page for the dashboard.
@@ -49,6 +60,28 @@ impl PendingSignIn {
     }
 }
 
+/// The two IDs that Spotify has for the person who signed in.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct Me {
+    /// Can change. The previous Analytify saved everything under it.
+    pub id: String,
+    /// Never changes. Spotify made it for linking accounts.
+    #[serde(default)]
+    account_id: Option<String>,
+}
+
+impl Me {
+    /// Without the permanent ID nobody could tell later whose data it was.
+    fn account(self) -> Result<Account, SourceError> {
+        let id = self.account_id.filter(|id| !id.is_empty());
+        Ok(Account {
+            source: SourceId::Spotify,
+            id: id.ok_or(SourceError::Unsupported)?,
+            former: Some(self.id),
+        })
+    }
+}
+
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Session {
     client: String,
@@ -56,6 +89,30 @@ struct Session {
     refresh: String,
     /// Milliseconds since 1970.
     expires: f64,
+    /// What Spotify said the person allowed. Older sessions did not write it down.
+    #[serde(default)]
+    scope: String,
+    /// Missing in a session that an earlier version saved.
+    #[serde(default)]
+    me: Option<Me>,
+}
+
+impl Session {
+    fn may_save(&self) -> bool {
+        self.scope.split(' ').any(|scope| scope == SAVE_SCOPE)
+    }
+
+    /// Spotify only sends what has changed. Who is signed in stays the same.
+    fn renewed(self, answer: TokenAnswer, now: f64) -> Self {
+        Self {
+            access: answer.access_token,
+            refresh: answer.refresh_token.unwrap_or(self.refresh),
+            scope: answer.scope.unwrap_or(self.scope),
+            expires: now + answer.expires_in * 1000.0,
+            client: self.client,
+            me: self.me,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -63,6 +120,7 @@ struct TokenAnswer {
     access_token: String,
     expires_in: f64,
     refresh_token: Option<String>,
+    scope: Option<String>,
 }
 
 fn load<T: DeserializeOwned>(key: &str) -> Option<T> {
@@ -95,6 +153,11 @@ pub fn save_draft(text: &str) {
     let _ = platform::write(Store::Tab, DRAFT, text);
 }
 
+/// Whether this session may create private playlists.
+pub fn may_save() -> bool {
+    load::<Session>(SESSION).is_some_and(|session| session.may_save())
+}
+
 pub fn has_session() -> bool {
     load::<Session>(SESSION).is_some()
 }
@@ -113,7 +176,7 @@ pub fn take_answer() -> Option<String> {
 
 /// Opens Spotify's own sign-in page. An app gets the answer here once the browser is done. On the
 /// website the page is gone by then and the answer arrives through `take_answer`.
-pub async fn sign_in(client: &str) -> Result<Option<String>, AuthError> {
+pub async fn sign_in(client: &str, access: Access) -> Result<Option<String>, AuthError> {
     if !is_client_id(client) {
         return Err(AuthError::InvalidId);
     }
@@ -128,7 +191,7 @@ pub async fn sign_in(client: &str) -> Result<Option<String>, AuthError> {
     };
     save(PENDING, &pending)?;
     Ok(way
-        .visit(&authorize_address(&pending), &pending.proof())
+        .visit(&authorize_address(&pending, access), &pending.proof())
         .await)
 }
 
@@ -143,13 +206,17 @@ pub async fn resume_sign_in() -> Option<String> {
     platform::WayBack::resume(CALLBACK, &open_proof()?).await
 }
 
-fn authorize_address(pending: &PendingSignIn) -> String {
+fn authorize_address(pending: &PendingSignIn, access: Access) -> String {
+    let scopes = match access {
+        Access::Read => SCOPES.to_string(),
+        Access::ReadAndSave => format!("{SCOPES} {SAVE_SCOPE}"),
+    };
     let query = form(&[
         ("client_id", &pending.client),
         ("response_type", "code"),
         ("redirect_uri", &pending.redirect),
         ("state", &pending.state),
-        ("scope", SCOPES),
+        ("scope", &scopes),
         ("code_challenge_method", "S256"),
         ("code_challenge", &challenge(&pending.verifier)),
     ]);
@@ -188,29 +255,45 @@ pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
     )
     .await
     .map_err(AuthError::Source)?;
+    // A working sign-in proves the ID, so it can be kept for next time.
+    let me = verify(&answer.access_token)
+        .await
+        .map_err(AuthError::Source)?;
     let session = Session {
+        me: Some(me),
         client: pending.client.clone(),
         access: answer.access_token,
         refresh: answer.refresh_token.unwrap_or_default(),
+        scope: answer.scope.unwrap_or_default(),
         expires: platform::millis() + answer.expires_in * 1000.0,
     };
-    // A working sign-in proves the ID, so it can be kept for next time.
-    verify(&session.access).await.map_err(AuthError::Source)?;
     save(SESSION, &session)?;
     platform::remove(Store::Tab, DRAFT);
     platform::write(Store::Device, CLIENT, &pending.client).map_err(|_| AuthError::Storage)
 }
 
-async fn verify(token: &str) -> Result<(), SourceError> {
-    #[derive(Deserialize)]
-    struct Profile {
-        id: String,
-    }
-    let profile: Profile = get("https://api.spotify.com/v1/me", token).await?;
-    if profile.id.is_empty() {
+async fn verify(token: &str) -> Result<Me, SourceError> {
+    known(get("https://api.spotify.com/v1/me", token).await?)
+}
+
+fn known(me: Me) -> Result<Me, SourceError> {
+    if me.id.is_empty() {
         return Err(SourceError::Denied);
     }
-    Ok(())
+    Ok(me)
+}
+
+/// Who is signed in. Works offline, because the session remembers it.
+pub async fn me() -> Result<Me, SourceError> {
+    let session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    match session.me {
+        Some(me) => Ok(me),
+        None => verify(&access_token().await?).await,
+    }
+}
+
+pub async fn account() -> Result<Account, SourceError> {
+    me().await?.account()
 }
 
 /// Ends the session on this device. The client ID stays for the next sign-in.
@@ -247,14 +330,18 @@ pub async fn access_token() -> Result<String, SourceError> {
         return Ok(latest.access);
     }
     let answer = answer?;
-    let renewed = Session {
-        access: answer.access_token,
-        refresh: answer.refresh_token.unwrap_or(session.refresh),
-        expires: platform::millis() + answer.expires_in * 1000.0,
-        client: session.client,
-    };
+    let renewed = session.renewed(answer, platform::millis());
     save(SESSION, &renewed).map_err(|_| SourceError::Reconnect)?;
     Ok(renewed.access)
+}
+
+/// With `native` all tests share one device. Whoever touches the session holds this.
+#[cfg(test)]
+pub(crate) fn alone() -> std::sync::MutexGuard<'static, ()> {
+    static ALONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let guard = ALONE.lock().unwrap_or_else(|broken| broken.into_inner());
+    platform::remove(Store::Tab, SESSION);
+    guard
 }
 
 #[cfg(test)]
@@ -316,12 +403,15 @@ mod tests {
     #[test]
     fn signing_in_returns_only_its_own_answer() {
         let client = pending().client;
-        assert_eq!(at_once(sign_in("0123")), Err(AuthError::InvalidId));
+        assert_eq!(
+            at_once(sign_in("0123", Access::Read)),
+            Err(AuthError::InvalidId)
+        );
         browser_answers("code=abc&state=other");
-        assert_eq!(at_once(sign_in(&client)), Ok(None));
+        assert_eq!(at_once(sign_in(&client, Access::Read)), Ok(None));
         let own = format!("code=abc&{}", open_proof().unwrap());
         browser_answers(&own);
-        assert_eq!(at_once(sign_in(&client)), Ok(Some(own)));
+        assert_eq!(at_once(sign_in(&client, Access::Read)), Ok(Some(own)));
     }
 
     /// Android can end the app while the browser is open.
@@ -350,12 +440,108 @@ mod tests {
         assert_eq!(open_proof(), None);
     }
 
+    fn session(me: &str) -> String {
+        format!(r#"{{"client": "c", "access": "a", "refresh": "r", "expires": 9e15{me}}}"#)
+    }
+
+    #[test]
+    fn data_belongs_to_the_permanent_id_and_the_older_one_is_known() {
+        let _alone = alone();
+        let sign_in = |me: &str| {
+            platform::write(Store::Tab, SESSION, &session(me)).unwrap();
+            at_once(account())
+        };
+        let me = sign_in(r#", "me": {"id": "old", "account_id": "permanent"}"#);
+        let expected = Account {
+            source: SourceId::Spotify,
+            id: "permanent".into(),
+            former: Some("old".into()),
+        };
+        assert_eq!(me, Ok(expected));
+        for missing in [
+            r#", "me": {"id": "old"}"#,
+            r#", "me": {"id": "old", "account_id": null}"#,
+            r#", "me": {"id": "old", "account_id": ""}"#,
+        ] {
+            assert_eq!(sign_in(missing), Err(SourceError::Unsupported), "{missing}");
+        }
+        // An update of the app must not sign anyone out, although the IDs are not known yet.
+        platform::write(Store::Tab, SESSION, &session("")).unwrap();
+        assert!(has_session());
+        assert_eq!(at_once(access_token()), Ok("a".into()));
+        platform::remove(Store::Tab, SESSION);
+        assert_eq!(at_once(account()), Err(SourceError::Reconnect));
+    }
+
+    #[test]
+    fn a_profile_without_an_id_is_refused() {
+        let me = |id: &str| Me {
+            id: id.into(),
+            account_id: Some("permanent".into()),
+        };
+        assert_eq!(known(me("")).err(), Some(SourceError::Denied));
+        assert!(known(me("old")).is_ok());
+    }
+
     #[test]
     fn the_address_never_contains_the_verifier() {
-        let address = authorize_address(&pending());
+        let address = authorize_address(&pending(), Access::Read);
         assert!(address.contains("code_challenge_method=S256"));
         assert!(address.contains("redirect_uri=https%3A%2F%2Fexample.org%2Fcallback"));
         assert!(!address.contains(&pending().verifier));
+    }
+
+    #[test]
+    fn saving_is_only_asked_for_when_it_is_needed() {
+        let asks = |access| authorize_address(&pending(), access).contains("playlist-modify");
+        assert!(!asks(Access::Read));
+        assert!(asks(Access::ReadAndSave));
+        // The public ones are never part of it.
+        let address = authorize_address(&pending(), Access::ReadAndSave);
+        assert!(address.contains("playlist-read-private"));
+        assert!(!address.contains("playlist-modify-public"));
+    }
+
+    #[test]
+    fn a_renewed_session_keeps_what_spotify_does_not_repeat() {
+        let me = r#", "me": {"id": "old", "account_id": "permanent"}, "scope": "one two""#;
+        let session: Session = serde_json::from_str(&session(me)).unwrap();
+        let renew = |answer| {
+            let answer = serde_json::from_value(answer).unwrap();
+            session.clone().renewed(answer, 1000.0)
+        };
+        let short = renew(serde_json::json!({"access_token": "b", "expires_in": 3600}));
+        assert!(short.me == session.me && short.me.is_some());
+        assert_eq!((&*short.scope, &*short.refresh), ("one two", "r"));
+        assert_eq!((&*short.access, &*short.client), ("b", "c"));
+        assert_eq!(short.expires, 3_601_000.0);
+        let full = renew(serde_json::json!(
+            {"access_token": "b", "expires_in": 1, "refresh_token": "s", "scope": "one"}
+        ));
+        assert!(full.me == session.me);
+        assert_eq!((&*full.scope, &*full.refresh), ("one", "s"));
+    }
+
+    #[test]
+    fn a_session_may_save_only_after_spotify_said_so() {
+        let _alone = alone();
+        assert!(!may_save());
+        let mut session = serde_json::json!(
+            {"client": "", "access": "a", "refresh": "r", "expires": 0.0}
+        );
+        let mut may = |scope: Option<&str>| {
+            if let Some(scope) = scope {
+                session["scope"] = scope.into();
+            }
+            save(SESSION, &session).unwrap();
+            may_save()
+        };
+        // Written before the app could save anything.
+        assert!(!may(None));
+        assert!(!may(Some(SCOPES)));
+        assert!(!may(Some("playlist-modify-private-x")));
+        assert!(may(Some("user-top-read playlist-modify-private")));
+        assert!(has_session());
     }
 
     #[test]

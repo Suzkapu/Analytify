@@ -1,5 +1,6 @@
 use analytify_core::SourceError;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
 /// Turns a status code into something a screen can explain.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
@@ -12,6 +13,15 @@ fn error_for(status: u16) -> SourceError {
     }
 }
 
+/// Like `error_for`, but only the token address answers 400 to an expired sign-in.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+fn api_error_for(status: u16) -> SourceError {
+    match status {
+        400 => SourceError::Denied,
+        status => error_for(status),
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 mod web {
     use super::*;
@@ -19,6 +29,7 @@ mod web {
 
     async fn read<T: DeserializeOwned>(
         response: Result<Response, gloo_net::Error>,
+        error_for: fn(u16) -> SourceError,
     ) -> Result<T, SourceError> {
         let response = response.map_err(|_| SourceError::Offline)?;
         if !response.ok() {
@@ -33,8 +44,21 @@ mod web {
                 .header("Authorization", &format!("Bearer {token}"))
                 .send()
                 .await,
+            api_error_for,
         )
         .await
+    }
+
+    pub async fn post_json<T: DeserializeOwned>(
+        url: &str,
+        token: &str,
+        body: &Value,
+    ) -> Result<T, SourceError> {
+        let request = Request::post(url)
+            .header("Authorization", &format!("Bearer {token}"))
+            .json(body)
+            .map_err(|_| SourceError::Offline)?;
+        read(request.send().await, api_error_for).await
     }
 
     pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
@@ -42,11 +66,11 @@ mod web {
             .header("Content-Type", "application/x-www-form-urlencoded")
             .body(body)
             .map_err(|_| SourceError::Offline)?;
-        read(request.send().await).await
+        read(request.send().await, error_for).await
     }
 }
 #[cfg(target_arch = "wasm32")]
-pub use web::{get, post_form};
+pub use web::{get, post_form, post_json};
 
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 mod native {
@@ -58,14 +82,18 @@ mod native {
         static CLIENT: OnceLock<Client> = OnceLock::new();
         CLIENT.get_or_init(|| {
             Client::builder()
-                .https_only(true)
+                // The tests talk to a server on the same computer.
+                .https_only(!cfg!(test))
                 .timeout(Duration::from_secs(20))
                 .build()
                 .expect("the certificates are part of the app")
         })
     }
 
-    async fn read<T: DeserializeOwned>(request: RequestBuilder) -> Result<T, SourceError> {
+    async fn read<T: DeserializeOwned>(
+        request: RequestBuilder,
+        error_for: fn(u16) -> SourceError,
+    ) -> Result<T, SourceError> {
         let response = request.send().await.map_err(|_| SourceError::Offline)?;
         if !response.status().is_success() {
             return Err(error_for(response.status().as_u16()));
@@ -75,16 +103,127 @@ mod native {
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
-        read(client().get(url).bearer_auth(token)).await
+        read(client().get(url).bearer_auth(token), api_error_for).await
+    }
+
+    pub async fn post_json<T: DeserializeOwned>(
+        url: &str,
+        token: &str,
+        body: &Value,
+    ) -> Result<T, SourceError> {
+        let request = client().post(url).bearer_auth(token);
+        let request = request.header("Content-Type", "application/json");
+        read(request.body(body.to_string()), api_error_for).await
     }
 
     pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
         let kind = "application/x-www-form-urlencoded";
-        read(client().post(url).header("Content-Type", kind).body(body)).await
+        let request = client().post(url).header("Content-Type", kind);
+        read(request.body(body), error_for).await
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use serde_json::json;
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+            thread::{self, JoinHandle},
+        };
+
+        /// Answers one request and returns its text in lower case.
+        fn server(answer: &'static str) -> (String, JoinHandle<String>) {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = format!("http://{}/songs", listener.local_addr().unwrap());
+            let heard = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut text = String::new();
+                let mut part = [0; 1024];
+                // The body has arrived once it is as long as announced.
+                while !complete(&text) {
+                    let length = stream.read(&mut part).unwrap();
+                    text += &String::from_utf8_lossy(&part[..length]).to_lowercase();
+                }
+                stream.write_all(answer.as_bytes()).unwrap();
+                text
+            });
+            (address, heard)
+        }
+
+        fn complete(request: &str) -> bool {
+            let Some((head, body)) = request.split_once("\r\n\r\n") else {
+                return false;
+            };
+            let length = head.split("content-length: ").nth(1);
+            let length = length.and_then(|rest| rest.lines().next()?.parse().ok());
+            body.len() >= length.unwrap_or(0)
+        }
+
+        fn wait<T>(work: impl Future<Output = T>) -> T {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(work)
+        }
+
+        const GOOD: &str = "HTTP/1.1 201 Created\r\nContent-Length: 10\r\n\r\n{\"id\":\"x\"}";
+        const REFUSED: &str = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
+
+        #[test]
+        fn reading_carries_the_token() {
+            let (url, heard) = server(GOOD);
+            assert_eq!(wait(get(&url, "secret")), Ok(json!({"id": "x"})));
+            let heard = heard.join().unwrap();
+            assert!(heard.starts_with("get /songs "), "{heard}");
+            assert!(heard.contains("authorization: bearer secret\r\n"));
+
+            let (url, _) = server(REFUSED);
+            let answer = wait(get::<Value>(&url, "secret"));
+            assert_eq!(answer, Err(SourceError::Denied));
+        }
+
+        #[test]
+        fn writing_carries_the_token_and_the_content() {
+            let (url, heard) = server(GOOD);
+            let answer = wait(post_json(&url, "secret", &json!({"name": "mix"})));
+            assert_eq!(answer, Ok(json!({"id": "x"})));
+            let heard = heard.join().unwrap();
+            assert!(heard.starts_with("post /songs "), "{heard}");
+            assert!(heard.contains("authorization: bearer secret\r\n"));
+            assert!(heard.contains("content-type: application/json\r\n"));
+            assert!(heard.ends_with(r#"{"name":"mix"}"#), "{heard}");
+
+            let (url, _) = server(REFUSED);
+            let answer = wait(post_json::<Value>(&url, "secret", &json!({})));
+            assert_eq!(answer, Err(SourceError::Denied));
+        }
+
+        #[test]
+        fn a_form_has_no_token_and_a_refusal_asks_to_sign_in_again() {
+            let (url, heard) = server(GOOD);
+            assert_eq!(
+                wait(post_form(&url, "a=1&b=2".into())),
+                Ok(json!({"id": "x"}))
+            );
+            let heard = heard.join().unwrap();
+            assert!(heard.starts_with("post /songs "), "{heard}");
+            assert!(!heard.contains("authorization"));
+            assert!(heard.contains("content-type: application/x-www-form-urlencoded\r\n"));
+            assert!(heard.ends_with("\r\n\r\na=1&b=2"), "{heard}");
+
+            let (url, _) = server(REFUSED);
+            let answer = wait(post_form::<Value>(&url, String::new()));
+            assert_eq!(answer, Err(SourceError::Reconnect));
+        }
     }
 }
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-pub use native::{get, post_form};
+pub use native::{get, post_form, post_json};
 
 #[cfg(not(any(feature = "native", target_arch = "wasm32")))]
 pub async fn get<T: DeserializeOwned>(_: &str, _: &str) -> Result<T, SourceError> {
@@ -92,6 +231,11 @@ pub async fn get<T: DeserializeOwned>(_: &str, _: &str) -> Result<T, SourceError
 }
 #[cfg(not(any(feature = "native", target_arch = "wasm32")))]
 pub async fn post_form<T: DeserializeOwned>(_: &str, _: String) -> Result<T, SourceError> {
+    Err(SourceError::Offline)
+}
+
+#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
+pub async fn post_json<T: DeserializeOwned>(_: &str, _: &str, _: &Value) -> Result<T, SourceError> {
     Err(SourceError::Offline)
 }
 
@@ -147,5 +291,8 @@ mod tests {
         assert_eq!(error_for(403), SourceError::Denied);
         assert_eq!(error_for(429), SourceError::Busy);
         assert_eq!(error_for(502), SourceError::Offline);
+        assert_eq!(error_for(400), SourceError::Reconnect);
+        assert_eq!(api_error_for(400), SourceError::Denied);
+        assert_eq!(api_error_for(401), SourceError::Reconnect);
     }
 }

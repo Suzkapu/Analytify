@@ -27,6 +27,9 @@ pub fn save_draft(_: &str) {}
 pub async fn sign_in(_: &str) -> Result<Option<String>, Problem> {
     Ok(None)
 }
+pub async fn allow_saving(_: &str) -> Result<Option<String>, Problem> {
+    Ok(None)
+}
 pub async fn resume_sign_in() -> Option<String> {
     None
 }

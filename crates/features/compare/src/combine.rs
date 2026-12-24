@@ -97,6 +97,7 @@ pub(crate) mod tests {
             seconds: 0,
             explicit: false,
             url: None,
+            isrc: None,
         })
     }
     fn songs(ids: &str) -> Vec<PlaylistSong> {

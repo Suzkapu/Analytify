@@ -5,6 +5,8 @@
 //! `Library` and exist once.
 
 mod archive;
+#[cfg(target_arch = "wasm32")]
+mod browser;
 pub mod contract;
 mod coverage;
 mod engine;
@@ -14,14 +16,17 @@ mod forget;
 mod key;
 mod library;
 mod memory;
+mod plays;
 mod record;
 
 pub use archive::{Archive, Imported};
+#[cfg(target_arch = "wasm32")]
+pub use browser::BrowserEngine;
 pub use coverage::merged;
 pub use engine::{Change, Engine, StoreError, Task};
 #[cfg(not(target_arch = "wasm32"))]
 pub use file::FileEngine;
-pub use library::{Account, Kept, Library, PlaysKept};
+pub use library::{Kept, Library, PlaysKept};
 pub use memory::MemoryEngine;
 pub use record::{
     AlbumRecord, ArtistRecord, CoverageRecord, DeletionRecord, Item, List, Name, Origin,

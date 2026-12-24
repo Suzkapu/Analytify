@@ -361,6 +361,26 @@ fn an_unknown_legal_topic_shows_the_overview() {
     assert_eq!(page.all(".setting-tile").len(), 7);
 }
 
+/// The text of the link to an address.
+fn link(page: &page::Node, address: &str) -> String {
+    let links = page.all("a");
+    let found = links.iter().find(|link| link.get("href") == address);
+    found.map(|link| link.text()).unwrap_or_default()
+}
+
+/// The apps carry the list with them, the website has it as a file of its own.
+#[test]
+fn the_libraries_and_their_licences_are_one_tap_from_legal() {
+    for page in [open_signed_out("/legal"), open("/settings/legal")] {
+        assert_eq!(link(&page, "/legal/licences"), "Verwendete Bibliotheken");
+    }
+    let page = open_signed_out("/legal/licences");
+    assert_eq!(page.one("h1").text(), "Verwendete Bibliotheken");
+    assert_eq!(link(&page, "/licences.txt"), "Liste öffnen");
+    let saved = include_str!("../../public/licences.txt");
+    assert!(saved.contains("Permission is hereby granted"));
+}
+
 // Around the page
 
 #[test]

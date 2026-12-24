@@ -1,8 +1,8 @@
 //! Where a record is saved. The key is made of what the record is, so saving the same ranking or
 //! play again, from another device or a repeated import, always meets the first one.
 
-use crate::{PlayRecord, RankingRecord};
-use analytify_core::Date;
+use crate::{PlayRecord, RankingRecord, record};
+use analytify_core::{Date, PlayTime};
 use sha2::{Digest, Sha256};
 
 /// Keeps parts apart, whatever a source puts into its IDs.
@@ -70,8 +70,14 @@ pub const COVERAGE: &str = "coverage/play";
 pub const ITEMS: &str = "item/";
 pub const DELETED: &str = "deleted/";
 
+/// The end of one play and the start of the next can be the same moment, so what the time means is
+/// part of the key.
 pub fn play(record: &PlayRecord) -> String {
-    format!("{PLAYS}{}/{}", time(record.at.utc_ms), part(&record.song))
+    let mut key = format!("{PLAYS}{}/{}", time(record.at.utc_ms), part(&record.song));
+    if record::time_from(&record.time).unwrap_or_default() != PlayTime::Unknown {
+        key.extend(["/", &record.time]);
+    }
+    key
 }
 
 pub fn item(kind: &str, id: &str) -> String {

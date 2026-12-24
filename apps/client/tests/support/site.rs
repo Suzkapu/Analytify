@@ -45,14 +45,35 @@ impl Site {
     pub fn publish(&self, release: Release) {
         self.release.store(release as u8, Ordering::SeqCst);
     }
+
+    /// The name of the computer that answers.
+    pub fn host(&self) -> &str {
+        let address = self.origin.rsplit('/').next().unwrap();
+        address.split(':').next().unwrap()
+    }
 }
 
-pub fn serve() -> Site {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/dx/analytify-client/release/web/public");
+/// Where `dx build` puts the website.
+pub const WEBSITE: &str = "analytify-client/release";
+
+/// The website that is already online if `WEBSITE` names it, otherwise the local build.
+pub fn website() -> Site {
+    match std::env::var("WEBSITE") {
+        Ok(origin) => Site {
+            origin,
+            release: Arc::default(),
+        },
+        Err(_) => serve(WEBSITE),
+    }
+}
+
+/// Serves what `dx build` wrote for this target.
+pub fn serve(target: &str) -> Site {
+    let builds = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/dx");
+    let root = builds.join(target).join("web/public");
     assert!(
         root.join("index.html").is_file(),
-        "build the release website first"
+        "build {target} first, see docs/how-to/development-setup.md"
     );
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let site = Site {
@@ -62,7 +83,9 @@ pub fn serve() -> Site {
     let release = site.release.clone();
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let _ = respond(stream, &root, release.load(Ordering::SeqCst));
+            let (root, release) = (root.clone(), release.clone());
+            // Chrome also opens connections that it doesn't use yet. They must not hold up others.
+            thread::spawn(move || respond(stream, &root, &release));
         }
     });
     site
@@ -73,12 +96,11 @@ self.addEventListener("install", e => e.waitUntil(caches.open("ngsw:/:db").then(
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => { if (e.request.mode === "navigate") e.respondWith(caches.match("/")); });"#;
 
-fn respond(mut socket: TcpStream, root: &Path, release: u8) -> std::io::Result<()> {
-    let is = |other: Release| release == other as u8;
-    if is(Release::Down) {
+fn respond(mut socket: TcpStream, root: &Path, release: &AtomicU8) -> std::io::Result<()> {
+    if release.load(Ordering::SeqCst) == Release::Down as u8 {
         return Ok(());
     }
-    socket.set_read_timeout(Some(Duration::from_secs(2)))?;
+    socket.set_read_timeout(Some(Duration::from_secs(20)))?;
     let mut reader = BufReader::new(&socket);
     let mut line = String::new();
     reader.read_line(&mut line)?;
@@ -93,6 +115,12 @@ fn respond(mut socket: TcpStream, root: &Path, release: u8) -> std::io::Result<(
         if header?.is_empty() {
             break;
         }
+    }
+    // The release can change between the connection and the request.
+    let release = release.load(Ordering::SeqCst);
+    let is = |other: Release| release == other as u8;
+    if is(Release::Down) {
+        return Ok(());
     }
     let next = is(Release::Next) || is(Release::Broken);
     // Only the names in the texts differ between the two versions.
@@ -134,4 +162,14 @@ fn respond(mut socket: TcpStream, root: &Path, release: u8) -> std::io::Result<(
         body.len()
     )?;
     socket.write_all(&body)
+}
+
+#[test]
+fn only_the_host_of_the_website_is_reachable() {
+    let site = |origin: &str| Site {
+        origin: origin.into(),
+        release: Arc::default(),
+    };
+    assert_eq!(site("http://127.0.0.1:4711").host(), "127.0.0.1");
+    assert_eq!(site("https://example.org").host(), "example.org");
 }

@@ -19,7 +19,7 @@ pub struct Browser {
     id: u64,
     session: Value,
     pub site: site::Site,
-    fixtures: spotify::Fixtures,
+    pub fixtures: spotify::Fixtures,
 }
 
 impl Browser {
@@ -37,7 +37,10 @@ impl Browser {
 
     /// Opens an empty page, so that a test can prepare the site first.
     pub fn start(pixels: u32) -> Self {
-        let site = site::serve();
+        Self::start_with(pixels, site::serve(site::WEBSITE))
+    }
+
+    pub fn start_with(pixels: u32, site: site::Site) -> Self {
         let profile =
             std::env::temp_dir().join(format!("analytify-{}-{}", std::process::id(), name()));
         fs::create_dir(&profile).unwrap();
@@ -62,8 +65,11 @@ impl Browser {
                 "--disable-default-apps",
                 "--no-proxy-server",
                 "--log-level=3",
-                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
             ])
+            .arg(format!(
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE {}",
+                site.host()
+            ))
             .arg(format!("--blink-settings=defaultFontSize={pixels}"))
             .arg(format!("--user-data-dir={}", profile.display()))
             .arg("about:blank")
@@ -159,6 +165,10 @@ impl Browser {
             json!(label)
         );
         self.wait(&format!("Boolean({target})"));
+        // A dialog grows when it opens. A click on a button that still moves can miss it.
+        self.wait(&format!(
+            "(()=>{{for(let e={target};e;e=e.parentElement) if(e.getAnimations().length) return false; return true}})()"
+        ));
         let point = self.js(&format!("(()=>{{let e={target};e.scrollIntoView({{block:'center'}});let r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()"));
         for event in ["mousePressed", "mouseReleased"] {
             self.call(
@@ -304,8 +314,18 @@ impl Browser {
     }
 }
 
+/// The running test. A test in a module has colons in its name, and GitHub takes no such files.
 fn name() -> String {
-    thread::current().name().unwrap_or("browser").to_owned()
+    let thread = thread::current();
+    thread.name().unwrap_or("browser").replace("::", "-")
+}
+
+#[test]
+fn a_failure_file_can_be_uploaded_for_a_test_in_a_module() {
+    assert_eq!(
+        name(),
+        "support-a_failure_file_can_be_uploaded_for_a_test_in_a_module"
+    );
 }
 
 impl Drop for Browser {

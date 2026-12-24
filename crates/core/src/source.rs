@@ -1,4 +1,6 @@
-use crate::{Artist, Date, Period, PlayLog, Playlist, PlaylistSong, Ranking, Track};
+use crate::{
+    Artist, Date, NewPlaylist, Obstacle, Period, PlayLog, Playlist, PlaylistSong, Ranking, Track,
+};
 use std::{future::Future, ops::Deref, pin::Pin, rc::Rc};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -10,8 +12,20 @@ pub enum SourceError {
     Denied,
     /// Too many requests. Trying again right away makes it worse.
     Busy,
+    /// The person has not allowed this yet. The provider can ask them.
+    Permission,
     /// The source does not offer this at all.
     Unsupported,
+}
+
+/// Whose data a source answers with.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Account {
+    pub source: SourceId,
+    /// The permanent ID that the source made for linking accounts. Everything is saved under it.
+    pub id: String,
+    /// An older ID of the same account. Only data from the previous Analytify still carries it.
+    pub former: Option<String>,
 }
 
 /// Identifies the provider within the active profile, independent of the UI handle.
@@ -44,6 +58,8 @@ pub struct Capabilities {
     pub storage: StorageRules,
     pub history: bool,
     pub playlists: bool,
+    /// New private playlists can be created.
+    pub copies: bool,
     /// Rankings from earlier days exist and may be compared.
     pub saved_rankings: bool,
     /// Derived numbers such as genre shares or playlist analysis are allowed.
@@ -64,6 +80,10 @@ pub fn ready<T: 'static>(value: Result<T, SourceError>) -> Pending<T> {
 /// The one boundary between the app and whoever provides the music data.
 pub trait MusicSource {
     fn capabilities(&self) -> Capabilities;
+    /// Who the answers belong to. Without a permanent ID there is no account, and nothing is saved.
+    fn account(&self) -> Pending<Account> {
+        ready(Err(SourceError::Unsupported))
+    }
     fn today(&self) -> Date;
     /// Days with a complete ranking for this period, oldest first.
     fn ranking_dates(&self, period: Period) -> Vec<Date>;
@@ -72,6 +92,23 @@ pub trait MusicSource {
     fn plays(&self) -> Pending<PlayLog>;
     fn playlists(&self) -> Pending<Vec<Playlist>>;
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>>;
+
+    /// Why this song cannot be put into a new playlist. `None` if it can.
+    fn obstacle(&self, _song: &Track) -> Option<Obstacle> {
+        None
+    }
+    /// Creates an empty private playlist. `Offline` means that nobody knows whether it exists now.
+    fn create_playlist(&self, _name: &str) -> Pending<NewPlaylist> {
+        ready(Err(SourceError::Unsupported))
+    }
+    /// Adds songs to the end, at most [`crate::COPY_STEP`] at once.
+    fn add_to_playlist(&self, _id: &str, _songs: &[Rc<Track>]) -> Pending<()> {
+        ready(Err(SourceError::Unsupported))
+    }
+    /// How many songs a playlist has right now.
+    fn playlist_length(&self, _id: &str) -> Pending<usize> {
+        ready(Err(SourceError::Unsupported))
+    }
 }
 
 /// The source of the active account. Two handles are equal if they point to the same one.

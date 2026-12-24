@@ -29,10 +29,13 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
 cargo test --workspace
 dx build --web --release --package analytify-client
+dx build --web --package analytify-storage --example browser
 cargo test --package analytify-client --test browser -- --ignored
 ```
 
 GitHub runs the same commands on every push. The finished site is in `target/dx/analytify-client/release/web/public`. The web server must answer unknown paths with `index.html`, otherwise a link such as `/playlists` fails on reload.
+
+After a change to the libraries, run `cargo run --package analytify-notices`. It writes the list of libraries and licences that is part of every app. A test fails while the list is out of date.
 
 ## Where to change something
 
@@ -51,7 +54,7 @@ A feature keeps its rules in plain functions with tests next to them. Screens ca
 
 ## What needs a server
 
-The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists. Sync, background collection, push notifications, pairing and invitations to real people need `apps/server`, which does not exist yet.
+The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists, and saves a playlist as a private copy. Sync, background collection, push notifications, pairing and invitations to real people need `apps/server`, which does not exist yet.
 
 ## Publish the apps
 
@@ -65,7 +68,9 @@ The Windows installer is not signed, because that needs a paid certificate. Wind
 
 ## Put it online
 
-A push to `main` runs all checks and then publishes the finished site on [analytify.dynv6.net](https://analytify.dynv6.net). Only a merged release pull request should get there. `deploy/web.sh` copies the build next to the current version, switches over and checks the live page. If the check fails, it switches back.
+A push to `main` runs all checks and then publishes the finished site on [analytify.dynv6.net](https://analytify.dynv6.net). Only a merged release pull request should get there. `deploy/web.sh` copies the build next to the current version, switches over and checks the live page. A second job opens every page in Chrome. If a check fails, the previous version comes back.
+
+To look through a published website from here, name it: `WEBSITE=https://analytify.dynv6.net cargo test --package analytify-client --test browser -- --ignored every_page_opens`.
 
 Older versions stay on the server. To return to one, revert the release on `main`, or point the web folder back to the earlier folder in `analytify-releases`.
 

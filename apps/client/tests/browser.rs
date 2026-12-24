@@ -1,6 +1,9 @@
 //! Exercise the release build with an isolated Chrome profile and invented data.
 #![cfg(unix)]
+mod copies;
 mod look;
+mod pages;
+mod storage;
 mod support;
 use serde_json::json;
 use support::{Browser, site::Release};
@@ -102,6 +105,26 @@ fn cancelled_sign_in_can_retry_and_sign_out() {
     page.wait("location.pathname==='/' && !!document.querySelector('.login-card')");
     page.reload();
     page.wait("!!document.querySelector('.login-card') && !sessionStorage.getItem('analytify.spotify.session')");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn an_expired_sign_in_can_be_renewed_on_the_same_page() {
+    let mut page = Browser::open();
+    page.simulate_spotify();
+    connect(&mut page, false);
+    page.wait("!!document.querySelector('[role=alert]')");
+    connect(&mut page, true);
+    page.expect_page("/stats", "Stats");
+    page.end_spotify_sign_in();
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    page.click("Reconnect");
+    page.wait("document.querySelector('.login-card [role=alert]')?.innerText.includes('Your sign-in expired')");
+    assert_eq!(page.js("location.pathname"), "/playlists");
+    page.click("Connect Spotify");
+    page.expect_page("/playlists", "Playlists");
+    page.wait("!document.querySelector('[role=alert]')");
 }
 
 #[test]
@@ -208,6 +231,22 @@ fn rendered_theme_contrast() {
 }
 
 const READY: &str = "window.kept===true";
+
+/// Chrome opens connections before it needs them. A slow computer uses one of them after the switch.
+#[test]
+#[ignore = "requires a release web build"]
+fn the_test_server_answers_with_the_release_of_the_request() {
+    use std::io::{Read, Write};
+    let site = support::site::serve(support::site::WEBSITE);
+    let address = site.origin.trim_start_matches("http://");
+    let mut early = std::net::TcpStream::connect(address).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    site.publish(Release::Down);
+    let _ = early.write_all(b"GET / HTTP/1.1\r\n\r\n");
+    let mut answer = Vec::new();
+    let _ = early.read_to_end(&mut answer);
+    assert!(answer.is_empty(), "answered from the release before");
+}
 
 /// Waits until the worker has saved the whole app.
 fn wait_until_kept(page: &mut Browser, name: &str) {

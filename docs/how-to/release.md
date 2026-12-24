@@ -6,8 +6,8 @@ These steps apply today. The plan below adds more once the app saves data or a s
 
 1. Check that every check on the last `development` commit is green, including the emulator test in "App packages". Merge `main` into `development` first if `main` has a change that is missing there.
 2. Open a pull request from `development` to `main` and list what is new. Merge it with a merge commit, not squashed.
-3. Two workflows start. "Publish website" runs all checks again and puts the previous version back if the new one does not answer. "App packages" signs the Android app and creates the tag and the prerelease. Its run number is the version, so nothing has to be raised.
-4. Compare the commit in <https://analytify.dynv6.net/version.json> with `main`. Open the website in phone and desktop size and look through the pages. Check that the release has the APK, the AppImage, the Debian package and their checksums.
+3. Two workflows start. "Publish website" runs all checks again and puts the previous version back if the new one does not answer. Then it opens every page of the published website in Chrome, in phone and desktop size, and also goes back if a page fails. "App packages" signs the Android app and creates the tag and the prerelease. Its run number is the version, so nothing has to be raised.
+4. Compare the commit in <https://analytify.dynv6.net/version.json> with `main`. Look at the website yourself, because the automatic check sees errors but not whether it looks right. Check that the release has the APK, the AppImage, the Debian package and their checksums.
 5. If something is broken, revert the merge on `main` with a pull request (`git revert -m 1 <merge commit>`). That publishes the website and the apps again. Running an old deployment again does not work. Before the next release, merge `main` into `development` and revert the revert there. Otherwise the changes stay missing.
    A revert does not remove `offline-worker.js` from browsers that already have it. If the worker itself is broken, publish one at the same address that removes itself, as `ngsw-worker.js` does for the previous app.
 

@@ -303,11 +303,16 @@ fn GroupResult(songs: Vec<Rc<Track>>, mine: Vec<Rc<Track>>) -> Element {
         Language::De => format!("{made_it} von deinen {} Songs sind dabei.", mine.len()),
         Language::En => format!("{made_it} of your {} songs made it in.", mine.len()),
     };
+    let copied = songs.clone();
     rsx! {
         section { class: "stack tight",
             div { class: "line between wrap",
                 h2 { {l.t("Euer Ergebnis", "Your group’s result")} small { " · {l.songs(songs.len())}" } }
-                SaveCopy { name: l.t("Unsere Songs", "Our songs"), songs: songs.len() }
+                SaveCopy {
+                    name: l.t("Unsere Songs", "Our songs"),
+                    count: songs.len(),
+                    songs: move |()| copied.clone(),
+                }
             }
             p { "{sentence}" }
             if songs.is_empty() {

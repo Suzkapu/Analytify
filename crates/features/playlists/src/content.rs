@@ -11,6 +11,31 @@ pub enum Added {
     Between(Date, Date),
 }
 
+impl Added {
+    /// A short text to pick the filter up again after leaving the app.
+    pub fn to_text(self) -> String {
+        match self {
+            Self::All => String::new(),
+            Self::Latest(count) => count.to_string(),
+            Self::Between(from, to) => format!("{from} {to}"),
+        }
+    }
+
+    /// Anything unknown shows the whole playlist.
+    pub fn from_text(text: &str) -> Self {
+        if let Ok(count) = text.parse() {
+            return Self::Latest(count);
+        }
+        let days = text.split_once(' ');
+        days.and_then(|(from, to)| Some(Self::Between(Date::parse(from)?, Date::parse(to)?)))
+            .unwrap_or_default()
+    }
+}
+
+pub fn tracks(songs: &[PlaylistSong]) -> Vec<Rc<Track>> {
+    songs.iter().map(|song| song.track.clone()).collect()
+}
+
 /// Applies the filter and says how many songs were left out because their date is unknown.
 pub fn recently_added(songs: &[PlaylistSong], added: Added) -> (Vec<PlaylistSong>, usize) {
     if added == Added::All {
@@ -182,6 +207,7 @@ mod tests {
                 seconds: 100 + id.len() as u32 * 10,
                 explicit: id.starts_with('x'),
                 url: None,
+                isrc: None,
             }),
             added: added.map(|day| Date::new(2026, 5, day)),
         }
@@ -217,6 +243,28 @@ mod tests {
         let swapped = Added::Between(Date::new(2026, 5, 4), Date::new(2026, 5, 3));
         assert_eq!(ids(&recently_added(&songs(), swapped).0), ["a"]);
         assert_eq!(recently_added(&songs(), Added::All).0.len(), 3);
+    }
+
+    #[test]
+    fn a_filter_survives_leaving_the_app() {
+        let day = |day| Date::new(2026, 5, day);
+        for added in [
+            Added::All,
+            Added::Latest(25),
+            Added::Between(day(3), day(14)),
+        ] {
+            assert_eq!(Added::from_text(&added.to_text()), added);
+        }
+        for broken in ["x", "2026-05-03", "2026-05-03 x"] {
+            assert_eq!(Added::from_text(broken), Added::All);
+        }
+    }
+
+    #[test]
+    fn a_copy_takes_the_songs_in_their_order() {
+        let tracks = tracks(&songs());
+        let ids: Vec<_> = tracks.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(ids, ["a", "xb", "ccc"]);
     }
 
     #[test]

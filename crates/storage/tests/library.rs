@@ -24,6 +24,7 @@ fn account(id: &str) -> Account {
     Account {
         source: SourceId::Spotify,
         id: id.into(),
+        former: None,
     }
 }
 
@@ -68,6 +69,7 @@ fn track(id: &str) -> Rc<Track> {
         seconds: 215,
         explicit: true,
         url: Some("https://example.org/song".into()),
+        isrc: None,
     })
 }
 
@@ -88,6 +90,8 @@ fn play(id: &str, at: Moment) -> Play {
         id: "local".into(),
         track: track(id),
         at,
+        time: PlayTime::Unknown,
+        heard_ms: None,
     }
 }
 
@@ -321,7 +325,7 @@ fn removals_reach_other_devices_and_touch_nothing_else() {
     ] {
         archive.deleted.push(DeletionRecord {
             record: bad.into(),
-            at_ms: 0,
+            ..Default::default()
         });
     }
     wait(there.import(archive)).unwrap();

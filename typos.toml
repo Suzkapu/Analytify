@@ -8,6 +8,8 @@ extend-exclude = [
     "crates/sample/src/source.rs",
     "crates/sample/src/catalogue.rs",
     "apps/client/icons/analytify.desktop",
+    # Texts of others, copied word for word
+    "apps/client/public/licences.txt",
     # Reads the German screens
     "apps/client/src/tests/",
 ]

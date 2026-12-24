@@ -35,6 +35,10 @@ fn a_refused_download_is_tried_again() {
     assert_eq!(build("again", REFUSED, 2), (true, 3));
     let broken = "Received status code 503 from server: Service Unavailable";
     assert_eq!(build("broken", broken, 1), (true, 2));
+    // What the Dioxus tool says about the tools for the packages.
+    let tool =
+        "ERROR dx bundle: Failed to download https://github.com/x/linuxdeploy-x86_64.AppImage";
+    assert_eq!(build("tool", tool, 1), (true, 2));
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Basis, Capabilities, Completeness, Date, Moment, MusicSource,
     Pending, Period, PlayLog, Playlist, PlaylistSong, Ranked, Ranking, Source, SourceError,
-    SourceId, Track, ready,
+    SourceId, Track, isrc, ready,
 };
 use std::rc::Rc;
 
@@ -28,6 +28,28 @@ fn track(id: &str, artists: &[&str]) -> Track {
         seconds: 180,
         explicit: false,
         url: None,
+        isrc: None,
+    }
+}
+
+#[test]
+fn a_recording_code_is_always_written_the_same_way() {
+    let code = Some("ATX012600001".to_string());
+    for text in ["ATX012600001", "at-x01-26-00001", " ATX01 26 00001"] {
+        assert_eq!(isrc(text), code);
+    }
+    // Two letters, three letters or digits, then seven digits.
+    for text in [
+        "",
+        "ATX01260000",
+        "ATX0126000012",
+        "1TX012600001",
+        "A1X012600001",
+        "AT_012600001",
+        "ATX01260000A",
+        "ÄTX01260001",
+    ] {
+        assert_eq!(isrc(text), None, "{text}");
     }
 }
 
@@ -107,4 +129,20 @@ fn two_accounts_never_count_as_the_same_source() {
     let first = Source::new(Empty);
     assert!(first == first.clone());
     assert!(first != Source::new(Empty));
+}
+
+#[test]
+fn a_source_without_copies_says_so() {
+    fn error<T>(mut answer: Pending<T>) -> Option<SourceError> {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match answer.as_mut().poll(&mut context) {
+            std::task::Poll::Ready(answer) => answer.err(),
+            std::task::Poll::Pending => panic!("nothing waits here"),
+        }
+    }
+    let unsupported = Some(SourceError::Unsupported);
+    assert_eq!(error(Empty.create_playlist("Mix")), unsupported);
+    assert_eq!(error(Empty.add_to_playlist("mix", &[])), unsupported);
+    assert_eq!(error(Empty.playlist_length("mix")), unsupported);
+    assert_eq!(Empty.obstacle(&track("a", &["Mara"])), None);
 }

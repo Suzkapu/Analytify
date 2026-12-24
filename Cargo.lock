@@ -108,6 +108,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-notices"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "analytify-platform"
 version = "0.0.1"
 dependencies = [
@@ -184,6 +191,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tokio",
 ]
 
 [[package]]
@@ -200,9 +208,13 @@ name = "analytify-storage"
 version = "0.0.1"
 dependencies = [
  "analytify-core",
+ "js-sys",
  "serde",
  "serde_json",
  "sha2",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
