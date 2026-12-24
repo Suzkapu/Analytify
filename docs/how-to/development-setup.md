@@ -68,7 +68,9 @@ The Windows installer is not signed, because that needs a paid certificate. Wind
 
 ## Put it online
 
-A push to `main` runs all checks and then publishes the finished site on [analytify.dynv6.net](https://analytify.dynv6.net). Only a merged release pull request should get there. `deploy/web.sh` copies the build next to the current version, switches over and checks the live page. If the check fails, it switches back.
+A push to `main` runs all checks and then publishes the finished site on [analytify.dynv6.net](https://analytify.dynv6.net). Only a merged release pull request should get there. `deploy/web.sh` copies the build next to the current version, switches over and checks the live page. A second job opens every page in Chrome. If a check fails, the previous version comes back.
+
+To look through a published website from here, name it: `WEBSITE=https://analytify.dynv6.net cargo test --package analytify-client --test browser -- --ignored every_page_opens`.
 
 Older versions stay on the server. To return to one, revert the release on `main`, or point the web folder back to the earlier folder in `analytify-releases`.
 

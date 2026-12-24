@@ -65,8 +65,11 @@ impl Browser {
                 "--disable-default-apps",
                 "--no-proxy-server",
                 "--log-level=3",
-                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
             ])
+            .arg(format!(
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE {}",
+                site.host()
+            ))
             .arg(format!("--blink-settings=defaultFontSize={pixels}"))
             .arg(format!("--user-data-dir={}", profile.display()))
             .arg("about:blank")
