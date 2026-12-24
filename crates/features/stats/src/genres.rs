@@ -110,7 +110,10 @@ mod tests {
         };
         Ranking {
             period: Period::FourWeeks,
-            date: Date::new(2026, 5, 14),
+            captured: analytify_core::Moment::new(Date::new(2026, 5, 14), 12, 0),
+            source: analytify_core::SourceId::Sample,
+            completeness: analytify_core::Completeness::Complete,
+            basis: analytify_core::Basis::Reported,
             entries: artists.iter().map(|a| Rc::new(artist(a))).collect(),
         }
     }

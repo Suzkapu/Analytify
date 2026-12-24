@@ -1,5 +1,5 @@
 use crate::{Handover, StorageBlocked, Store};
-use analytify_core::{Date, Moment};
+use analytify_core::Moment;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 
@@ -81,15 +81,7 @@ pub async fn share_link(title: &str, url: &str) -> Handover {
 }
 
 fn moment(date: &js_sys::Date) -> Moment {
-    Moment::new(
-        Date::new(
-            date.get_full_year() as i32,
-            date.get_month() + 1,
-            date.get_date(),
-        ),
-        date.get_hours() as u16,
-        date.get_minutes() as u16,
-    )
+    Moment::from_utc(date.get_time() as i64, -date.get_timezone_offset() as i16)
 }
 
 pub fn now() -> Moment {

@@ -1,6 +1,7 @@
 use analytify_core::{
-    Album, Art, Artist, ArtistRef, Capabilities, Date, MusicSource, Pending, Period, PlayLog,
-    Playlist, PlaylistSong, Ranked, Ranking, Source, SourceError, Track, ready,
+    Album, Art, Artist, ArtistRef, Basis, Capabilities, Completeness, Date, Moment, MusicSource,
+    Pending, Period, PlayLog, Playlist, PlaylistSong, Ranked, Ranking, Source, SourceError,
+    SourceId, Track, ready,
 };
 use std::rc::Rc;
 
@@ -60,7 +61,10 @@ fn songs_and_artists_are_ranked_by_their_id() {
 fn a_rank_starts_at_one() {
     let ranking = Ranking {
         period: Period::FourWeeks,
-        date: Date::new(2026, 5, 14),
+        captured: Moment::new(Date::new(2026, 5, 14), 12, 0),
+        source: SourceId::Sample,
+        completeness: Completeness::Complete,
+        basis: Basis::Reported,
         entries: ["a", "b", "c"]
             .map(|id| Rc::new(track(id, &["Mara"])))
             .to_vec(),
