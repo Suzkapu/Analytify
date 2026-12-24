@@ -333,3 +333,60 @@ fn bars_stay_clear_of_the_system_bars_of_a_phone() {
     let words = words.as_f64().unwrap();
     assert!(words >= 40.0, "the offline note starts at {words}");
 }
+
+/// Opens the page like an installed app does and returns whether the strike covers the finished page,
+/// first at once and then after it had the time to end.
+fn strike(page: &mut Browser, installed: bool) -> [bool; 2] {
+    let mark = if installed {
+        "new MutationObserver((_,o)=>{document.documentElement.classList.add('installed');o.disconnect()}).observe(document,{childList:true})"
+    } else {
+        ""
+    };
+    page.call("Page.enable", json!({}));
+    let script = page.call(
+        "Page.addScriptToEvaluateOnNewDocument",
+        json!({ "source": mark }),
+    );
+    // Slowly, so that the page is ready long before the strike ends.
+    page.call("Animation.enable", json!({}));
+    page.call("Animation.setPlaybackRate", json!({ "playbackRate": 0.05 }));
+    page.js("window.before = true");
+    page.visit("/");
+    page.wait("!window.before && !!document.querySelector('.login-card')");
+    let shown = "(s=>s.display!=='none'&&s.visibility==='visible'&&s.opacity>.9)(getComputedStyle(document.querySelector('#splash')))";
+    let gone = "(s=>s.display==='none'||s.visibility==='hidden')(getComputedStyle(document.querySelector('#splash')))";
+    let first = page.js(shown) == json!(true);
+    if first {
+        let [_, _, width, height] = place(page, "#splash .mark");
+        assert!(width > 100.0 && height == width, "{width} by {height}");
+    }
+    page.js("Promise.all(document.querySelector('#splash').getAnimations({subtree:true}).map(a=>a.finish()))");
+    page.wait(gone);
+    let last = page.js(shown) == json!(true);
+    page.call(
+        "Page.removeScriptToEvaluateOnNewDocument",
+        json!({ "identifier": script["identifier"] }),
+    );
+    [first, last]
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_strike_of_an_installed_app_ends_before_the_page_shows() {
+    let mut page = Browser::start(16);
+    assert_eq!(strike(&mut page, true), [true, false], "in an app");
+    assert_eq!(strike(&mut page, false), [false, false], "on the website");
+
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({less_motion:true}))");
+    assert_eq!(strike(&mut page, true), [false, false], "with less motion");
+    page.js("localStorage.clear()");
+    page.call(
+        "Emulation.setEmulatedMedia",
+        json!({"features":[{"name":"prefers-reduced-motion","value":"reduce"}]}),
+    );
+    assert_eq!(
+        strike(&mut page, true),
+        [false, false],
+        "when the system asks"
+    );
+}
