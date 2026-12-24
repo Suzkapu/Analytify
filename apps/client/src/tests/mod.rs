@@ -467,6 +467,8 @@ fn android_never_restarts_the_window() {
         "fontScale",
         "fontWeightAdjustment",
         "grammaticalGender",
+        // The colours that Android takes from the wallpaper.
+        "assetsPaths",
     ] {
         assert!(handled.contains(&change), "{change}");
     }
