@@ -1,0 +1,51 @@
+name: Server tasks
+
+# Runs one task from a fixed list on the server. The SSH key can only start deploy/server-tasks.sh,
+# so adding a task also means installing that script on the server again.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to do on the server
+        type: choice
+        options:
+          - status
+          - logs
+          - restart-website
+        default: status
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: analytify-server-tasks
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.task }}
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Run the task
+        env:
+          TASK: ${{ inputs.task }}
+          SSH_KEY: ${{ secrets.SERVER_TASKS_SSH_KEY }}
+          HOST_KEYS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.REMOTE_USER }}
+        run: |
+          set -euo pipefail
+          case "$TASK" in
+            status | logs | restart-website) ;;
+            *) echo "::error::Unknown task"; exit 1 ;;
+          esac
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077
+           printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$keys/id"
+           printf '%s\n' "$HOST_KEYS" | tr -d '\r' > "$keys/hosts")
+          ssh -T -i "$keys/id" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$keys/hosts" -o ConnectTimeout=20 \
+            "$DEPLOY_USER@analytify.dynv6.net" "$TASK"
