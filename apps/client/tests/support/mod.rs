@@ -159,6 +159,10 @@ impl Browser {
             json!(label)
         );
         self.wait(&format!("Boolean({target})"));
+        // A dialog grows when it opens. A click on a button that still moves can miss it.
+        self.wait(&format!(
+            "(()=>{{for(let e={target};e;e=e.parentElement) if(e.getAnimations().length) return false; return true}})()"
+        ));
         let point = self.js(&format!("(()=>{{let e={target};e.scrollIntoView({{block:'center'}});let r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}})()"));
         for event in ["mousePressed", "mouseReleased"] {
             self.call(
