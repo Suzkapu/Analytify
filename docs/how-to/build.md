@@ -1,10 +1,10 @@
 # Build and GitHub Actions plan
 
-Get the first failure back quickly. Every push must run the full unit suite for its revision, including documentation changes. These are requirements for future workflows. See [Run from GitHub](github-actions.md) for the planned manual controls.
+Get the first failure back quickly. Every push must run the full unit suite for its revision, including documentation changes. These are requirements, and only part of them is built. See [what runs today](github-actions.md#what-runs-today) and the planned manual controls.
 
 ## Which checks run?
 
-Apply all matching rows. A narrower check can never replace a required suite.
+Apply all matching rows. A narrower check can never replace a required suite. The full matrix covers the platforms in the [current stage](../reference/platform-support.md). Add iOS and macOS when their stage starts.
 
 | Event or change | Required work |
 | --- | --- |
@@ -13,9 +13,18 @@ Apply all matching rows. A narrower check can never replace a required suite.
 | Code push or code PR | Formatting, Clippy, unit and integration tests, Linux x86-64, web and affected platforms. |
 | Shared client, core, UI, workspace, lockfile, toolchain or workflow change | Include all affected targets. Use the full matrix when impact is unknown. |
 | Code on development | Full matrix, smoke tests and test packages where available. |
-| Code PR targeting main | Full matrix and system tests including update and recovery. |
-| Release candidate or release tag, including patches | Full matrix, all unit, integration and system tests, versioned artifacts. |
-| Every minor or major release | Require complete results for all three suites on the exact revision before publication, including releases started in GitHub. No path exclusions. |
+| Code PR targeting main | Full matrix and the results for the [release stage](#required-results-by-release-stage). |
+| Release candidate or release tag | Full matrix, versioned artifacts and the results for the release stage on the exact revision, including releases started in GitHub. No path exclusions. |
+
+### Required results by release stage
+
+This table decides what a release needs. Other pages refer to it.
+
+| Release | Required before publication |
+| --- | --- |
+| 0.0.x, roadmap steps 1 to 5 | All unit and integration tests. On each released platform, install the package, sign in and open Stats. For each included feature test the main path, cancellation, offline use and account switch. From step 4 also test an upgrade that keeps local data. |
+| 0.0.x, roadmap steps 6 to 9 | Everything above, plus the [checks for sync and collection](test.md#before-010) that the patch includes. Before the first hosted service opens, prove backup, isolated restore, staging and rollback. |
+| 0.1.0 and every later release, including patches | Complete unit, integration and system suites with the [workflow combinations](test.md#replay-every-workflow), upgrade and recovery. |
 
 Treat 0.1.0, 0.2.0 and 1.0.0 as full milestones. Compare the intended version to the previous release as well as checking the tag. A version bump in Cargo.toml alone is not a release. Reject inconsistent version, tag and artifact metadata. A manual subset never satisfies a full release check.
 
@@ -41,7 +50,7 @@ flowchart LR
 ```
 
 - Start unit tests, change detection and known required checks together. On a full run, start builds and integration fixtures immediately. On smaller runs, only jobs whose scope depends on changed paths wait for detection.
-- Use separate [platform jobs](../reference/platform-support.md), including macOS runners for Apple builds. Build the server independently. Start each system shard when its own artifact and fixtures are ready. Avoid a barrier across the whole build matrix.
+- Use separate [platform jobs](../reference/platform-support.md), with macOS runners once Apple builds start. Build the server independently. Start each system shard when its own artifact and fixtures are ready. Avoid a barrier across the whole build matrix.
 - Split slow suites by measured test duration. Give each shard isolated accounts, database, ports and time controls. Verify the union of shard manifests against the expected cases. Avoid recompiling the full workspace per tiny shard when setup costs more than the saved time.
 - Bound parallel jobs and test threads by runner capacity, memory and service quotas. Use [matrix controls](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations) to collect independent failures without cancelling siblings. Reserve capacity for quick checks.
 - Cache Cargo downloads separately from compiled dependencies. Separate compiled caches by runner, target, toolchain, profile, flags, features and lockfile. Test cold runs. Reuse trusted, immutable artifacts for the same SHA, target and configuration. Never reuse test outcomes from another revision.
@@ -65,8 +74,8 @@ These are goals, not measurements. For example, independent 4, 6 and 9 minute jo
 ## Additional required checks
 
 - Every PR checks issue links, title and target policy, [dependency changes](dependency-review.md), and API and migration compatibility against the last supported release and current base. Include changes introduced by a merge. Check the actual combined revision. Start independent jobs alongside units. Run changed-rule [mutations](test.md#mutation-testing) after their baseline. Full mutation campaigns run on schedule and for release candidates.
-- On development, build test packages for every target on code changes. Run all system scenarios on the integrated release batch before main, then validate the exact main candidate. Include patches. Only reuse artifacts with identical source revision, target, toolchain, configuration and checksum. A changed SHA needs its own results.
-- Reconcile the package manifest against [platform requirements](../reference/platform-support.md). Require Android ARM64, iOS ARM64, Linux x86-64 and ARM64 in both AppImage and Flatpak, Windows x86-64 and ARM64, macOS ARM64, web/PWA WebAssembly and the separate server package for each supported server architecture. Identify version, target, revision, digest, signing status, source, licences and install/upgrade evidence per item. Missing packages or unverified required devices block publication.
+- On development, build test packages for every target on code changes. Run the checks for the release stage on the integrated batch before main, then validate the exact main candidate. Only reuse artifacts with identical source revision, target, toolchain, configuration and checksum. A changed SHA needs its own results.
+- Reconcile the package manifest against [platform requirements](../reference/platform-support.md). Start with web/PWA WebAssembly, Android ARM64, Windows x86-64 and Linux x86-64 as AppImage and Debian package. Add ARM64 for Windows and Linux by 0.8.0, and the server package once a hosted service exists. Flatpak, iOS and macOS join when their stage starts. Identify version, target, revision, digest, signing status, source, licences and install/upgrade evidence per item. Missing packages or unverified devices block publication only for the targets in the current stage.
 - Reject changes that break old requests, responses, sync events, permission defaults, persisted data or migrations without a reviewed transition. Test clean creation, upgrades from supported snapshots and rerunning interrupted migrations. Run previous and current clients against the candidate service and the candidate client against the previous service. Verify both binaries on expanded data and exercise rollback after new writes. Include offline clients returning with queued work. Prefer additive optional fields, tolerant readers and safe defaults. A necessary break needs a migration, deprecation window, minimum version, clear update prompt, preserved local data and an explicit cutover decision. Repeat the checks for every candidate.
 
 ## Enable checks in stages

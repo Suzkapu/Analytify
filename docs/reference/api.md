@@ -33,6 +33,7 @@ The service must validate identifiers, ownership, purpose, scope, revision and e
 | Expired session | Refresh once if permitted. Otherwise reconnect the affected account and recheck the destination. |
 | Denied, blocked or expired | Stop retries, clear restricted content and explain the next safe action without exposing private details. |
 | Rate limit | Respect the provider or service delay. Combine duplicate requests. Show the next possible retry. |
+| Provider quota used up | Spotify answers with status 429 and the reason `QUOTA_EXCEEDED`. Stop automatic retries. Keep saved content and explain that refresh is unavailable for now. |
 | Stale revision | Fetch current state. Preserve the local draft. Require a fresh choice if recipients, visibility or contents changed. |
 | Unknown write result | Query the operation status before repeating. For a provider write with no reliable reconciliation, ask before creating another copy. |
 | Unsupported client or data version | Preserve data, stop incompatible writes and show the update path. Test previous supported clients before deployment. |

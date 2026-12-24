@@ -385,6 +385,16 @@ fn the_system_bars_have_the_colour_of_the_page() {
             "{bar}"
         );
     }
+    let installed = include_str!("../../public/app-manifest.json");
+    for role in ["background_color", "theme_color"] {
+        assert!(
+            installed.contains(&format!("\"{role}\": \"{page}\"")),
+            "{role}"
+        );
+    }
+    let [r, g, b] = [1, 3, 5].map(|i| &page[i..i + 2]);
+    let window = include_str!("../native.rs");
+    assert!(window.contains(&format!("(0x{r}, 0x{g}, 0x{b}, 0xff)")));
 }
 
 /// The dots lie behind every page and only their position belongs to it.
@@ -417,6 +427,18 @@ fn one_highlight_moves_between_the_tabs_of_each_bar() {
     for bar in [".tabs.slider", ".bottom.slider", ".segmented.slider"] {
         assert_eq!(page.all(bar).len(), 1, "{bar}");
     }
+}
+
+// Website
+
+#[test]
+fn the_installed_website_has_the_icon_of_the_apps() {
+    assert!(
+        include_bytes!("../../public/icon-256.png") == include_bytes!("../../icons/256x256.png")
+    );
+    assert!(
+        include_bytes!("../../public/icon-512.png") == include_bytes!("../../icons/512x512.png")
+    );
 }
 
 /// Android restarts the window for every change that is not listed. The window library does not

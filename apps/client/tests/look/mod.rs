@@ -310,4 +310,12 @@ fn bars_stay_clear_of_the_system_bars_of_a_phone() {
     let [_, bar_after, ..] = place(&mut page, ".bottom");
     assert_eq!(logo_after - logo_before, 40.0, "the logo moves down");
     assert_eq!(bar_before - bar_after, 24.0, "the bar moves up");
+
+    page.offline(true);
+    page.wait("!!document.querySelector('.offline')");
+    let words = page.js(
+        "(r=>{r.selectNodeContents(document.querySelector('.offline'));return r.getBoundingClientRect().top})(document.createRange())",
+    );
+    let words = words.as_f64().unwrap();
+    assert!(words >= 40.0, "the offline note starts at {words}");
 }

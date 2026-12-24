@@ -1,4 +1,5 @@
 use crate::{
+    connection::Connection,
     features::{STYLES, States},
     pages::Route,
     provider,
@@ -62,6 +63,7 @@ pub fn App() -> Element {
             class: "app {text} {glass} {motion}",
             lang: ui.language().code(),
             style: theme.css(),
+            Connection {}
             Features {}
             ToastArea {}
         }

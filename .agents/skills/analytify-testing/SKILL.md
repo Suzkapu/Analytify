@@ -18,7 +18,7 @@ Start with [the project plan](../../../docs/how-to/test.md) and the actual mater
 
 Use the [scenario matrix](../../../docs/how-to/test.md#replay-every-workflow). Give every flow a stable ID, fixture, reset and observable outcome. Enumerate the complete finite set of reachable combinations per flow and test rejected transitions separately. Include role, permission, platform, connectivity, missing data and cross-feature state. Explain exclusions. Check Back, cancellation, retry, restart and account changes.
 
-Every push needs all unit tests. Every major and minor release must reconcile all unit, integration and system cases against actual results. Split by measured runtime using isolated fixtures. A small PR sample or manual rerun of one suite cannot establish complete coverage.
+Every push needs all unit tests. Reconcile the cases required for the [release stage](../../../docs/how-to/build.md#required-results-by-release-stage) against actual results. From 0.1.0 every release, including patches, needs all unit, integration and system cases. Split by measured runtime using isolated fixtures. A small PR sample or manual rerun of one suite cannot establish complete coverage.
 
 ## Worked case
 
