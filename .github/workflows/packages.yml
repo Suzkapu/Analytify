@@ -17,6 +17,7 @@ env:
   CARGO_TERM_COLOR: always
   DX_VERSION: 0.7.12
   DX_SHA256: 3b69ca89fee16282f3486a87e5f0fa6e2eb3e44f4fc72f0ac38dae5b86a20dcb
+  DX_SHA256_WINDOWS: 62a57606ada63ede602ff42261f0912e55c02a6c48139e77f9bdac1921b33716
   VERSION: 0.0.${{ github.run_number }}
 
 jobs:
@@ -48,6 +49,32 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: linux
+          path: out
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash deploy/install-dx.sh
+      - name: Test the parts that differ on Windows
+        # The tests of the pages share one memory in this version of the app, so only its own part runs.
+        run: |
+          cargo test --locked --package analytify-platform --package analytify-storage --package analytify-spotify --features analytify-platform/native,analytify-spotify/native
+          cargo test --locked --package analytify-client --bins --features desktop native::
+      - run: bash deploy/windows.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows
           path: out
           if-no-files-found: error
           retention-days: 14
@@ -87,8 +114,11 @@ jobs:
 
   publish:
     name: Publish preview
-    needs: [linux, android]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    needs: [linux, windows, android]
+    # A failed Windows build must not hold back the other packages.
+    if: >-
+      !cancelled() && needs.linux.result == 'success' && needs.android.result == 'success'
+      && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -104,6 +134,11 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: android-arm64-v8a
+          path: out
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.windows.result == 'success'
+        with:
+          name: windows
           path: out
       - name: Sign the Android app
         env:
@@ -122,5 +157,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd out
+          notes="Preview for Android (ARM64) and Linux (x86-64)."
+          if ls ./*-setup.exe; then
+            notes="Preview for Android (ARM64), Linux (x86-64) and Windows (x86-64). Windows warns about an unknown publisher at the first start. Choose More info and then Run anyway."
+          fi
           sha256sum Analytify* > SHA256SUMS
-          gh release create "v$VERSION" Analytify* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "Preview for Android (ARM64) and Linux (x86-64). In Obtainium add this repository and include prereleases."
+          gh release create "v$VERSION" Analytify* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "$notes In Obtainium add this repository and include prereleases."

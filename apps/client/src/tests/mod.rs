@@ -449,6 +449,58 @@ fn the_installed_website_has_the_icon_of_the_apps() {
     );
 }
 
+/// Light and dark colours of the launcher icon, from the brand files. Android picks the folder.
+#[test]
+fn the_android_icon_follows_the_system_theme() {
+    let light = include_str!("../../android/res/values/icon.xml");
+    let dark = include_str!("../../android/res/values-night/icon.xml");
+    let brand_light = include_str!("../../../../docs/assets/brand/mobile-light.svg");
+    let brand_dark = include_str!("../../../../docs/assets/brand/mobile-dark.svg");
+    for (colours, brand, background, symbol) in [
+        (light, brand_light, "#FFFFFF", "#08783A"),
+        (dark, brand_dark, "#151515", "#1ED760"),
+    ] {
+        for (name, colour) in [("icon_background", background), ("icon_symbol", symbol)] {
+            assert!(brand.contains(&format!("fill=\"{colour}\"")), "{colour}");
+            assert!(
+                colours.contains(&format!("<color name=\"{name}\">{colour}</color>")),
+                "{name} {colour}"
+            );
+        }
+    }
+    let icon = include_str!("../../android/res/mipmap-anydpi-v26/ic_launcher.xml");
+    let symbol = include_str!("../../android/res/drawable/analytify_symbol.xml");
+    assert!(icon.contains("<background android:drawable=\"@color/icon_background\""));
+    assert!(icon.contains("<foreground android:drawable=\"@drawable/analytify_symbol\""));
+    assert_eq!(symbol.matches("android:fillColor=").count(), 2);
+    assert_eq!(
+        symbol
+            .matches("android:fillColor=\"@color/icon_symbol\"")
+            .count(),
+        2
+    );
+    // Themed icons take only the shape and colour it from the wallpaper.
+    assert!(icon.contains("<monochrome android:drawable=\"@drawable/analytify_symbol\""));
+}
+
+/// The app always opens on a dark page. Android would otherwise show its own white one in light mode.
+#[test]
+fn the_android_start_keeps_the_bright_symbol() {
+    let theme = include_str!("../../android/res/values/styles.xml");
+    let page = "#1c1c1c";
+    assert!(theme.contains(&format!("windowBackground\">{page}<")));
+    let start_page = theme.split("windowSplashScreenBackground").nth(1).unwrap();
+    assert!(start_page.split('<').next().unwrap().ends_with(page));
+    assert!(theme.contains("windowSplashScreenAnimatedIcon"));
+    assert!(theme.contains(">@drawable/start_symbol<"));
+    let start = include_str!("../../android/res/drawable/start_symbol.xml");
+    let icon = include_str!("../../android/res/drawable/analytify_symbol.xml");
+    assert_eq!(
+        start.replace("#1ED760", "@color/icon_symbol"),
+        icon.replace("launcher icon", "start screen")
+    );
+}
+
 /// Android restarts the window for every change that is not listed. The window library does not
 /// survive that, and the network of the SIM card alone is enough, even right after the start.
 #[test]

@@ -7,12 +7,15 @@ use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
 #[cfg(feature = "mobile")]
 use dioxus::mobile::{Config, WindowBuilder};
 
+#[cfg(not(feature = "mobile"))]
+const SIZE: LogicalSize<f64> = LogicalSize::new(1180.0, 820.0);
+
 /// Starts with the same page as the website, including the animation while the app loads.
 pub fn launch() {
     let window = WindowBuilder::new().with_title("Analytify");
     #[cfg(not(feature = "mobile"))]
     let window = window
-        .with_inner_size(LogicalSize::new(1180.0, 820.0))
+        .with_inner_size(SIZE)
         .with_min_inner_size(LogicalSize::new(320.0, 480.0));
     let config = Config::new()
         .with_window(window)
@@ -23,6 +26,28 @@ pub fn launch() {
     LaunchBuilder::new()
         .with_cfg(config)
         .launch(crate::app::App);
+}
+
+/// Fills a screen that is too small for the usual window. Otherwise the navigation at the bottom
+/// ends up behind the taskbar.
+#[cfg(not(feature = "mobile"))]
+pub fn use_fitting_window() {
+    use_hook(|| {
+        // Tests draw the page without a window.
+        let Some(window) = try_consume_context::<dioxus::desktop::DesktopContext>() else {
+            return;
+        };
+        let screen = window.current_monitor();
+        if screen.is_some_and(|screen| !has_room(screen.size().to_logical(screen.scale_factor()))) {
+            window.set_maximized(true);
+        }
+    });
+}
+
+/// Whether the usual window fits next to a title bar and a taskbar.
+#[cfg(not(feature = "mobile"))]
+fn has_room(screen: LogicalSize<f64>) -> bool {
+    screen.width >= SIZE.width && screen.height >= SIZE.height + 100.0
 }
 
 /// Follows the light or dark mode of the system. Only the page can see it.
@@ -91,4 +116,16 @@ pub fn use_back_button() {
             }
         }
     });
+}
+
+#[cfg(all(test, not(feature = "mobile")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_small_laptop_gets_a_window_that_fits() {
+        assert!(has_room(LogicalSize::new(1920.0, 1080.0)));
+        assert!(!has_room(LogicalSize::new(1366.0, 768.0)));
+        assert!(!has_room(LogicalSize::new(1024.0, 1366.0)));
+    }
 }

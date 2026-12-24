@@ -23,6 +23,8 @@ extend-ignore-re = [
     # A longer German block that ends where the English one starts.
     '(?s)Language::De => \(.*?Language::En',
     '(?s)const DE: .*?\];',
+    # A German text of the Windows installer
+    'LANG_GERMAN\} ".*"',
     '(?s)Language::De\) => format!\(\s*"(?:[^"\\]|\\.)*"',
 ]
 

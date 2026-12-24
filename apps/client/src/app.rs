@@ -30,6 +30,8 @@ pub fn App() -> Element {
     });
     #[cfg(feature = "native")]
     crate::native::use_system_dark(ui.system_dark);
+    #[cfg(all(feature = "native", not(feature = "mobile")))]
+    crate::native::use_fitting_window();
     #[cfg(feature = "mobile")]
     crate::native::use_text_menu();
     #[cfg(feature = "mobile")]
