@@ -11,7 +11,7 @@ else
   checksum=$DX_SHA256
 fi
 mkdir -p "$folder"
-curl -fsSL "https://github.com/DioxusLabs/dioxus/releases/download/v$DX_VERSION/$file" -o "$folder-$file"
+curl -fsSL --retry 5 --retry-all-errors "https://github.com/DioxusLabs/dioxus/releases/download/v$DX_VERSION/$file" -o "$folder-$file"
 echo "$checksum  $folder-$file" | sha256sum --check
 case $file in
   # The tar that comes with Windows also opens zip files.
