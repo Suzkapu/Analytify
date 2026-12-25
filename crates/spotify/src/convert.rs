@@ -92,9 +92,9 @@ pub struct PlaylistJson {
     id: String,
     name: String,
     owner: Option<UserJson>,
-    /// Called `tracks` before February 2026.
-    #[serde(alias = "tracks")]
     items: Option<Total>,
+    /// The name before February 2026. Spotify may send both, so this can't be an alias.
+    tracks: Option<Total>,
     images: Option<Vec<Image>>,
     #[serde(default)]
     external_urls: Links,
@@ -103,9 +103,11 @@ pub struct PlaylistJson {
 #[derive(Deserialize)]
 pub struct PlaylistItemJson {
     added_at: Option<String>,
-    /// Called `track` before February 2026, and still in saved songs. `null` if it is gone.
-    #[serde(alias = "track")]
+    /// `null` if it is gone.
     item: Option<TrackJson>,
+    /// The name before February 2026, and still the one in saved songs. Spotify may send both, so
+    /// this can't be an alias.
+    track: Option<TrackJson>,
 }
 
 /// Only links to Spotify itself are ever offered.
@@ -280,7 +282,7 @@ pub fn playlist(json: PlaylistJson, me: &str) -> Playlist {
         id: json.id,
         name: json.name,
         owner,
-        count: json.items.and_then(|i| i.total),
+        count: json.items.or(json.tracks).and_then(|i| i.total),
         favourites: false,
         url: link(json.external_urls),
     }
@@ -303,7 +305,7 @@ pub fn new_playlist(json: NewPlaylistJson) -> NewPlaylist {
 /// `None` for entries that are no longer available.
 pub fn playlist_song(json: PlaylistItemJson) -> Option<PlaylistSong> {
     Some(PlaylistSong {
-        track: Rc::new(track(json.item?)),
+        track: Rc::new(track(json.item.or(json.track)?)),
         added: json.added_at.as_deref().and_then(Date::parse),
     })
 }
@@ -379,6 +381,22 @@ mod tests {
         }
         let gone = r#"{"added_at": null, "item": null}"#;
         assert!(playlist_song(serde_json::from_str(gone).unwrap()).is_none());
+    }
+
+    #[test]
+    fn playlists_open_while_spotify_sends_both_field_names() {
+        let json = r#"{"id": "p", "name": "Mix", "items": {"total": 3}, "tracks": {"total": 3}}"#;
+        let list = playlist(serde_json::from_str(json).unwrap(), "me");
+        assert_eq!(list.count, Some(3));
+        let songs = [
+            format!(r#""item": {TRACK}, "track": {TRACK}"#),
+            format!(r#""track": {TRACK}, "item": {TRACK}"#),
+            format!(r#""item": null, "track": {TRACK}"#),
+        ];
+        for fields in songs {
+            let song = playlist_song(serde_json::from_str(&format!("{{{fields}}}")).unwrap());
+            assert_eq!(song.unwrap().track.id, "t1", "{fields}");
+        }
     }
 
     #[test]
