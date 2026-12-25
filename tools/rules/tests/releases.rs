@@ -26,30 +26,50 @@ fn sh(folder: &Path, command: &str) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
-/// Android refuses an update with another key, so every phone would be stuck on its old version.
-#[test]
-fn an_app_is_never_signed_with_an_unknown_key() {
-    let here = folder("key");
+/// Signs a package with an invented key. The tool of Android is a stand-in that only copies.
+fn sign(name: &str, options: &[&str]) -> (bool, String, bool) {
+    let here = folder(name);
     fs::write(here.join("out/app-unsigned.apk"), "app").unwrap();
     let key = sh(
         &here,
-        "openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=Invented -keyout key -out cert 2> /dev/null; cat key cert",
+        "openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=Invented -keyout key -out cert 2> /dev/null; cat key cert
+        mkdir -p build-tools/34.0.0
+        printf '#!/usr/bin/env bash\nif [ $1 = sign ]; then cp \"${@: -1}\" \"${@: -2:1}\"; fi\n' > build-tools/34.0.0/apksigner
+        chmod +x build-tools/34.0.0/apksigner",
     );
     let output = Command::new("bash")
         .arg(format!("{DEPLOY}/sign-android.sh"))
+        .args(options)
         .current_dir(&here)
         .env("KEY", key)
         .env("ANDROID_HOME", &here)
         .output()
         .unwrap();
-    let said = String::from_utf8_lossy(&output.stderr);
-    assert!(!output.status.success());
+    let signed = here.join("out/app.apk").exists();
+    fs::remove_dir_all(here).unwrap();
+    let said = String::from_utf8_lossy(&output.stderr).into_owned();
+    (output.status.success(), said, signed)
+}
+
+/// Android refuses an update with another key, so every phone would be stuck on its old version.
+#[test]
+fn an_app_is_never_released_with_an_unknown_key() {
+    let (passed, said, signed) = sign("key", &[]);
+    assert!(!passed && !signed);
     assert!(
         said.contains("not the key of the earlier releases"),
         "{said}"
     );
-    assert!(here.join("out/app-unsigned.apk").exists());
-    fs::remove_dir_all(here).unwrap();
+}
+
+/// The test in the emulator has no access to the real key and makes one of its own.
+#[test]
+fn only_the_test_in_the_emulator_may_use_another_key() {
+    let (passed, said, signed) = sign("try", &["--try"]);
+    assert!(passed && signed, "{said}");
+    let read = |file: &str| fs::read_to_string(format!("{DEPLOY}/{file}")).unwrap();
+    assert!(read("try-android.sh").contains("sign-android.sh --try\n"));
+    assert!(!read("../.github/workflows/packages.yml").contains("--try"));
 }
 
 /// What `check-release.sh` says about a release with these files.

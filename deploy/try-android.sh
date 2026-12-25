@@ -21,7 +21,7 @@ timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 
 # Signed the same way as a release, with a key that only exists for this test.
 KEY=$(openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout - -days 2 -subj /CN=Try 2> /dev/null)
 export KEY
-bash deploy/sign-android.sh
+bash deploy/sign-android.sh --try
 adb install out/*.apk
 # Otherwise the keyboard asks to read the contacts, and that window can cover the app.
 adb shell pm grant com.android.inputmethod.latin android.permission.READ_CONTACTS
