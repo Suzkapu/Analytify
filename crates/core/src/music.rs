@@ -100,6 +100,20 @@ pub enum PlayTime {
     Ended,
 }
 
+/// The music service a song was played with. A scrobbler listens to many of them.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Service {
+    Spotify,
+    YoutubeMusic,
+    AppleMusic,
+    Deezer,
+    Tidal,
+    AmazonMusic,
+    Soundcloud,
+    Qobuz,
+    Bandcamp,
+}
+
 /// One recorded play. Two plays of the same song are two entries.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Play {
@@ -111,6 +125,8 @@ pub struct Play {
     pub time: PlayTime,
     /// How long the song was heard, if the source knows it.
     pub heard_ms: Option<u32>,
+    /// `None` if the source does not say it or names something unknown.
+    pub service: Option<Service>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

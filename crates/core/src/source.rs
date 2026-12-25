@@ -39,6 +39,8 @@ pub struct Account {
 pub enum SourceId {
     Sample,
     Spotify,
+    /// A program that notes what other players play and sends it on.
+    Scrobbler,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]

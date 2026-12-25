@@ -92,6 +92,7 @@ fn play(id: &str, at: Moment) -> Play {
         at,
         time: PlayTime::Unknown,
         heard_ms: None,
+        service: None,
     }
 }
 

@@ -11,7 +11,7 @@ Every record belongs to one account at one source. An account is the permanent I
 | Record | Fields |
 | --- | --- |
 | Ranking | List (songs or artists), period, time, completeness, basis, origin and the IDs from first place to last |
-| Play | Song, time, what the time means, how long it was heard if known, and origin |
+| Play | Song, time, what the time means, how long it was heard if known, the music service if known, and origin |
 | Coverage | Start, end and whether that time was recorded or is a gap. Every range is a record of its own, so two open windows never overwrite each other |
 | Item | Description of a song, album or artist that a ranking or play refers to |
 | Deletion | The removed record and when it was removed. For a play also its details, to recognise it with another time |
