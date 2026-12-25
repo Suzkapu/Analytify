@@ -285,3 +285,17 @@ pub fn SetupScreen(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_strange_answer_does_not_blame_the_connection() {
+        let text = |problem: Problem| (problem.text(Language::De), problem.text(Language::En));
+        let (de, en) = text(Problem::Unreadable);
+        assert!(de.contains("neuere Version") && !de.contains("Verbindung"));
+        assert!(en.contains("newer version") && !en.contains("connection"));
+        assert!(text(Problem::Offline).1.contains("connection"));
+    }
+}

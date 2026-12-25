@@ -8,7 +8,7 @@ exclude_re = [
     "replace sync_folder with \\(\\)",
     # The check builds neither of the two. Chrome covers `web`, and Checks runs the tests of `native`
     # with that feature.
-    "spotify/src/http.rs.* (web|native)::(client|get|post_json|post_form)",
+    "spotify/src/http.rs.* (web|native)::(client|read|get|post_json|post_form)",
 ]
 exclude_globs = [
     "apps/client/**",

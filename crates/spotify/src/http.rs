@@ -22,6 +22,12 @@ fn api_error_for(status: u16) -> SourceError {
     }
 }
 
+/// An answer that arrived but does not fit says nothing about the connection.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+fn understood<T: DeserializeOwned>(body: &str) -> Result<T, SourceError> {
+    serde_json::from_str(body).map_err(|_| SourceError::Unreadable)
+}
+
 #[cfg(target_arch = "wasm32")]
 mod web {
     use super::*;
@@ -35,8 +41,7 @@ mod web {
         if !response.ok() {
             return Err(error_for(response.status()));
         }
-        let body = response.text().await.map_err(|_| SourceError::Offline)?;
-        serde_json::from_str(&body).map_err(|_| SourceError::Unreadable)
+        understood(&response.text().await.map_err(|_| SourceError::Offline)?)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
@@ -99,8 +104,7 @@ mod native {
         if !response.status().is_success() {
             return Err(error_for(response.status().as_u16()));
         }
-        let body = response.bytes().await.map_err(|_| SourceError::Offline)?;
-        serde_json::from_slice(&body).map_err(|_| SourceError::Unreadable)
+        understood(&response.text().await.map_err(|_| SourceError::Offline)?)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
@@ -297,6 +301,15 @@ mod tests {
         );
         assert_eq!(query_value("?code=1&state=abc", "state"), Some("abc"));
         assert_eq!(query_value("?error=access_denied", "code"), None);
+    }
+
+    #[test]
+    fn an_answer_is_understood_or_called_unreadable() {
+        assert_eq!(understood("[1, 2]"), Ok(vec![1, 2]));
+        for strange in ["", "{}", "<html>"] {
+            let answer = understood::<Vec<u8>>(strange);
+            assert_eq!(answer, Err(SourceError::Unreadable), "{strange}");
+        }
     }
 
     #[test]
