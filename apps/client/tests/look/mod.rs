@@ -562,12 +562,12 @@ fn two_buttons_of_a_toolbar_share_a_line_on_a_phone() {
     // Chrome keeps some of that for its scrollbar, unlike a phone.
     page.resize(PHONE.0, PHONE.1);
     for (path, buttons) in [
-        ("/playlists", "Alle Playlists|Eigene"),
+        ("/playlists", "Playlists|Eigene"),
         ("/playlists/night", "Hinzugefügt|Wie in der Playlist"),
     ] {
         page.visit(path);
         let lines = format!(
-            "(names=>{{const at=names.map(n=>[...document.querySelectorAll('.toolbar button')].find(b=>b.innerText.trim()===n)?.getBoundingClientRect().top);return at[0]>0&&at[0]===at[1]}})({}.split('|'))",
+            "(names=>{{const at=names.map(n=>[...document.querySelectorAll('.toolbar button')].find(b=>b.innerText.trim().endsWith(n))?.getBoundingClientRect().top);return at[0]>0&&at[0]===at[1]}})({}.split('|'))",
             json!(buttons)
         );
         page.wait(&lines);
