@@ -20,7 +20,7 @@ for tool in "$@"; do
     *) echo "Unknown tool: $tool" >&2; exit 1 ;;
   esac
   archive=$folder/$tool.tar.gz
-  curl -fsSL --retry 3 "https://github.com/$url" -o "$archive"
+  curl -fsSL --retry 5 --retry-all-errors "https://github.com/$url" -o "$archive"
   echo "$sum  $archive" | sha256sum --check
   mkdir -p "$folder/$tool"
   tar -xzf "$archive" -C "$folder/$tool"

@@ -58,3 +58,27 @@ fn a_real_mistake_is_reported_at_once() {
 fn a_build_that_passes_runs_once() {
     assert_eq!(build("passes", REFUSED, 0), (true, 1));
 }
+
+/// GitHub answers its own computers with 403 now and then. curl only repeats that if it is told to.
+#[test]
+fn every_tool_is_downloaded_again_after_a_refusal() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut found = 0;
+    for folder in ["deploy", "tools", ".github/workflows"] {
+        for file in fs::read_dir(root.join(folder)).unwrap() {
+            let path = file.unwrap().path();
+            let Ok(text) = fs::read_to_string(&path) else {
+                continue;
+            };
+            for line in text.lines().filter(|line| line.contains("curl -fsSL")) {
+                assert!(
+                    line.contains("--retry 5 --retry-all-errors"),
+                    "{}: {line}",
+                    path.display()
+                );
+                found += 1;
+            }
+        }
+    }
+    assert!(found >= 3, "only {found} downloads were found");
+}
