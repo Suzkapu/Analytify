@@ -31,6 +31,7 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$scale" 0
 done
+bash deploy/wait-for-calm.sh
 
 app=net.dynv6.analytify
 
@@ -329,6 +330,7 @@ adb shell su 0 setprop sys.boot_completed 0
 adb shell su 0 start
 timeout 120 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 adb shell wm dismiss-keyguard
+bash deploy/wait-for-calm.sh
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 find_text 'text="Connect Spotify'
 adb logcat -b events -c
