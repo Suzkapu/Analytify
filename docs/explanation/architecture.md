@@ -35,7 +35,7 @@ A source such as Spotify only knows the current rankings and the last 50 plays. 
 - **Gaps are honest.** A time is recorded, a gap or unknown. A song is only called new if the earlier list was complete.
 - **Storage rules come from the source.** Without permission nothing is written. With a limit, `forget_expired` removes what is too old.
 
-An `Archive` is one account in one JSON file. It is the export, the way to another device and the only door for data from outside. It is checked completely before anything is written. `tests/fixtures/archive-1.json` was written by the first version and must stay readable.
+An `Archive` is one account in one JSON file. It is the export, the way to another device and the only door for data from outside. It is checked completely before anything is written. `tests/fixtures/archive-1.json` was written by the first version and must stay readable. `Archive::table` also writes plays or rankings as CSV for a spreadsheet. That is only for reading and can't be imported.
 
 The [data model](../reference/data-model.md) lists the fields and the rules for data from the previous app.
 

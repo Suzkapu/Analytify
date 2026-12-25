@@ -15,7 +15,7 @@ pub use admin::{AdminState, Job, JobState, Outcome, Report};
 pub use appearance::AppearancePanel;
 pub use device::PrivacySettings;
 pub use legal::{AGREEMENT_VERSION, LegalScreen, LegalTopics, LicencesScreen};
-pub use saved::{Added, Answer, SavedData, SavedProblem, SavedState};
+pub use saved::{Added, Answer, Export, SavedData, SavedProblem, SavedState};
 pub use screen::SettingsScreen;
 
 pub const STYLE: &str = include_str!("../style.css");

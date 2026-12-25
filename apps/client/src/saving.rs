@@ -4,8 +4,9 @@
 use analytify_collect::KeptSource;
 use analytify_core::{Capabilities, Moment, Retention, Source};
 use analytify_platform::{self as platform, FileSaved, Store};
-use analytify_settings::{Added, SavedProblem, SavedState};
-use analytify_storage::{Archive, Engine, Gate, Origin, StoreError, wipe};
+use analytify_settings::{Added, Export, SavedProblem, SavedState};
+use analytify_storage::{Archive, Engine, Gate, Origin, StoreError, Table, wipe};
+use analytify_ui::Language;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -165,12 +166,31 @@ impl Saving {
         }
     }
 
-    pub async fn export(&self) -> Result<FileSaved, SavedProblem> {
+    pub async fn export(
+        &self,
+        what: Export,
+        language: Language,
+    ) -> Result<FileSaved, SavedProblem> {
         let library = self.kept()?.library().clone();
         let archive = library.export().await.map_err(problem)?;
+        let separator = match language {
+            Language::De => ';',
+            Language::En => ',',
+        };
         let day = platform::now().date;
-        let name = format!("analytify-{}-{}.json", archive.source, day);
-        Ok(platform::save_file(&name, &archive.to_text()))
+        let start = format!("analytify-{}", archive.source);
+        let (name, text) = match what {
+            Export::Everything => (format!("{start}-{day}.json"), archive.to_text()),
+            Export::Plays => (
+                format!("{start}-plays-{day}.csv"),
+                archive.table(Table::Plays, separator),
+            ),
+            Export::Rankings => (
+                format!("{start}-rankings-{day}.csv"),
+                archive.table(Table::Rankings, separator),
+            ),
+        };
+        Ok(platform::save_file(&name, &text))
     }
 
     pub async fn import(&self, text: &str) -> Result<Added, SavedProblem> {
@@ -299,12 +319,15 @@ mod tests {
     fn look(source: &Source) {
         wait(source.top_artists(Period::FourWeeks, source.today())).unwrap();
     }
-    fn file(result: Result<FileSaved, SavedProblem>) -> String {
+    fn named(result: Result<FileSaved, SavedProblem>, expected: &str) -> String {
         let Ok(FileSaved::Downloads(name)) = result else {
             panic!("{result:?}");
         };
-        assert_eq!(name, "analytify-spotify-2026-05-14.json");
+        assert_eq!(name, expected);
         platform::read(Store::Tab, &name).unwrap()
+    }
+    fn file(result: Result<FileSaved, SavedProblem>) -> String {
+        named(result, "analytify-spotify-2026-05-14.json")
     }
 
     #[test]
@@ -319,7 +342,10 @@ mod tests {
         look(&source);
         assert!(!marked() && saving.engine.borrow().is_none());
         assert_eq!(saving.state(), SavedState::Off);
-        assert_eq!(wait(saving.export()), Err(SavedProblem::Blocked));
+        assert_eq!(
+            wait(saving.export(Export::Everything, Language::En)),
+            Err(SavedProblem::Blocked)
+        );
         // Deleting everything works and does not create a place first.
         assert_eq!(wait(saving.wipe()), Ok(()));
         assert!(!marked() && saving.engine.borrow().is_none());
@@ -331,17 +357,36 @@ mod tests {
         look(&start(&saving, Retention::Unlimited, "me"));
         assert!(marked());
         assert_eq!(saving.state(), SavedState::On);
-        let text = file(wait(saving.export()));
+        let text = file(wait(saving.export(Export::Everything, Language::En)));
         assert!(text.contains("Mira Vale"));
         assert_eq!(wait(saving.clear()), Ok(()));
-        assert!(!file(wait(saving.export())).contains("Mira Vale"));
+        assert!(!file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
         let added = |rankings| Ok(Added { rankings, plays: 0 });
         assert_eq!(wait(saving.import(&text)), added(1));
         assert_eq!(wait(saving.import(&text)), added(0));
-        assert_eq!(file(wait(saving.export())), text);
+        assert_eq!(
+            file(wait(saving.export(Export::Everything, Language::En))),
+            text
+        );
         assert_eq!(wait(saving.import("{}")), Err(SavedProblem::Damaged));
         start(&saving, Retention::Unlimited, "other");
         assert_eq!(wait(saving.import(&text)), Err(SavedProblem::OtherAccount));
+    }
+
+    #[test]
+    fn tables_are_files_of_their_own() {
+        let saving = Saving::default();
+        look(&start(&saving, Retention::Unlimited, "me"));
+        let rankings = named(
+            wait(saving.export(Export::Rankings, Language::En)),
+            "analytify-spotify-rankings-2026-05-14.csv",
+        );
+        assert!(rankings.contains(",artists,4-weeks,1,Mira Vale,"));
+        let plays = named(
+            wait(saving.export(Export::Plays, Language::De)),
+            "analytify-spotify-plays-2026-05-14.csv",
+        );
+        assert!(plays.contains(";heard_ms;") && !plays.contains("Mira Vale"));
     }
 
     #[test]
@@ -368,7 +413,7 @@ mod tests {
         assert!(records(&saving) < before);
         assert_eq!(saving.state(), SavedState::Off);
         start(&saving, Retention::Unlimited, "me");
-        assert!(!file(wait(saving.export())).contains("Mira Vale"));
+        assert!(!file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
     }
 
     #[test]
@@ -379,7 +424,7 @@ mod tests {
         }
         start(&saving, Retention::Denied, "me");
         start(&saving, Retention::Unlimited, "other");
-        assert!(!file(wait(saving.export())).contains("Mira Vale"));
+        assert!(!file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
     }
 
     #[test]
@@ -389,7 +434,7 @@ mod tests {
         saving.stop();
         look(&source);
         start(&saving, Retention::Unlimited, "me");
-        assert!(!file(wait(saving.export())).contains("Mira Vale"));
+        assert!(!file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
     }
 
     #[test]

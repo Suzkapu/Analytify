@@ -19,6 +19,7 @@ mod library;
 mod memory;
 mod plays;
 mod record;
+mod table;
 
 pub use archive::{Archive, Imported};
 #[cfg(target_arch = "wasm32")]
@@ -34,3 +35,4 @@ pub use record::{
     AlbumRecord, ArtistRecord, CoverageRecord, DeletionRecord, Item, List, Name, Origin,
     PlayRecord, Precision, RankingRecord, SongRecord, Stamp, list_name, period_from, period_name,
 };
+pub use table::Table;
