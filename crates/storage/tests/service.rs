@@ -113,3 +113,47 @@ fn a_second_delivery_can_name_the_service() {
     assert_eq!(plays.len(), 1);
     assert_eq!(plays[0].service.as_deref(), Some("deezer"));
 }
+
+/// Imports both one after the other, or together, and says which service the one play ends up with.
+fn joined(first: PlayRecord, second: PlayRecord, together: bool) -> Option<String> {
+    let library = library();
+    let batches = if together {
+        vec![vec![first, second]]
+    } else {
+        vec![vec![first], vec![second]]
+    };
+    for plays in batches {
+        wait(library.import(archive(plays))).unwrap();
+    }
+    let mut plays = wait(library.export()).unwrap().plays;
+    assert_eq!(plays.len(), 1);
+    plays.remove(0).service
+}
+
+/// A play that could be from Spotify must not give points, whichever delivery came first.
+#[test]
+fn spotify_wins_when_two_deliveries_contradict_each_other() {
+    let started = |service| play(0, "started", service);
+    let ended = |service| play(200, "ended", service);
+    for together in [false, true] {
+        for other in [None, Some("deezer")] {
+            let spotify = Some("spotify");
+            let mut pairs = vec![
+                (started(other), started(spotify)),
+                (started(spotify), started(other)),
+            ];
+            if !together {
+                // One delivery with two different times has two plays.
+                pairs.push((started(other), ended(spotify)));
+                pairs.push((started(spotify), ended(other)));
+            }
+            for (first, second) in pairs {
+                let service = joined(first, second, together);
+                assert_eq!(service.as_deref(), spotify, "{other:?} {together}");
+            }
+        }
+        let (first, second) = (started(Some("deezer")), started(Some("tidal")));
+        let service = joined(first, second, together);
+        assert_eq!(service.as_deref(), Some("deezer"));
+    }
+}

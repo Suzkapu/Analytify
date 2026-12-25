@@ -5,7 +5,7 @@
 //! end. Only then two different times can be one play.
 
 use crate::{Change, DeletionRecord, Library, PlayRecord, Precision, StoreError, key, record};
-use analytify_core::PlayTime;
+use analytify_core::{PlayTime, Service};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// How far two clocks may differ, in milliseconds. Some deliveries only have whole seconds.
@@ -31,6 +31,15 @@ fn ends(play: &PlayRecord) -> (Option<i64>, Option<i64>) {
         Some(PlayTime::Ended) => (heard.map(|heard| at - heard), Some(at)),
         _ => (Some(at), Some(at)),
     }
+}
+
+/// The service of a play that arrived twice. A trace of Spotify is never lost, because such a play
+/// must not count in a game.
+fn joined_service(play: &PlayRecord, other: &PlayRecord) -> Option<String> {
+    let spotify = record::service_name(Service::Spotify);
+    let mut both = [play, other].into_iter().filter_map(|p| p.service.as_ref());
+    let found = both.clone().find(|service| *service == spotify);
+    found.or_else(|| both.next()).cloned()
 }
 
 /// Whether one of them was already recognised as the other.
@@ -99,8 +108,20 @@ impl Plays {
         let before = play.clone();
         play.twin_ms = Some(other.at.utc_ms);
         play.heard_ms = play.heard_ms.or(other.heard_ms);
-        play.service = play.service.take().or(other.service.clone());
+        play.service = joined_service(play, other);
         if *play != before {
+            self.changed.insert(key.into());
+        }
+    }
+
+    /// Takes over the service from a delivery with the same time.
+    fn name_service(&mut self, key: &str, other: &PlayRecord) {
+        let Some(play) = self.saved.get_mut(key) else {
+            return;
+        };
+        let service = joined_service(play, other);
+        if play.service != service {
+            play.service = service;
             self.changed.insert(key.into());
         }
     }
@@ -117,6 +138,7 @@ impl Plays {
             if fates[index] == Fate::New {
                 open.push(index);
             } else {
+                self.name_service(&key, play);
                 taken.insert(key);
             }
         }
@@ -158,6 +180,8 @@ impl Plays {
             if fates[index] == Fate::New {
                 self.saved.insert(key.clone(), plays[index].clone());
                 self.changed.insert(key);
+            } else {
+                self.name_service(&key, &plays[index]);
             }
         }
         fates

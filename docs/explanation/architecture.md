@@ -57,7 +57,7 @@ Points come from daily lists that `Listening` in `crates/features/league` counts
 
 `crates/scrobbler` reads what scrobblers send in the format of [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/json.html):
 
-- Any trace of Spotify in a play makes it a Spotify play. Another service only counts if its exact name is known. Plain YouTube, a browser or two answers that contradict each other stay unknown.
+- Any trace of Spotify in a play makes it a Spotify play. Another service only counts if its exact name is known. Plain YouTube, a browser or two answers that contradict each other stay unknown. If a play arrives twice and one of the two says Spotify, it is a Spotify play.
 - Scrobblers rarely send an ID for a song. Its first artist and its title take that place, without guests and differences in capital letters. Two spellings that differ more than that are two songs.
 - A repeated delivery counts once, and one bad entry does not cost the others.
 - Each scrobbler proves itself with a key. Only the SHA-256 of the key is meant to be saved.
