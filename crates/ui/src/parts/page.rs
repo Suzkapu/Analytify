@@ -396,6 +396,20 @@ pub(super) fn explain(error: SourceError, l: Language) -> (&'static str, &'stati
                 "Spotify is not taking requests right now. Wait a little before trying again.",
             ),
         ),
+        SourceError::UsedUp => (
+            l.t("Abfragen aufgebraucht", "Limit reached"),
+            l.t(
+                "Spotify gibt deiner Spotify-App vorübergehend keine Daten mehr. Das kann Stunden dauern, danach geht es von selbst weiter.",
+                "Spotify has paused data for your Spotify app. This can take hours, then it works again by itself.",
+            ),
+        ),
+        SourceError::Failed => (
+            l.t("Störung bei Spotify", "Problem at Spotify"),
+            l.t(
+                "Bei Spotify ist etwas schiefgegangen. An deinem Internet liegt es nicht. Versuche es später noch einmal.",
+                "Something went wrong at Spotify. Your internet is fine. Try again later.",
+            ),
+        ),
         SourceError::Permission => (
             l.t("Erlaubnis fehlt", "Permission needed"),
             l.t(

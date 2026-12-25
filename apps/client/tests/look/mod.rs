@@ -538,6 +538,23 @@ fn the_a_of_the_start_flies_into_the_name() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
+fn the_cover_of_a_playlist_has_one_size() {
+    let mut page = Browser::open();
+    page.click("Try it with sample data");
+    for (width, height) in [PHONE, (1320, 944)] {
+        page.resize(width, height);
+        for name in ["Night Drive", "Favourite tracks"] {
+            page.click("Playlists");
+            page.click(name);
+            page.wait("!!document.querySelector('.playlist-head > .cover')");
+            let size = "document.querySelector('.playlist-head > .cover').offsetWidth";
+            assert_eq!(page.js(size), json!(88), "{name} at {width}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
 fn the_start_of_an_installed_app_never_comes_back() {
     let mut page = Browser::open();
     as_installed(&mut page);

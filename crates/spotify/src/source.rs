@@ -73,6 +73,14 @@ async fn read_pages<T>(
     Ok((items, total))
 }
 
+/// The playlists still open if only the number of saved songs is missing.
+fn favourites_count(answer: Result<Option<u32>, SourceError>) -> Result<Option<u32>, SourceError> {
+    match answer {
+        Err(SourceError::Denied | SourceError::Failed | SourceError::Unreadable) => Ok(None),
+        answer => answer,
+    }
+}
+
 fn ranking_completeness(count: usize, total: Option<usize>) -> Completeness {
     match total {
         Some(total) if count < total.min(RANKING) => Completeness::Partial,
@@ -173,12 +181,12 @@ impl MusicSource for SpotifySource {
         }
         Box::pin(async {
             let me = session::me().await?;
-            let saved: Saved = read(&format!("{API}/tracks?limit=1")).await?;
+            let saved: Result<Saved, _> = read(&format!("{API}/tracks?limit=1")).await;
             let mut lists = vec![Playlist {
                 id: FAVOURITES.into(),
                 name: "Lieblingssongs".into(),
                 owner: Owner::Me,
-                count: saved.total,
+                count: favourites_count(saved.map(|saved| saved.total))?,
                 favourites: true,
                 art: Art::from_text(FAVOURITES),
                 url: Some("https://open.spotify.com/collection/tracks".into()),
@@ -300,6 +308,26 @@ mod tests {
         assert_eq!(read(3, vec![3, 4]), Ok((vec![1, 2, 3], Some(4))));
         // The last page may be empty, for example after something was removed.
         assert_eq!(read(10, vec![]), Ok((vec![1, 2], Some(4))));
+    }
+
+    #[test]
+    fn playlists_open_without_the_number_of_saved_songs() {
+        assert_eq!(favourites_count(Ok(Some(3))), Ok(Some(3)));
+        for error in [
+            SourceError::Denied,
+            SourceError::Failed,
+            SourceError::Unreadable,
+        ] {
+            assert_eq!(favourites_count(Err(error)), Ok(None));
+        }
+        // These concern the playlists as well.
+        for error in [
+            SourceError::Reconnect,
+            SourceError::Offline,
+            SourceError::Busy,
+        ] {
+            assert_eq!(favourites_count(Err(error)), Err(error));
+        }
     }
 
     #[test]

@@ -127,7 +127,12 @@ pub fn StatsScreen(selected: Option<String>, onselect: EventHandler<Option<Strin
 
     rsx! {
         PageHead { feature: Feature::Stats, note,
-            RefreshButton { onclick: move |()| state.refresh += 1 }
+            RefreshButton {
+                onclick: move |()| {
+                    ui.source.peek().refresh();
+                    state.refresh += 1;
+                },
+            }
         }
         Segmented {
             label: l.t("Kategorie", "Category"),

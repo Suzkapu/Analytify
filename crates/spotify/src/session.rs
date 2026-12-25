@@ -1,6 +1,9 @@
 //! Sign-in with PKCE. The app never sees a password and never asks for a client secret.
 
-use crate::http::{form, get, post_form, query_value};
+use crate::{
+    http::{form, get, post_form, query_value},
+    turn::Queue,
+};
 use analytify_core::{Account, SourceError, SourceId};
 use analytify_platform as platform;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -100,6 +103,11 @@ struct Session {
 impl Session {
     fn may_save(&self) -> bool {
         self.scope.split(' ').any(|scope| scope == SAVE_SCOPE)
+    }
+
+    /// Whether the token still works for a request that starts now.
+    fn lasts(&self, now: f64) -> bool {
+        self.expires - now > 60_000.0
     }
 
     /// Spotify only sends what has changed. Who is signed in stays the same.
@@ -311,8 +319,15 @@ pub fn forget_connection() {
 
 /// A token that stays valid for at least another minute.
 pub async fn access_token() -> Result<String, SourceError> {
-    let session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
-    if session.expires > platform::millis() + 60_000.0 {
+    static RENEWING: Queue = Queue::new();
+    let mut session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    if session.lasts(platform::millis()) {
+        return Ok(session.access);
+    }
+    let _turn = RENEWING.turn().await;
+    // The request before this one may have done it.
+    session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    if session.lasts(platform::millis()) {
         return Ok(session.access);
     }
     let answer = post_form::<TokenAnswer>(
@@ -324,7 +339,7 @@ pub async fn access_token() -> Result<String, SourceError> {
         ]),
     )
     .await;
-    // Another request or a sign-out may have been faster. Never bring an old session back.
+    // A new sign-in or a sign-out may have been faster. Never bring an old session back.
     let latest: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
     if latest != session {
         return Ok(latest.access);
@@ -515,6 +530,8 @@ mod tests {
         assert_eq!((&*short.scope, &*short.refresh), ("one two", "r"));
         assert_eq!((&*short.access, &*short.client), ("b", "c"));
         assert_eq!(short.expires, 3_601_000.0);
+        assert!(short.lasts(3_540_999.0));
+        assert!(!short.lasts(3_541_000.0));
         let full = renew(serde_json::json!(
             {"access_token": "b", "expires_in": 1, "refresh_token": "s", "scope": "one"}
         ));

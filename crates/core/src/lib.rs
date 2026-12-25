@@ -7,6 +7,7 @@ mod counted;
 mod date;
 mod music;
 mod ranking;
+mod recent;
 mod source;
 
 pub use copy::{COPY_STEP, CopyProblem, NewPlaylist, Obstacle, PlaylistCopy};
@@ -17,6 +18,7 @@ pub use music::{
     Playlist, PlaylistSong, Track, UNVERIFIED, is_verified, isrc, matches,
 };
 pub use ranking::{Basis, Completeness, Movement, Period, Ranked, Ranking, climbers, movements};
+pub use recent::RecentSource;
 pub use source::{
     Account, Capabilities, MusicSource, Pending, Retention, Source, SourceError, SourceId,
     StorageRules, ready,

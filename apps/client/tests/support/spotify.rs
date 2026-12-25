@@ -14,6 +14,10 @@ pub struct Fixtures {
     /// Everything the app wrote, with the last part of the address.
     pub written: Vec<(String, Value)>,
     may_save: bool,
+    /// How often the app asked for the list of playlists.
+    pub library: usize,
+    /// How often the app asked for a new token without the sign-in page.
+    pub renewed: usize,
     /// Spotify no longer accepts the running sign-in.
     ended: bool,
     token: Value,
@@ -114,6 +118,13 @@ impl Browser {
             let lost = json!({"requestId":id,"errorReason":"ConnectionReset"});
             self.send("Fetch.failRequest", lost);
             return;
+        }
+        if method == "GET" && bare == "https://api.spotify.com/v1/me/playlists" {
+            self.fixtures.library += 1;
+        }
+        let renews = |body: &str| body.contains("grant_type=refresh_token");
+        if request["postData"].as_str().is_some_and(renews) {
+            self.fixtures.renewed += 1;
         }
         let fixtures = &self.fixtures;
         let body = match (method, bare) {

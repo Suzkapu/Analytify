@@ -124,8 +124,8 @@ pub fn PlaylistScreen(
             Notice {
                 title: l.t("Spotify zeigt den Inhalt nicht", "Spotify keeps the content closed"),
                 text: l.t(
-                    "Apps bekommen nur die Songs deiner eigenen und gemeinsamen Playlists. In Spotify selbst kannst du sie weiter hören.",
-                    "Apps only get the songs of playlists you own or work on together. You can still play it in Spotify itself.",
+                    "Sie ist privat, oder Spotify gibt sie nicht an andere Apps weiter, zum Beispiel weil sie von Spotify selbst stammt. In Spotify kannst du sie weiter hören.",
+                    "It is private, or Spotify does not pass it on to other apps, for example because Spotify made it. You can still play it in Spotify itself.",
                 ),
                 if let Some(url) = &playlist.url {
                     a { class: "button", href: "{url}", target: "_blank", rel: "noopener",
@@ -595,6 +595,11 @@ fn Albums(filtered: Filtered) -> Element {
                     let album = group.album.clone();
                     let id = album.id.clone();
                     let open = view.open.as_ref() == Some(&id);
+                    // Files from someone's computer often have none.
+                    let title = match album.title.as_str() {
+                        "" => l.t("Ohne Album", "No album"),
+                        title => title,
+                    };
                     rsx! {
                         li {
                             key: "{id}",
@@ -602,7 +607,7 @@ fn Albums(filtered: Filtered) -> Element {
                             class: if open { "active" },
                             Cover {
                                 art: album.art.clone(),
-                                name: album.title.clone(),
+                                name: title.to_string(),
                                 url: album.url.clone(),
                             }
                             button {
@@ -610,7 +615,7 @@ fn Albums(filtered: Filtered) -> Element {
                                 r#type: "button",
                                 "aria-expanded": open,
                                 onclick: move |_| state.toggle(&id),
-                                strong { "{album.title}" }
+                                strong { "{title}" }
                                 small { "{album.artist}" }
                                 small { class: "quiet", {l.songs(group.songs.len())} }
                             }
