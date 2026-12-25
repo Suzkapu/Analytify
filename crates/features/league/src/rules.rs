@@ -41,31 +41,32 @@ pub enum Rejection {
     TooHigh { rank: usize },
     /// Not enough lists are missing the song.
     TooKnown { missing_from: usize, needed: usize },
-    /// Some rankings are not there. They can't prove that nobody knows the song.
+    /// Nobody else has a ranking, so nothing says whether they know the song.
     Unproven { without_ranking: usize },
 }
 
 /// Checks a song against the lists the others had when the round began.
 ///
 /// The song has to be missing from more than half of them and must not be in anyone's top 20.
+/// Whoever has no list gives no points and does not count here either.
 pub fn check(song: &str, others: &[Option<&DayList>]) -> Result<(), Rejection> {
-    let needed = others.len() / 2 + 1;
+    let lists: Vec<_> = others.iter().flatten().collect();
+    if lists.is_empty() && !others.is_empty() {
+        return Err(Rejection::Unproven {
+            without_ranking: others.len(),
+        });
+    }
+    let needed = lists.len() / 2 + 1;
     let mut missing_from = 0;
-    let mut without_ranking = 0;
-    for list in others {
-        match list {
-            None => without_ranking += 1,
-            Some(list) => match list.ranks.get(song) {
-                None => missing_from += 1,
-                Some(&rank) if rank <= 20 => return Err(Rejection::TooHigh { rank }),
-                Some(_) => {}
-            },
+    for list in lists {
+        match list.ranks.get(song) {
+            None => missing_from += 1,
+            Some(&rank) if rank <= 20 => return Err(Rejection::TooHigh { rank }),
+            Some(_) => {}
         }
     }
     if missing_from >= needed {
         Ok(())
-    } else if missing_from + without_ranking >= needed {
-        Err(Rejection::Unproven { without_ranking })
     } else {
         Err(Rejection::TooKnown {
             missing_from,
@@ -188,11 +189,27 @@ mod tests {
                 needed: 3
             })
         );
+    }
+
+    #[test]
+    fn someone_without_a_list_does_not_count_when_a_song_is_checked() {
+        let without = list("other", 1, 50);
+        let fortieth = list("song", 40, 50);
+        let (no, low) = (Some(&without), Some(&fortieth));
+        assert_eq!(check("song", &[no, no, None, low]), Ok(()));
+        assert_eq!(check("song", &[no, None, None, None]), Ok(()));
         assert_eq!(
-            check("song", &[no, no, None, low]),
-            Err(Rejection::Unproven { without_ranking: 1 })
+            check("song", &[no, None, None, low]),
+            Err(Rejection::TooKnown {
+                missing_from: 1,
+                needed: 2
+            })
         );
-        assert_eq!(check("song", &[no, no, no, None]), Ok(()));
+        // Without a single list nobody can say anything about the song.
+        assert_eq!(
+            check("song", &[None, None]),
+            Err(Rejection::Unproven { without_ranking: 2 })
+        );
     }
 
     #[test]

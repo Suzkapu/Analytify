@@ -27,12 +27,13 @@ fn service(member: usize, n: u32) -> Option<Service> {
     match member {
         SHORT => Some(Service::Deezer),
         SPOTIFY_ONLY => Some(Service::Spotify),
-        GAP => (noise(n, 91) > 0.1).then_some(Service::YoutubeMusic),
+        GAP => (pick(n, 91, 10) != 0).then_some(Service::YoutubeMusic),
         _ => Some(Service::YoutubeMusic),
     }
 }
 
-fn listening(sample: &SampleSource, member: usize) -> Listening {
+/// Everything someone heard, with the gap in the recording if there is one.
+fn heard(sample: &SampleSource, member: usize) -> (Vec<Heard>, Option<Coverage>) {
     let at = |back: i32| Moment::new(sample.today.plus(-back), 0, 0);
     let gap = Coverage {
         source: SourceId::Sample,
@@ -59,9 +60,13 @@ fn listening(sample: &SampleSource, member: usize) -> Listening {
             });
         }
     }
-    let coverage = if member == GAP { vec![gap] } else { Vec::new() };
+    (heard, (member == GAP).then_some(gap))
+}
+
+fn listening(sample: &SampleSource, member: usize) -> Listening {
+    let (heard, gap) = heard(sample, member);
     let now = Moment::new(sample.today, 12, 24);
-    Listening::new(SourceId::Sample, heard, coverage, now)
+    Listening::new(SourceId::Sample, heard, gap.into_iter().collect(), now)
 }
 
 /// Every day begins at seven with one song after the other.
@@ -94,6 +99,7 @@ pub fn listened_leagues() -> (Vec<League>, Vec<Rc<Track>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use analytify_core::Art;
     use analytify_league::Pick;
 
     fn friday() -> (League, Date) {
@@ -144,5 +150,42 @@ mod tests {
         let allowed = tracks.iter().filter(|t| league.check(&t.id, today).is_ok());
         let allowed = allowed.count();
         assert!(allowed > 20, "{allowed}");
+    }
+
+    #[test]
+    fn everyone_listens_in_the_morning_with_their_own_service() {
+        let sample = SampleSource::default();
+        for member in 0..5 {
+            let (heard, gap) = heard(&sample, member);
+            assert_eq!(gap.is_some(), member == GAP);
+            for one in &heard {
+                assert!((7 * 60..9 * 60).contains(&one.play.at.minute));
+            }
+            let mut services: Vec<_> = heard.iter().filter_map(|h| h.service).collect();
+            let unknown = heard.len() - services.len();
+            assert_eq!((40..160).contains(&unknown), member == GAP, "{unknown}");
+            assert_eq!(unknown == 0, member != GAP);
+            services.dedup();
+            let own = match member {
+                SHORT => Service::Deezer,
+                SPOTIFY_ONLY => Service::Spotify,
+                _ => Service::YoutubeMusic,
+            };
+            assert_eq!(services, [own]);
+        }
+    }
+
+    /// Other tests and screenshots rely on it. Change the numbers only together with the sample.
+    #[test]
+    fn the_invented_plays_never_change() {
+        let sample = SampleSource::default();
+        let prints = [0, 1, 2, 3, 4].map(|member| {
+            let (heard, gap) = heard(&sample, member);
+            let short = |h: &Heard| (h.play.track.id.clone(), h.play.at, h.service);
+            let all: Vec<_> = heard.iter().map(short).collect();
+            Art::from_text(&format!("{all:?} {gap:?}")).seed
+        });
+        let expected = [2903814986, 1645772930, 2939658842, 3459351405, 2108676014];
+        assert_eq!(prints, expected);
     }
 }

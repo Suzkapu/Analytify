@@ -4,6 +4,7 @@
 //! if it does not live in a folder that already has a layer.
 
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// Where a crate stands. A crate may only use what its layer is allowed to know.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -127,16 +128,12 @@ fn short(name: &str) -> &str {
 
 /// Whether a crate contains another one, directly or through the crates it uses.
 fn contains(crates: &[Crate], one: &Crate, wanted: &str) -> bool {
-    let mut found: Vec<&str> = one.ours.iter().map(String::as_str).collect();
-    let mut next = 0;
-    while let Some(name) = found.get(next).copied() {
-        next += 1;
-        let inner = crates.iter().filter(|c| c.name == name);
-        for used in inner.flat_map(|c| &c.ours) {
-            if !found.contains(&used.as_str()) {
-                found.push(used);
-            }
-        }
+    let mut found: HashSet<&String> = one.ours.iter().collect();
+    // Each round goes one crate deeper, and no way is longer than the list of crates.
+    for _ in crates {
+        let inner = crates.iter().filter(|c| found.contains(&c.name));
+        let deeper: Vec<_> = inner.flat_map(|c| &c.ours).collect();
+        found.extend(deeper);
     }
     found.iter().any(|name| short(name) == wanted)
 }

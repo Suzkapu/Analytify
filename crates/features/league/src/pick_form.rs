@@ -33,10 +33,10 @@ fn explain(rejection: Rejection, l: Language) -> String {
             "The song is missing from only {missing_from} lists. It has to be missing from at least {needed}."
         ),
         (Rejection::Unproven { without_ranking }, Language::De) => format!(
-            "Von {without_ranking} Mitgliedern fehlt das Ranking. Ohne lässt sich nicht prüfen, ob sie den Song kennen."
+            "Von allen anderen ({without_ranking}) fehlt das Ranking. Ohne lässt sich nicht prüfen, ob jemand den Song kennt."
         ),
         (Rejection::Unproven { without_ranking }, Language::En) => format!(
-            "The ranking of {without_ranking} members is missing. Without it nobody can tell whether they know the song."
+            "The rankings of all others ({without_ranking}) are missing. Without one nobody can tell whether someone knows the song."
         ),
     }
 }
@@ -119,8 +119,8 @@ pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Eleme
             } else {
                 p { class: "note",
                     {l.t(
-                        "Der Song muss bei mehr als der Hälfte der anderen fehlen und darf bei niemandem in den Top 20 sein.",
-                        "The song has to be missing from more than half of the others’ lists and can’t be in anyone’s top 20.",
+                        "Der Song muss bei mehr als der Hälfte der anderen fehlen und darf bei niemandem in den Top 20 sein. Wer keine Daten hat, zählt nicht mit.",
+                        "The song has to be missing from more than half of the others’ lists and can’t be in anyone’s top 20. Members without data don’t count.",
                     )}
                 }
                 SearchField {
@@ -156,6 +156,28 @@ pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Eleme
                     }
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rejection_names_its_reason_in_both_languages() {
+        let too_known = Rejection::TooKnown {
+            missing_from: 1,
+            needed: 3,
+        };
+        let unproven = Rejection::Unproven { without_ranking: 4 };
+        for (rejection, de, en) in [
+            (Rejection::TooHigh { rank: 12 }, "Platz 12", "#12"),
+            (too_known, "mindestens 3", "at least 3"),
+            (unproven, "allen anderen (4)", "all others (4)"),
+        ] {
+            assert!(explain(rejection, Language::De).contains(de));
+            assert!(explain(rejection, Language::En).contains(en));
         }
     }
 }
