@@ -136,6 +136,11 @@ pub fn local_moment(timestamp: &str) -> Option<Moment> {
     Some(moment(time.with_timezone(&Local)))
 }
 
+/// Runs to the end, whatever happens to the page that started it.
+pub fn detach(work: impl Future<Output = ()> + Send + 'static) {
+    tokio::spawn(work);
+}
+
 pub fn millis() -> f64 {
     chrono::Utc::now().timestamp_millis() as f64
 }

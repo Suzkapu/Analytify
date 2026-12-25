@@ -91,7 +91,7 @@ pub fn PrivacySettings(connection: Connection, saved: SavedData) -> Element {
                     }
                     tr { role: "row",
                         td { role: "cell", {l.t("Spotify-Anmeldung", "Spotify sign-in")} }
-                        td { role: "cell", {l.t("bis du dich abmeldest oder den Tab schließt", "until you sign out or close the tab")} }
+                        td { role: "cell", {l.t("bis du dich abmeldest, im Browser und am Computer höchstens bis zum Schließen", "until you sign out, in a browser and on a computer until you close it at the latest")} }
                     }
                     tr { role: "row",
                         td { role: "cell", {l.t("Songs, Rankings und Verlauf", "Songs, rankings and history")} }

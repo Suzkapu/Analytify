@@ -121,6 +121,11 @@ pub fn local_moment(timestamp: &str) -> Option<Moment> {
     (!date.get_time().is_nan()).then(|| moment(&date))
 }
 
+/// Runs to the end, whatever happens to the page that started it.
+pub fn detach(work: impl Future<Output = ()> + 'static) {
+    wasm_bindgen_futures::spawn_local(work);
+}
+
 pub fn millis() -> f64 {
     js_sys::Date::now()
 }
