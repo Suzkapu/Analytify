@@ -46,8 +46,6 @@ pub fn App() -> Element {
     crate::native::use_fitting_window();
     #[cfg(feature = "mobile")]
     crate::native::use_text_menu();
-    #[cfg(feature = "mobile")]
-    crate::native::use_wakefulness();
     use_effect(move || {
         let prefs = ui.prefs.read();
         // A first visit leaves nothing behind until something was changed.

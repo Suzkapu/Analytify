@@ -13,7 +13,7 @@
 
 @media (max-width: 67.49rem) {
   .popover, .details, .anchor.start .popover {
-    position: fixed; z-index: 45; inset: auto 0 0; width: auto; max-width: none; max-height: 82dvh;
+    position: fixed; z-index: 45; inset: auto 0 0; width: auto; min-width: 0; max-width: none; max-height: 82dvh;
     border-radius: 1.5rem 1.5rem 0 0; padding-bottom: env(safe-area-inset-bottom);
   }
   .anchor.middle .popover { inset-inline: 0; translate: none; }

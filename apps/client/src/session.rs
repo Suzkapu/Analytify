@@ -3,7 +3,7 @@ use analytify_auth::Problem;
 use analytify_core::{Source, SourceError};
 use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_sample::SampleSource;
-use analytify_settings::{Added, Answer, Connection, SavedData};
+use analytify_settings::{Added, Answer, Connection, Export, SavedData};
 use analytify_ui::{CopyReturn, Ui, use_ui};
 use dioxus::prelude::*;
 use std::rc::Rc;
@@ -286,9 +286,10 @@ impl Session {
         let [export, import, clear, wipe] = std::array::from_fn(|_| saving.clone());
         SavedData {
             state: saving.state(),
-            export: Callback::new(move |()| -> Answer<FileSaved> {
+            export: Callback::new(move |what: Export| -> Answer<FileSaved> {
                 let saving = export.clone();
-                Box::pin(async move { saving.export().await })
+                let language = self.ui.language();
+                Box::pin(async move { saving.export(what, language).await })
             }),
             import: Callback::new(move |text: String| -> Answer<Added> {
                 let saving = import.clone();

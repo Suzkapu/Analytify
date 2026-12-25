@@ -51,6 +51,14 @@ const LOST: &str = r#"(() => {
         // Letters below each other instead of words.
         const word = Math.max(...(e.innerText || '').split(/\s/).map((w) => w.length));
         if (text && word > 5 && r.width < 2.4 * parseFloat(s.fontSize)) lost.push(`squeezed: ${name(e)}`);
+        // A number or the short name of a day stays in one line and in its own place.
+        const line = [...e.childNodes].filter((n) => n.nodeType === 3 && /^\s*(\d+|\p{L}{2,3})\s*$/u.test(n.data));
+        for (const n of line) {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+            if (lines > 1 || range.getBoundingClientRect().width > r.width + 1) lost.push(`broken: ${name(e)}`);
+        }
         for (let p = e; p && !p.matches('.app'); p = p.parentElement) {
             const c = getComputedStyle(p), b = p.getBoundingClientRect();
             if (!['hidden', 'clip'].includes(c.overflowX) || b.width < 2) continue;
@@ -137,4 +145,40 @@ fn a_table_stays_a_table_for_a_screen_reader_on_a_narrow_page() {
         assert!(wide.iter().all(|count| *count > 0), "{path}: {wide:?}");
         assert_eq!(announced(320), wide, "{path} {opener}");
     }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn every_menu_fits_on_a_phone_with_double_text() {
+    let mut page = Browser::open_with_text(32);
+    page.click("Try it with sample data");
+    page.wait("!!document.querySelector('.ranking .entry strong')");
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({language:'De'}))");
+    let openers =
+        "[...document.querySelectorAll('.app [aria-haspopup]')].filter(b=>b.checkVisibility())";
+    let (mut problems, mut opened) = (Vec::new(), 0);
+    for path in ["/stats", "/history", "/playlists", "/playlists/night"] {
+        for width in [320, 402] {
+            page.resize(width, 874);
+            page.js("window.before = true");
+            page.visit(path);
+            page.wait(&format!("!window.before && {openers}.length>0"));
+            page.js("document.querySelector('.app').style.hyphens = 'none'");
+            let count = page.js(&format!("{openers}.length")).as_u64().unwrap();
+            for index in 0..count {
+                page.js(&format!("{openers}[{index}].click()"));
+                page.wait("!!document.querySelector('.popover')");
+                page.settle();
+                for lost in page.js(LOST).as_array().unwrap() {
+                    let lost = lost.as_str().unwrap();
+                    problems.push(format!("{path} at {width}, menu {index}: {lost}"));
+                }
+                opened += 1;
+                page.js("document.querySelector('.popover [aria-label=\"Schließen\"]').click()");
+                page.wait("!document.querySelector('.popover')");
+            }
+        }
+    }
+    assert!(opened > 12, "only {opened} menus");
+    assert_eq!(json!(problems), json!([]), "{problems:#?}");
 }
