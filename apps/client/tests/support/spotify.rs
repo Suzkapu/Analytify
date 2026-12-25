@@ -37,12 +37,16 @@ impl Browser {
             .map(|n| json!({"added_at":"2026-05-01T08:00:00Z","item":song(n)}))
             .collect();
         items[1]["item"] = json!({"uri":"spotify:local:demo","name":"Invented Demo Tape"});
+        // Spotify sends the old field names next to the new ones.
+        for item in &mut items {
+            item["track"] = item["item"].clone();
+        }
         self.fixtures = Fixtures {
             denied: vec![0],
             token: encode(token(scope)),
             token_to_save: encode(token(&format!("{scope} playlist-modify-private"))),
             playlists: encode(
-                json!({"items":[{"id":"mix","name":"Invented Mix","owner":{"id":"invented-profile"}}],"next":null,"total":1}),
+                json!({"items":[{"id":"mix","name":"Invented Mix","owner":{"id":"invented-profile"},"items":{"total":102},"tracks":{"total":102}}],"next":null,"total":1}),
             ),
             content: encode(json!({"items":items,"next":null,"total":102})),
             created: encode(
