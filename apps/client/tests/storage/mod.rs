@@ -56,3 +56,16 @@ fn a_deleted_database_starts_again_empty() {
     assert_eq!(step(&mut page, "deleted"), "done a=new");
     assert_eq!(step(&mut page, "show"), "done a=new");
 }
+
+/// One tab reads what is there, another one saves, and then the first one deletes.
+#[test]
+#[ignore = "requires Chrome and the storage example for the web"]
+fn two_tabs_wait_for_each_other() {
+    assert_eq!(step(&mut open(), "titles"), "done kept");
+}
+
+#[test]
+#[ignore = "requires Chrome and the storage example for the web"]
+fn nobody_waits_for_someone_who_left() {
+    assert_eq!(step(&mut open(), "waiting"), "done free");
+}

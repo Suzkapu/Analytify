@@ -1,8 +1,11 @@
 //! IndexedDB, the database that every browser brings along.
 
-use crate::{Change, Engine, StoreError, Task};
-use js_sys::Promise;
-use std::cell::RefCell;
+use crate::{Change, Engine, StoreError, Task, Turn};
+use js_sys::{Function, Promise, Reflect};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
@@ -60,6 +63,57 @@ fn texts(request: &IdbRequest) -> Result<Vec<Option<String>>, StoreError> {
 
 fn text(key: &str, value: Option<String>) -> Result<String, StoreError> {
     value.ok_or_else(|| StoreError::Damaged(key.into()))
+}
+
+/// What a turn and the browser both know about it.
+#[derive(Default)]
+struct Hold {
+    release: Cell<Option<Function>>,
+    over: Cell<bool>,
+}
+
+/// Asks the browser for a lock with this name that all tabs share. It lets go of it by itself when a
+/// tab closes. `web-sys` only offers this with a special compiler flag.
+async fn lock(name: &str) -> Result<Turn, JsValue> {
+    let window = web_sys::window().ok_or(JsValue::NULL)?;
+    let locks = Reflect::get(&window.navigator(), &"locks".into())?;
+    let request: Function = Reflect::get(&locks, &"request".into())?.dyn_into()?;
+    let hold = Rc::<Hold>::default();
+    let ending = hold.clone();
+    // Made before waiting, because the one who waits can go away before or after it is granted.
+    let turn = Turn::new(move || {
+        ending.over.set(true);
+        if let Some(release) = ending.release.take() {
+            let _ = release.call0(&JsValue::NULL);
+        }
+    });
+    let granted = Promise::new(&mut |done, failed| {
+        let hold = hold.clone();
+        // The browser keeps the lock until the promise that it gets here is settled.
+        let holding = Closure::once_into_js(move || {
+            let _ = done.call0(&JsValue::NULL);
+            Promise::new(&mut |release, _| {
+                if hold.over.get() {
+                    let _ = release.call0(&JsValue::NULL);
+                } else {
+                    hold.release.set(Some(release));
+                }
+            })
+        });
+        match request.call2(&locks, &name.into(), &holding) {
+            Ok(answer) => {
+                let refused = Reflect::get(&answer, &"catch".into());
+                if let Ok(refused) = refused.and_then(|f| f.dyn_into::<Function>()) {
+                    let _ = refused.call1(&answer, &failed);
+                }
+            }
+            Err(error) => {
+                let _ = failed.call1(&JsValue::NULL, &error);
+            }
+        }
+    });
+    JsFuture::from(granted).await?;
+    Ok(turn)
 }
 
 impl BrowserEngine {
@@ -205,6 +259,16 @@ impl Engine for BrowserEngine {
                 }
             }
             complete(&transaction).await
+        })
+    }
+
+    fn turn(&self) -> Task<'_, Turn> {
+        Box::pin(async move {
+            // An old browser without locks still saves. Only two tabs at the same moment can then
+            // lose the name of a song.
+            Ok(lock(&format!("{}-saving", self.name))
+                .await
+                .unwrap_or_default())
         })
     }
 }
