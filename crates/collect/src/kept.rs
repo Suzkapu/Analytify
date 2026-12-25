@@ -56,10 +56,8 @@ struct Inner {
 
 /// Whether saved data may stand in for the source. Everything else needs the person to act.
 fn passes(error: SourceError) -> bool {
-    matches!(
-        error,
-        SourceError::Offline | SourceError::Busy | SourceError::Unreadable
-    )
+    use SourceError::{Busy, Failed, Offline, Unreadable, UsedUp};
+    matches!(error, Offline | Busy | UsedUp | Failed | Unreadable)
 }
 
 /// Whether there was an answer. What a source does not offer is no reason to stop.
@@ -344,6 +342,10 @@ impl MusicSource for KeptSource {
                 answer => answer,
             }
         })
+    }
+
+    fn refresh(&self) {
+        self.0.live.refresh();
     }
 
     fn playlists(&self) -> Pending<Vec<Playlist>> {

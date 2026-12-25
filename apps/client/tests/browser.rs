@@ -143,6 +143,22 @@ fn an_expired_sign_in_can_be_renewed_on_the_same_page() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
+fn two_lists_at_once_renew_the_sign_in_only_once() {
+    let mut page = Browser::open();
+    page.simulate_spotify();
+    page.fixtures.denied.clear();
+    connect(&mut page, false);
+    page.expect_page("/stats", "Stats");
+    // An hour later. Spotify takes each key for renewing only once.
+    page.js("(k=>sessionStorage.setItem(k,JSON.stringify({...JSON.parse(sessionStorage.getItem(k)),expires:0})))('analytify.spotify.session')");
+    page.visit("/playlists/mix");
+    page.wait("document.querySelector('main')?.innerText.includes('Invented 2')");
+    page.wait("document.querySelector('h1')?.innerText==='Invented Mix'");
+    assert_eq!(page.fixtures.renewed, 1);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
 fn login_and_sample_reflow_with_double_text() {
     for text in [16, 32] {
         let mut page = Browser::open_with_text(text);

@@ -30,6 +30,36 @@ fn connected() -> Browser {
     page
 }
 
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_file_without_details_leaves_no_empty_line() {
+    let mut page = connected();
+    page.wait("document.querySelector('main').innerText.includes('Invented Demo Tape')");
+    page.click("Albums");
+    page.wait("document.querySelector('main').innerText.includes('No album')");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn going_back_finds_the_same_place_without_asking_again() {
+    let mut page = connected();
+    page.resize(402, 500);
+    page.wait("document.querySelectorAll('main .item').length > 20");
+    page.js("scrollTo(0, 900)");
+    page.wait("scrollY === 900");
+    page.js("[...document.querySelectorAll('.bottom a')].find(a=>a.innerText.includes('Playlists')).click()");
+    page.wait("location.pathname==='/playlists' && scrollY < 900");
+    page.js("history.back()");
+    page.wait("location.pathname==='/playlists/mix' && scrollY === 900");
+    // The list was asked for once, although three pages have shown it.
+    assert_eq!(page.fixtures.library, 1);
+    page.click("Playlists");
+    page.click("Refresh");
+    page.wait("!document.body.innerText.includes('Refreshing')");
+    page.js("1");
+    assert_eq!(page.fixtures.library, 2);
+}
+
 /// The names of the new playlists and the songs that went into them.
 fn arrived(page: &Browser) -> (Vec<Value>, Vec<usize>) {
     let written = page.fixtures.written.iter();

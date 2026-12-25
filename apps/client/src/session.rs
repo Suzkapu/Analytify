@@ -46,6 +46,7 @@ fn setback(problem: Problem) -> SourceError {
         Problem::Offline => SourceError::Offline,
         Problem::Busy => SourceError::Busy,
         Problem::Unreadable => SourceError::Unreadable,
+        Problem::Failed => SourceError::Failed,
         _ => SourceError::Permission,
     }
 }
@@ -347,6 +348,7 @@ mod tests {
         assert_eq!(setback(Problem::Offline), SourceError::Offline);
         assert_eq!(setback(Problem::Busy), SourceError::Busy);
         assert_eq!(setback(Problem::Unreadable), SourceError::Unreadable);
+        assert_eq!(setback(Problem::Failed), SourceError::Failed);
         for no in [Problem::Cancelled, Problem::Denied] {
             assert_eq!(setback(no), SourceError::Permission);
         }

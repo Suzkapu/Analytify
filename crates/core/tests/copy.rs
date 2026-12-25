@@ -186,6 +186,10 @@ fn a_lost_answer_to_creating_never_leads_to_a_second_playlist_by_itself() {
     assert_eq!(wait(copy.run(&source, |_| {})), Err(CopyProblem::Unclear));
     assert_eq!(fake.0.borrow().playlists.len(), 1);
     assert!(!copy.is_started());
+    // A server that fails while answering may have created it as well.
+    let failed = Fault::Refused(SourceError::Failed);
+    let (_, source, mut copy) = start(Some((0, failed)));
+    assert_eq!(wait(copy.run(&source, |_| {})), Err(CopyProblem::Unclear));
 }
 
 #[test]

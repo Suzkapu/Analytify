@@ -1,0 +1,172 @@
+//! What a screen shows while it loads, and how often it asks.
+
+use analytify_core::{
+    Artist, Capabilities, Date, MusicSource, Pending, Period, PlayLog, Playlist, PlaylistSong,
+    Ranking, Source, SourceError, Track, ready,
+};
+use analytify_ui::{Language, Loaded, Preferences, Status, provide_ui, use_load};
+use dioxus::prelude::*;
+use std::{
+    cell::{Cell, RefCell},
+    pin::pin,
+    rc::Rc,
+    task::{Context, Poll, Waker},
+};
+
+/// Repeats which playlist it was asked for. It can keep someone waiting.
+#[derive(Clone, Default)]
+struct Echo {
+    asked: Rc<RefCell<Vec<String>>>,
+    slow: Rc<Cell<bool>>,
+}
+
+impl MusicSource for Echo {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::default()
+    }
+    fn today(&self) -> Date {
+        Date::parse("2026-05-14").unwrap()
+    }
+    fn refresh(&self) {
+        self.asked.borrow_mut().push("refresh".into());
+    }
+    fn ranking_dates(&self, _: Period) -> Vec<Date> {
+        vec![]
+    }
+    fn top_songs(&self, _: Period, _: Date) -> Pending<Ranking<Track>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn top_artists(&self, _: Period, _: Date) -> Pending<Ranking<Artist>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn plays(&self) -> Pending<PlayLog> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn playlists(&self) -> Pending<Vec<Playlist>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
+        self.asked.borrow_mut().push(id.into());
+        let (slow, gone) = (self.slow.clone(), id == "gone");
+        Box::pin(std::future::poll_fn(move |_| match (slow.get(), gone) {
+            (true, _) => Poll::Pending,
+            (_, true) => Poll::Ready(Err(SourceError::Denied)),
+            _ => Poll::Ready(Ok(vec![])),
+        }))
+    }
+}
+
+/// The parts of the screen that the test looks at and changes.
+#[derive(Clone, Copy)]
+struct Inside {
+    source: Signal<Source>,
+    id: Signal<String>,
+    songs: Loaded<Vec<PlaylistSong>>,
+}
+
+#[derive(Clone)]
+struct Start {
+    source: Echo,
+    id: &'static str,
+    /// What the very first picture of the page showed.
+    first: Rc<Cell<Option<Status>>>,
+    inside: Rc<Cell<Option<Inside>>>,
+}
+
+fn app(start: Start) -> Element {
+    let source = Source::new(start.source.clone());
+    let ui = provide_ui(Preferences::default, || Language::En, || true, || source);
+    let id = use_signal(|| start.id.to_string());
+    let songs = use_load(
+        move || id.read().clone(),
+        |source, id: &String| source.playlist_songs(id),
+    );
+    if start.first.get().is_none() {
+        start.first.set(Some(*songs.status.peek()));
+    }
+    let source = ui.source;
+    start.inside.set(Some(Inside { source, id, songs }));
+    rsx! {}
+}
+
+struct Page {
+    dom: VirtualDom,
+    start: Start,
+}
+
+impl Page {
+    fn open(source: &Echo, id: &'static str) -> Self {
+        let start = Start {
+            source: source.clone(),
+            id,
+            first: Rc::default(),
+            inside: Rc::default(),
+        };
+        let mut dom = VirtualDom::new_with_props(app, start.clone());
+        dom.rebuild_in_place();
+        let mut page = Self { dom, start };
+        page.settle();
+        page
+    }
+
+    /// Lets everything run that does not wait.
+    fn settle(&mut self) {
+        let mut context = Context::from_waker(Waker::noop());
+        while pin!(self.dom.wait_for_work()).poll(&mut context).is_ready() {
+            self.dom
+                .render_immediate(&mut dioxus::dioxus_core::NoOpMutations);
+        }
+    }
+
+    fn change(&mut self, change: impl FnOnce(Inside)) {
+        let inside = self.start.inside.get().unwrap();
+        self.dom.in_runtime(|| change(inside));
+        self.settle();
+    }
+
+    fn status(&mut self) -> Status {
+        *self.start.inside.get().unwrap().songs.status.peek()
+    }
+}
+
+fn heard(source: &Echo) -> String {
+    source.asked.take().join(" ")
+}
+
+#[test]
+fn a_known_answer_shows_with_the_first_picture_and_is_asked_for_once() {
+    let source = Echo::default();
+    let mut page = Page::open(&source, "a");
+    assert_eq!(page.start.first.get(), Some(Status::Ready));
+    assert_eq!(page.status(), Status::Ready);
+    assert_eq!(heard(&source), "a");
+}
+
+#[test]
+fn a_slow_answer_and_a_refusal_arrive_later() {
+    let source = Echo::default();
+    source.slow.set(true);
+    let mut page = Page::open(&source, "a");
+    assert_eq!(page.start.first.get(), Some(Status::Loading));
+    assert_eq!(page.status(), Status::Loading);
+    assert_eq!(heard(&source), "a");
+
+    source.slow.set(false);
+    let mut page = Page::open(&source, "gone");
+    assert_eq!(page.status(), Status::Failed(SourceError::Denied));
+    assert_eq!(heard(&source), "gone");
+}
+
+#[test]
+fn another_selection_another_source_and_a_retry_ask_again() {
+    let source = Echo::default();
+    let mut page = Page::open(&source, "a");
+    heard(&source);
+    page.change(|mut inside| inside.id.set("b".into()));
+    assert_eq!(heard(&source), "b");
+    page.change(|inside| inside.songs.retry());
+    assert_eq!(heard(&source), "refresh b");
+    let other = Echo::default();
+    page.change(|mut inside| inside.source.set(Source::new(other.clone())));
+    assert_eq!((heard(&source), heard(&other)), (String::new(), "b".into()));
+}

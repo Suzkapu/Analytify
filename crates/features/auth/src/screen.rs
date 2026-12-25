@@ -18,6 +18,8 @@ pub enum Problem {
     /// Spotify answered in a way that this version does not understand.
     Unreadable,
     Busy,
+    /// Spotify itself had a problem.
+    Failed,
 }
 
 impl Problem {
@@ -54,6 +56,10 @@ impl Problem {
             Self::Busy => l.t(
                 "Spotify nimmt gerade keine Anfragen an. Warte etwas, bevor du es wieder versuchst.",
                 "Spotify is not taking requests right now. Wait a little before trying again.",
+            ),
+            Self::Failed => l.t(
+                "Spotify hat gerade eine Störung. Versuche es später noch einmal.",
+                "Spotify has a problem right now. Try again later.",
             ),
         }
     }

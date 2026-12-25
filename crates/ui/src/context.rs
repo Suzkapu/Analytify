@@ -1,7 +1,12 @@
 use crate::{Feature, Language, Preferences};
 use analytify_core::{Pending, Source, SourceError, Track};
 use dioxus::prelude::*;
-use std::{collections::BTreeMap, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::BTreeMap,
+    rc::Rc,
+    task::{Context, Poll, Waker},
+};
 
 /// A short message at the bottom, optionally with a way back.
 #[derive(Clone, PartialEq)]
@@ -112,6 +117,7 @@ pub struct Loaded<T: 'static> {
     pub data: Signal<Option<T>>,
     pub status: Signal<Status>,
     attempt: Signal<u32>,
+    source: Signal<Source>,
 }
 
 impl<T> Clone for Loaded<T> {
@@ -128,11 +134,45 @@ impl<T> PartialEq for Loaded<T> {
 
 impl<T> Loaded<T> {
     pub fn retry(mut self) {
+        self.source.peek().refresh();
         self.attempt += 1;
     }
 }
 
-/// Loads data for the current selection.
+/// The first request of a screen and its answer, if that is there already.
+struct First<K, T> {
+    source: Source,
+    key: K,
+    pending: Option<Pending<T>>,
+    answer: Option<T>,
+}
+
+impl<K, T> First<K, T> {
+    fn ask(source: Source, key: K, load: impl Fn(&Source, &K) -> Pending<T>) -> Self
+    where
+        T: 'static,
+    {
+        let mut pending = load(&source, &key);
+        // Whoever really waits for it leaves another waker later.
+        let look = pending
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()));
+        let (pending, answer) = match look {
+            Poll::Ready(Ok(answer)) => (None, Some(answer)),
+            Poll::Ready(Err(error)) => (Some(analytify_core::ready(Err(error))), None),
+            Poll::Pending => (Some(pending), None),
+        };
+        Self {
+            source,
+            key,
+            pending,
+            answer,
+        }
+    }
+}
+
+/// Loads data for the current selection. What is known already shows with the first picture of the
+/// page, so that going back does not flicker and finds the place where someone was.
 ///
 /// `key` reads the signals that decide what to load. A change cancels the running request, so a
 /// late answer never replaces a newer selection. If a retry fails, the last good result stays.
@@ -141,20 +181,37 @@ pub fn use_load<K, T>(
     load: impl Fn(&Source, &K) -> Pending<T> + 'static,
 ) -> Loaded<T>
 where
-    K: PartialEq + 'static,
+    K: PartialEq + Clone + 'static,
     T: 'static,
 {
     let ui = use_ui();
-    let mut data = use_signal(|| None::<T>);
-    let mut status = use_signal(|| Status::Loading);
-    let mut shown = use_signal(|| None::<(Source, K)>);
+    let first = use_hook(|| {
+        let first = First::ask(ui.source.peek().clone(), key(), &load);
+        Rc::new(RefCell::new(Some(first)))
+    });
+    let known = || first.borrow_mut().as_mut()?.answer.take();
+    let mut data = use_signal(known);
+    let mut status = use_signal(|| match *data.peek() {
+        Some(_) => Status::Ready,
+        None => Status::Loading,
+    });
+    let mut shown = use_signal(|| {
+        let first = first.borrow();
+        first.as_ref().map(|f| (f.source.clone(), f.key.clone()))
+    });
     let attempt = use_signal(|| 0);
     use_resource(move || {
         attempt();
         let source = (ui.source)();
         let key = key();
-        let pending = load(&source, &key);
+        // This runs once while the screen opens, so nothing can have changed since the first request.
+        let pending = match first.borrow_mut().take() {
+            Some(first) => first.pending,
+            None => Some(load(&source, &key)),
+        };
         async move {
+            // The answer was there from the start.
+            let Some(pending) = pending else { return };
             let selection = Some((source, key));
             if *shown.peek() != selection {
                 data.set(None);
@@ -174,5 +231,6 @@ where
         data,
         status,
         attempt,
+        source: ui.source,
     }
 }

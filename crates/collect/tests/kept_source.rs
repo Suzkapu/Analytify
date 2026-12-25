@@ -24,6 +24,7 @@ struct State {
     plays: Vec<(&'static str, Moment)>,
     error: Option<SourceError>,
     calls: usize,
+    refreshed: bool,
     storage: StorageRules,
     completeness: Completeness,
     artists: bool,
@@ -102,6 +103,9 @@ impl MusicSource for Forgetful {
             PlayLog::new(plays.collect(), vec![], s.now)
         })
     }
+    fn refresh(&self) {
+        self.0.borrow_mut().refreshed = true;
+    }
     fn playlists(&self) -> Pending<Vec<Playlist>> {
         self.answer(|_| vec![])
     }
@@ -167,6 +171,7 @@ fn forgetful(storage: StorageRules) -> Forgetful {
         plays: vec![("a", at(3, 10)), ("b", at(3, 11))],
         error: None,
         calls: 0,
+        refreshed: false,
         storage,
         completeness: Completeness::Complete,
         artists: true,
@@ -297,6 +302,8 @@ fn saved_data_stays_readable_offline() {
         SourceError::Offline,
         SourceError::Busy,
         SourceError::Unreadable,
+        SourceError::UsedUp,
+        SourceError::Failed,
     ] {
         live.0.borrow_mut().error = Some(error);
         assert_eq!(songs(&source, day(3)).unwrap(), ["a", "b"]);
@@ -549,4 +556,13 @@ fn an_imported_or_deleted_day_changes_what_can_be_chosen_at_once() {
     assert_eq!(dates(), [day(3), day(5)]);
     assert_eq!(songs(&source, day(3)).unwrap(), ["a", "b"]);
     assert_eq!(wait(source.import(archive)).unwrap().already, 1);
+}
+
+#[test]
+fn asking_for_the_latest_data_reaches_the_source() {
+    let (live, engine) = (forgetful(ALLOWED), Rc::default());
+    let source = start(&live, &engine);
+    assert!(!live.0.borrow().refreshed);
+    source.refresh();
+    assert!(live.0.borrow().refreshed);
 }

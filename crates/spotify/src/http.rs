@@ -2,23 +2,30 @@ use analytify_core::SourceError;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-/// Turns a status code into something a screen can explain.
+/// Turns a refusal into something a screen can explain.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-fn error_for(status: u16) -> SourceError {
+fn error_for(status: u16, body: &str) -> SourceError {
     match status {
         400 | 401 => SourceError::Reconnect,
         403 | 404 => SourceError::Denied,
+        429 if reason(body).as_deref() == Some("QUOTA_EXCEEDED") => SourceError::UsedUp,
         429 => SourceError::Busy,
-        _ => SourceError::Offline,
+        _ => SourceError::Failed,
     }
+}
+
+/// Why Spotify refused, if it says so.
+fn reason(body: &str) -> Option<String> {
+    let body: Value = serde_json::from_str(body).ok()?;
+    Some(body["error"]["reason"].as_str()?.to_string())
 }
 
 /// Like `error_for`, but only the token address answers 400 to an expired sign-in.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-fn api_error_for(status: u16) -> SourceError {
+fn api_error_for(status: u16, body: &str) -> SourceError {
     match status {
         400 => SourceError::Denied,
-        status => error_for(status),
+        status => error_for(status, body),
     }
 }
 
@@ -35,13 +42,14 @@ mod web {
 
     async fn read<T: DeserializeOwned>(
         response: Result<Response, gloo_net::Error>,
-        error_for: fn(u16) -> SourceError,
+        error_for: fn(u16, &str) -> SourceError,
     ) -> Result<T, SourceError> {
         let response = response.map_err(|_| SourceError::Offline)?;
+        let body = response.text().await.map_err(|_| SourceError::Offline)?;
         if !response.ok() {
-            return Err(error_for(response.status()));
+            return Err(error_for(response.status(), &body));
         }
-        understood(&response.text().await.map_err(|_| SourceError::Offline)?)
+        understood(&body)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
@@ -98,13 +106,15 @@ mod native {
 
     async fn read<T: DeserializeOwned>(
         request: RequestBuilder,
-        error_for: fn(u16) -> SourceError,
+        error_for: fn(u16, &str) -> SourceError,
     ) -> Result<T, SourceError> {
         let response = request.send().await.map_err(|_| SourceError::Offline)?;
-        if !response.status().is_success() {
-            return Err(error_for(response.status().as_u16()));
+        let status = response.status();
+        let body = response.text().await.map_err(|_| SourceError::Offline)?;
+        if !status.is_success() {
+            return Err(error_for(status.as_u16(), &body));
         }
-        understood(&response.text().await.map_err(|_| SourceError::Offline)?)
+        understood(&body)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
@@ -314,12 +324,26 @@ mod tests {
 
     #[test]
     fn status_codes_lead_to_the_right_next_step() {
-        assert_eq!(error_for(401), SourceError::Reconnect);
-        assert_eq!(error_for(403), SourceError::Denied);
-        assert_eq!(error_for(429), SourceError::Busy);
-        assert_eq!(error_for(502), SourceError::Offline);
-        assert_eq!(error_for(400), SourceError::Reconnect);
-        assert_eq!(api_error_for(400), SourceError::Denied);
-        assert_eq!(api_error_for(401), SourceError::Reconnect);
+        assert_eq!(error_for(401, ""), SourceError::Reconnect);
+        assert_eq!(error_for(403, ""), SourceError::Denied);
+        // Checking the connection would not help here.
+        assert_eq!(error_for(502, "<html>"), SourceError::Failed);
+        assert_eq!(error_for(400, ""), SourceError::Reconnect);
+        assert_eq!(api_error_for(400, ""), SourceError::Denied);
+        assert_eq!(api_error_for(401, ""), SourceError::Reconnect);
+    }
+
+    #[test]
+    fn a_used_up_quota_is_not_a_short_wait() {
+        let busy = r#"{"error": {"status": 429, "message": "Too many requests"}}"#;
+        let used_up = r#"{"error": {"status": 429, "reason": "QUOTA_EXCEEDED"}}"#;
+        for (body, error) in [
+            ("", SourceError::Busy),
+            (busy, SourceError::Busy),
+            (used_up, SourceError::UsedUp),
+        ] {
+            assert_eq!(error_for(429, body), error, "{body}");
+            assert_eq!(api_error_for(429, body), error, "{body}");
+        }
     }
 }

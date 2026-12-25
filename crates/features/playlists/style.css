@@ -1,7 +1,8 @@
 .liked { display: flex; align-items: center; gap: .85rem; padding: .7rem 1rem; color: var(--text); text-decoration: none; }
 .liked-mark { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--fill); color: var(--on-fill); }
 @media (hover: hover) { .liked:hover { border-color: var(--accent); } }
-.playlist-head > .cover { width: 5.5rem; }
+.playlist-head > .cover { flex: none; width: 5.5rem; }
+.playlist-head > .grow { flex: 1 1 6.5rem; }
 .contents .item.active::before { display: none; }
 .tiles.contents .item.active { grid-column: 1/-1; flex-direction: row; flex-wrap: wrap; align-items: center; }
 .tiles.contents .item.active > .cover { width: 6rem; }
