@@ -141,6 +141,60 @@ fn an_expired_sign_in_can_be_renewed_on_the_same_page() {
     page.wait("!document.querySelector('[role=alert]')");
 }
 
+/// As if the sign-in were an hour old.
+fn age_sign_in(page: &mut Browser) {
+    page.js("(k=>sessionStorage.setItem(k,JSON.stringify({...JSON.parse(sessionStorage.getItem(k)),expires:0})))('analytify.spotify.session')");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn leaving_a_page_does_not_lose_the_renewed_sign_in() {
+    let mut page = Browser::open();
+    page.simulate_spotify();
+    page.fixtures.denied.clear();
+    connect(&mut page, false);
+    page.expect_page("/stats", "Stats");
+    age_sign_in(&mut page);
+    page.fixtures.hold_renewal = true;
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    while page.fixtures.held.is_none() {
+        page.js("1");
+    }
+    page.click("Settings");
+    page.expect_page("/settings", "Settings");
+    // Spotify answers someone who is no longer there. Its old key is void from now on.
+    page.let_renewal_go();
+    page.wait("JSON.parse(sessionStorage.getItem('analytify.spotify.session')).expires > 0");
+    page.click("Playlists");
+    page.wait("document.querySelector('main')?.innerText.includes('Invented Mix')");
+    assert_eq!(page.fixtures.renewed, 1);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn an_app_left_open_overnight_shows_the_new_day() {
+    for returns in [
+        "document.dispatchEvent(new Event('visibilitychange'))",
+        "document.querySelector('button[aria-label=\"Refresh\"]').click()",
+    ] {
+        let mut page = Browser::open();
+        page.simulate_spotify();
+        page.fixtures.denied.clear();
+        connect(&mut page, false);
+        page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
+        let head = "document.querySelector('.page-head').innerText";
+        page.wait(&format!("{head}.includes('As of')"));
+        page.js(&format!("window.before = {head}"));
+        page.js("(D=>{window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+864e5)}static now(){return D.now()+864e5}}})(Date)");
+        page.js(returns);
+        page.wait(&format!(
+            "{head}.includes('As of') && {head} !== window.before"
+        ));
+        page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit') && !document.querySelector('[role=alert]')");
+    }
+}
+
 #[test]
 #[ignore = "requires Chrome and a release web build"]
 fn two_lists_at_once_renew_the_sign_in_only_once() {
@@ -150,7 +204,7 @@ fn two_lists_at_once_renew_the_sign_in_only_once() {
     connect(&mut page, false);
     page.expect_page("/stats", "Stats");
     // An hour later. Spotify takes each key for renewing only once.
-    page.js("(k=>sessionStorage.setItem(k,JSON.stringify({...JSON.parse(sessionStorage.getItem(k)),expires:0})))('analytify.spotify.session')");
+    age_sign_in(&mut page);
     page.visit("/playlists/mix");
     page.wait("document.querySelector('main')?.innerText.includes('Invented 2')");
     page.wait("document.querySelector('h1')?.innerText==='Invented Mix'");

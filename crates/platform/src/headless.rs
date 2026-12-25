@@ -60,6 +60,12 @@ pub fn local_moment(timestamp: &str) -> Option<Moment> {
         0,
     ))
 }
+/// Nothing really waits without a device, so one look is enough.
+pub fn detach(work: impl Future<Output = ()> + 'static) {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    let _ = std::pin::pin!(work).poll(&mut context);
+}
+
 pub fn millis() -> f64 {
     0.0
 }
@@ -87,6 +93,7 @@ pub fn is_online() -> bool {
     true
 }
 pub fn on_connection_change(_: impl FnMut(bool) + 'static) {}
+pub fn on_return(_: impl FnMut() + 'static) {}
 pub fn leave_app() {}
 
 pub struct WayBack;

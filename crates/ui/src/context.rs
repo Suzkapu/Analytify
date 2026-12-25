@@ -2,7 +2,7 @@ use crate::{Feature, Language, Preferences};
 use analytify_core::{Pending, Source, SourceError, Track};
 use dioxus::prelude::*;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::BTreeMap,
     rc::Rc,
     task::{Context, Poll, Waker},
@@ -48,6 +48,8 @@ pub struct Ui {
     pub copy_return: Signal<Option<CopyReturn>>,
     /// Someone asked to sign in again, because the source no longer accepts the running sign-in.
     pub renewing: Signal<bool>,
+    /// Goes up whenever someone comes back to the app, maybe hours later.
+    pub returned: Signal<u32>,
 }
 
 impl Ui {
@@ -94,6 +96,7 @@ pub fn provide_ui(
         copy: Signal::new(None),
         copy_return: Signal::new(None),
         renewing: Signal::new(false),
+        returned: Signal::new(0),
     })
 }
 
@@ -176,6 +179,7 @@ impl<K, T> First<K, T> {
 ///
 /// `key` reads the signals that decide what to load. A change cancels the running request, so a
 /// late answer never replaces a newer selection. If a retry fails, the last good result stays.
+/// Someone who comes back to the app after a while gets the latest data.
 pub fn use_load<K, T>(
     mut key: impl FnMut() -> K + 'static,
     load: impl Fn(&Source, &K) -> Pending<T> + 'static,
@@ -200,17 +204,27 @@ where
         first.as_ref().map(|f| (f.source.clone(), f.key.clone()))
     });
     let attempt = use_signal(|| 0);
+    let seen = use_hook(|| Rc::new(Cell::new(*ui.returned.peek())));
     use_resource(move || {
         attempt();
+        // The source knows whether its last answer is still recent.
+        let returned = (ui.returned)();
+        let came_back = seen.replace(returned) != returned;
+        // Only the person may try again after that. By itself it would make things worse.
+        let refused = matches!(
+            *status.peek(),
+            Status::Failed(SourceError::Busy | SourceError::UsedUp)
+        );
         let source = (ui.source)();
         let key = key();
         // This runs once while the screen opens, so nothing can have changed since the first request.
         let pending = match first.borrow_mut().take() {
             Some(first) => first.pending,
+            None if came_back && refused => None,
             None => Some(load(&source, &key)),
         };
         async move {
-            // The answer was there from the start.
+            // The answer was there from the start, or nobody should ask now.
             let Some(pending) = pending else { return };
             let selection = Some((source, key));
             if *shown.peek() != selection {

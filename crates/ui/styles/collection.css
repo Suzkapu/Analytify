@@ -8,6 +8,11 @@
 .page-head h1 + small { display: block; margin-top: .35rem; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .toolbar .search { flex: 1 1 15rem; }
+/* Two buttons share a line on most phones, so that the music starts higher. */
+@media (max-width: 27rem) {
+  .toolbar { gap: .5rem .4rem; }
+  .toolbar > button, .toolbar > .anchor > button { padding-inline: .75rem; gap: .4rem; }
+}
 
 /* Pictures */
 .cover { display: block; flex: none; aspect-ratio: 1; border-radius: .8rem; overflow: hidden; background: var(--raised); }

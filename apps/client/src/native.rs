@@ -80,6 +80,21 @@ pub fn use_system_dark(mut dark: Signal<bool>) {
     });
 }
 
+/// Notices when someone comes back to the app. Only the page is told.
+pub fn use_return(mut returned: Signal<u32>) {
+    use_future(move || async move {
+        let mut page = document::eval(
+            "document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) dioxus.send(true);
+            });
+            await new Promise(() => {});",
+        );
+        while page.recv::<bool>().await.is_ok() {
+            returned += 1;
+        }
+    });
+}
+
 /// Lets Android show its menu to paste, copy and select when a finger is held on the page. The
 /// window library stops that menu in every finished app, because on a desktop it would also offer
 /// to reload the page. Its listener sits on the document, so this one on the window comes first.

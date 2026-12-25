@@ -121,6 +121,11 @@ pub fn local_moment(timestamp: &str) -> Option<Moment> {
     (!date.get_time().is_nan()).then(|| moment(&date))
 }
 
+/// Runs to the end, whatever happens to the page that started it.
+pub fn detach(work: impl Future<Output = ()> + 'static) {
+    wasm_bindgen_futures::spawn_local(work);
+}
+
 pub fn millis() -> f64 {
     js_sys::Date::now()
 }
@@ -229,6 +234,22 @@ pub fn on_dark_change(mut changed: impl FnMut(bool) + 'static) {
         // The browser drops the listener together with the query object.
         std::mem::forget(query);
     }
+}
+
+/// Calls back whenever someone comes back to this tab from another one or from another app.
+pub fn on_return(mut returned: impl FnMut() + 'static) {
+    let Some(document) = window().document() else {
+        return;
+    };
+    let page = document.clone();
+    let callback = Closure::<dyn FnMut()>::new(move || {
+        if !page.hidden() {
+            returned();
+        }
+    });
+    let listener = callback.as_ref().unchecked_ref();
+    let _ = document.add_event_listener_with_callback("visibilitychange", listener);
+    callback.forget();
 }
 
 /// Lets the browser keep the app itself, so that it opens without a connection.
