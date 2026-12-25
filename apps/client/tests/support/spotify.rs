@@ -36,7 +36,8 @@ impl Browser {
         let mut items: Vec<_> = (0..102)
             .map(|n| json!({"added_at":"2026-05-01T08:00:00Z","item":song(n)}))
             .collect();
-        items[1]["item"] = json!({"uri":"spotify:local:demo","name":"Invented Demo Tape"});
+        items[1]["item"] = json!({"id":null,"uri":"spotify:local:demo","name":"Invented Demo Tape","duration_ms":null,
+            "external_urls":null,"artists":[{"id":null,"name":null}],"album":{"id":null,"name":null,"images":[]}});
         // Spotify sends the old field names next to the new ones.
         for item in &mut items {
             item["track"] = item["item"].clone();
@@ -46,7 +47,7 @@ impl Browser {
             token: encode(token(scope)),
             token_to_save: encode(token(&format!("{scope} playlist-modify-private"))),
             playlists: encode(
-                json!({"items":[{"id":"mix","name":"Invented Mix","owner":{"id":"invented-profile"},"items":{"total":102},"tracks":{"total":102}}],"next":null,"total":1}),
+                json!({"items":[null,{"id":"mix","name":"Invented Mix","owner":{"id":"invented-profile"},"items":{"total":102},"tracks":{"total":102}}],"next":null,"total":1}),
             ),
             content: encode(json!({"items":items,"next":null,"total":102})),
             created: encode(

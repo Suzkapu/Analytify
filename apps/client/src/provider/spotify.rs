@@ -39,5 +39,6 @@ fn problem(error: AuthError) -> Problem {
             SourceError::Denied | SourceError::Permission | SourceError::Unsupported,
         ) => Problem::Denied,
         AuthError::Source(SourceError::Offline) => Problem::Offline,
+        AuthError::Source(SourceError::Unreadable) => Problem::Unreadable,
     }
 }

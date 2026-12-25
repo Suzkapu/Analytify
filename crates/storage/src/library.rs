@@ -1,5 +1,6 @@
 use crate::{
     Change, CoverageRecord, Engine, Item, List, Origin, PlayRecord, RankingRecord, StoreError,
+    Turn,
     coverage::{merged, with_holes},
     key,
     plays::{Fate, Plays},
@@ -158,6 +159,11 @@ impl Library {
         Ok(())
     }
 
+    /// Every public function that saves something takes one before it reads.
+    pub(crate) async fn turn(&self) -> Result<Turn, StoreError> {
+        self.engine.turn().await
+    }
+
     pub(crate) async fn erase(&self) -> Result<(), StoreError> {
         self.engine.erase().await
     }
@@ -247,6 +253,7 @@ impl Library {
         if !ranking.entries.iter().all(|e| is_verified(e.key())) {
             return Ok(Kept::Unverified);
         }
+        let _turn = self.turn().await?;
         let new = RankingRecord {
             list: record::list_name(list).into(),
             period: record::period_name(ranking.period).into(),
@@ -449,6 +456,7 @@ impl Library {
                 service: play.service.map(|s| record::service_name(s).into()),
             })
             .collect();
+        let _turn = self.turn().await?;
         let mut plays = Plays::load(self, records.iter().map(|r| r.at.utc_ms)).await?;
         let fates = plays.add(&records);
         let count = |fate| fates.iter().filter(|other| **other == fate).count();

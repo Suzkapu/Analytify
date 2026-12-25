@@ -25,7 +25,8 @@ pub struct NewPlaylist {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CopyProblem {
-    /// No answer to creating the playlist. It may exist, so only the person can decide to try again.
+    /// No readable answer to creating the playlist. It may exist, so only the person can decide to
+    /// try again.
     Unclear,
     Source(SourceError),
 }
@@ -77,7 +78,7 @@ impl PlaylistCopy {
             None => {
                 let answer = source.create_playlist(&self.name).await;
                 let playlist = answer.map_err(|error| match error {
-                    SourceError::Offline => CopyProblem::Unclear,
+                    SourceError::Offline | SourceError::Unreadable => CopyProblem::Unclear,
                     error => CopyProblem::Source(error),
                 })?;
                 self.created = Some(playlist.clone());

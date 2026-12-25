@@ -45,6 +45,7 @@ fn setback(problem: Problem) -> SourceError {
     match problem {
         Problem::Offline => SourceError::Offline,
         Problem::Busy => SourceError::Busy,
+        Problem::Unreadable => SourceError::Unreadable,
         _ => SourceError::Permission,
     }
 }
@@ -345,6 +346,7 @@ mod tests {
     fn a_lost_connection_is_not_a_no() {
         assert_eq!(setback(Problem::Offline), SourceError::Offline);
         assert_eq!(setback(Problem::Busy), SourceError::Busy);
+        assert_eq!(setback(Problem::Unreadable), SourceError::Unreadable);
         for no in [Problem::Cancelled, Problem::Denied] {
             assert_eq!(setback(no), SourceError::Permission);
         }

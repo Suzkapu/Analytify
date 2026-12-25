@@ -1,14 +1,38 @@
-//! Spotify's answers and how they become our own types. Missing fields never fail a whole list.
+//! Spotify's answers and how they become our own types. Missing and empty fields never fail a whole
+//! list.
 
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Date, NewPlaylist, Obstacle, Owner, Play, PlayLog, PlayTime,
     Playlist, PlaylistSong, Service, SourceId, Track, UNVERIFIED, is_verified, isrc,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use std::rc::Rc;
 
+/// `#[serde(default)]` alone only covers a missing field, not one that is `null`.
+fn or_default<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(
+    from: D,
+) -> Result<T, D::Error> {
+    Option::deserialize(from).map(Option::unwrap_or_default)
+}
+
+/// Leaves out entries that are `null`, but not the ones that nobody expected.
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(from: D) -> Result<Vec<T>, D::Error> {
+    let entries = Vec::<Option<T>>::deserialize(from)?;
+    Ok(entries.into_iter().flatten().collect())
+}
+
+/// Like `present`, and the whole list can be `null` too.
+fn any_present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    from: D,
+) -> Result<Vec<T>, D::Error> {
+    let entries = Option::<Vec<Option<T>>>::deserialize(from)?;
+    Ok(entries.into_iter().flatten().flatten().collect())
+}
+
 #[derive(Deserialize)]
+#[serde(bound = "T: Deserialize<'de>")]
 pub struct Page<T> {
+    #[serde(deserialize_with = "present")]
     pub items: Vec<T>,
     pub next: Option<String>,
     pub total: Option<usize>,
@@ -26,6 +50,7 @@ struct Codes {
 
 #[derive(Deserialize)]
 struct Image {
+    #[serde(default, deserialize_with = "or_default")]
     url: String,
     width: Option<u32>,
 }
@@ -33,22 +58,26 @@ struct Image {
 #[derive(Deserialize)]
 pub struct ArtistJson {
     id: Option<String>,
+    #[serde(default, deserialize_with = "or_default")]
     name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     external_urls: Links,
-    images: Option<Vec<Image>>,
+    #[serde(default, deserialize_with = "any_present")]
+    images: Vec<Image>,
 }
 
 #[derive(Deserialize)]
 struct AlbumJson {
     id: Option<String>,
+    #[serde(default, deserialize_with = "or_default")]
     name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "any_present")]
     artists: Vec<ArtistJson>,
     release_date: Option<String>,
     total_tracks: Option<u32>,
-    images: Option<Vec<Image>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "any_present")]
+    images: Vec<Image>,
+    #[serde(default, deserialize_with = "or_default")]
     external_urls: Links,
 }
 
@@ -56,15 +85,16 @@ struct AlbumJson {
 pub struct TrackJson {
     id: Option<String>,
     uri: Option<String>,
+    #[serde(default, deserialize_with = "or_default")]
     name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "any_present")]
     artists: Vec<ArtistJson>,
     album: Option<AlbumJson>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     duration_ms: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     explicit: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     external_urls: Links,
     /// Deprecated, so it may disappear.
     external_ids: Option<Codes>,
@@ -90,13 +120,15 @@ struct Total {
 #[derive(Deserialize)]
 pub struct PlaylistJson {
     id: String,
+    #[serde(default, deserialize_with = "or_default")]
     name: String,
     owner: Option<UserJson>,
     items: Option<Total>,
     /// The name before February 2026. Spotify may send both, so this can't be an alias.
     tracks: Option<Total>,
-    images: Option<Vec<Image>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "any_present")]
+    images: Vec<Image>,
+    #[serde(default, deserialize_with = "or_default")]
     external_urls: Links,
 }
 
@@ -118,9 +150,8 @@ fn link(links: Links) -> Option<String> {
 }
 
 /// Picks the smallest picture that still looks sharp in a tile.
-fn art(images: Option<Vec<Image>>, name: &str) -> Art {
+fn art(images: Vec<Image>, name: &str) -> Art {
     let mut images: Vec<_> = images
-        .unwrap_or_default()
         .into_iter()
         .filter(|i| i.url.starts_with("https://"))
         .collect();
@@ -195,6 +226,7 @@ pub fn track(json: TrackJson) -> Track {
     let artists: Vec<_> = json
         .artists
         .into_iter()
+        .filter(|a| !a.name.is_empty())
         .map(|a| ArtistRef {
             id: a.id.unwrap_or_else(|| a.name.clone()),
             name: a.name,
@@ -292,7 +324,7 @@ pub fn playlist(json: PlaylistJson, me: &str) -> Playlist {
 #[derive(Deserialize)]
 pub struct NewPlaylistJson {
     id: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     external_urls: Links,
 }
 
@@ -397,6 +429,42 @@ mod tests {
         for fields in songs {
             let song = playlist_song(serde_json::from_str(&format!("{{{fields}}}")).unwrap());
             assert_eq!(song.unwrap().track.id, "t1", "{fields}");
+        }
+    }
+
+    /// Spotify documents which fields can be missing, not which ones can be `null`.
+    #[test]
+    fn an_empty_field_never_closes_a_whole_list() {
+        let json = r#"{"items": [{"added_at": null, "item": {"id": null, "name": "Demo",
+            "uri": "spotify:local:demo", "duration_ms": null, "explicit": null,
+            "external_urls": null, "external_ids": null,
+            "artists": [null, {"id": null, "name": null, "external_urls": null}],
+            "album": {"id": null, "name": null, "artists": null, "release_date": null,
+                "images": [null, {"url": null}], "external_urls": null}}}], "next": null}"#;
+        let page: Page<PlaylistItemJson> = serde_json::from_str(json).unwrap();
+        let song = playlist_song(page.items.into_iter().next().unwrap()).unwrap();
+        assert_eq!(song.track.id, "spotify:local:demo");
+        assert_eq!((song.track.seconds, song.track.explicit), (0, false));
+        assert_eq!(
+            (song.track.url.as_ref(), song.track.artists.len()),
+            (None, 0)
+        );
+
+        let json = r#"{"id": "p", "name": null, "owner": null, "images": null,
+            "external_urls": null, "items": null, "tracks": null}"#;
+        let list = playlist(serde_json::from_str(json).unwrap(), "me");
+        assert_eq!((list.name.as_str(), list.count), ("", None));
+    }
+
+    #[test]
+    fn an_empty_entry_is_left_out_and_a_strange_one_is_not_hidden() {
+        let read = |items: &str| {
+            serde_json::from_str::<Page<PlaylistJson>>(&format!(r#"{{"items": {items}}}"#))
+        };
+        let page = read(r#"[null, {"id": "p", "name": "Mix"}, null]"#).unwrap();
+        assert_eq!(page.items.len(), 1);
+        for strange in ["null", r#"[{"name": "Mix"}]"#, "[3]"] {
+            assert!(read(strange).is_err(), "{strange}");
         }
     }
 
