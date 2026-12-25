@@ -4,7 +4,8 @@
 mod page;
 mod privacy;
 
-use analytify_ui::{Density, Preferences};
+use analytify_ui::{Density, NoSettings, Preferences, SettingsLink};
+use dioxus::prelude::*;
 use page::{open, open_signed_out, open_with};
 
 const PAGES: [&str; 7] = [
@@ -595,4 +596,32 @@ fn android_never_restarts_the_window() {
     ] {
         assert!(handled.contains(&change), "{change}");
     }
+}
+
+// Links to the settings
+
+#[test]
+fn an_app_without_settings_offers_no_way_there() {
+    #[derive(Clone, PartialEq, Routable)]
+    enum Only {
+        #[route("/")]
+        Way {},
+    }
+    #[component]
+    fn Way() -> Element {
+        rsx! {
+            SettingsLink { to: "/settings/appearance", "Alle Ansichten" }
+        }
+    }
+    fn with() -> Element {
+        rsx! {
+            Router::<Only> {}
+        }
+    }
+    fn without() -> Element {
+        use_context_provider(|| NoSettings);
+        with()
+    }
+    assert_eq!(page::draw_part(with).texts("a"), ["Alle Ansichten"]);
+    assert!(page::draw_part(without).all("a").is_empty());
 }

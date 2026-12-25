@@ -17,6 +17,7 @@ The website and all apps are one project. They share everything except the small
 | Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
+| App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). Only invented data so far. | everything except the server and Spotify |
 | Server | `apps/server` (planned) | Collects while the app is closed. | Core, Data, Source |
 | Tool | `tools/*` | Checks the repository and never ships. | nothing |
 
@@ -33,6 +34,7 @@ A source such as Spotify only knows the current rankings and the last 50 plays. 
 - **Keys describe the record.** A ranking is its list, period, time and entries, a play is its song, its time and what that time means. The same record from a second device, an import or the server therefore never counts twice.
 - **Records stay as they are.** A play only gains details, such as [a second time](../reference/data-model.md#one-play-with-two-times). Each list that differs is kept. The day shows the last one, but an incomplete list never hides a complete one. If a list stays the same all day, only its first and last time are kept. Removed records leave a note, so an old export does not bring them back. Their earlier lines are erased from the file as well. Only the browser decides itself when it frees its space.
 - **Gaps are honest.** A time is recorded, a gap or unknown. A song is only called new if the earlier list was complete.
+- **One at a time.** Whoever saves takes a turn before reading, so two open tabs never decide on something that the other one is just changing.
 - **Storage rules come from the source.** Without permission nothing is written. With a limit, `forget_expired` removes what is too old.
 
 An `Archive` is one account in one JSON file. It is the export, the way to another device and the only door for data from outside. It is checked completely before anything is written. `tests/fixtures/archive-1.json` was written by the first version and must stay readable. `Archive::table` also writes plays or rankings as CSV for a spreadsheet. That is only for reading and can't be imported.
@@ -46,6 +48,14 @@ Saving is not switched on in the app yet. That needs a decision on the data sour
 The app must be complete without Spotify. Only `apps/client/src/provider/spotify.rs` knows `crates/spotify`. Built with `--no-default-features`, the app does not contain the crate at all, and a check builds it that way. To remove Spotify for good, delete that file, the `spotify` feature and the crate.
 
 Each source has its own area in the library and its own `Capabilities`. Analysis, friends and games are separate switches, because providers allow different things. Data of one source never fills a page of another.
+
+## The Song League is an app of its own
+
+As we read Spotify's rules, an app that uses its connection may contain no game, not even with data from elsewhere. `apps/song-league` is therefore built without `crates/spotify`, and `tools/structure` fails if a crate contains both. The one exception is `apps/client`, which still shows the league with invented data.
+
+Points come from daily lists that `Listening` in `crates/features/league` counts from plays. A play only counts if it names a known service other than Spotify. A member without such plays in the last four weeks has no list and does not count on that day. The same applies to a day without a recording. The most points a member can give are the number of songs in that list, at most 100.
+
+Nothing publishes this app yet. It still needs its own address, sign-in and database, and it must never receive data from the first app. Whether scrobblers reliably name the service is untested.
 
 ## Replace the old collector
 

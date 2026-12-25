@@ -25,7 +25,7 @@ Show active recommendations on the left and the top three on the right. On mobil
   - the song needs to be missing from more than half of those lists
   - it can’t be in anyone else’s Top 20
   - for example, with four other members at least three must be missing the song. If the fourth has it at #12 it still doesn’t qualify
-- explain a failed check and let the member pick again. A missing ranking can’t prove someone hasn’t heard the song
+- explain a failed check and let the member pick again. Members without a ranking don’t count in this check. If nobody else has one, the song can’t be checked
 - show when scoring starts and ends before confirming. Submitting twice from two devices still uses just one pick
 - a Thursday pick leaves Friday’s new pick available
 

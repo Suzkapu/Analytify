@@ -97,11 +97,11 @@ pub fn social() -> Social {
     }
 }
 
-fn member_salt(member: usize) -> u32 {
+pub(crate) fn member_salt(member: usize) -> u32 {
     400 + member as u32 * 60
 }
 
-type Lists = HashMap<(usize, Date), DayList>;
+pub(crate) type Lists = HashMap<(usize, Date), DayList>;
 
 /// Daily rankings of five people, long enough for every pick that still counts.
 fn lists(sample: &SampleSource) -> Lists {
@@ -176,7 +176,12 @@ fn picks(sample: &SampleSource, lists: &Lists, members: &[Member]) -> Vec<Pick> 
 /// One league to play in, one invitation, and the songs that can be found for a pick.
 pub fn leagues() -> (Vec<League>, Vec<Rc<Track>>) {
     let sample = SampleSource::default();
-    let lists = Rc::new(lists(&sample));
+    let lists = lists(&sample);
+    leagues_with(&sample, lists)
+}
+
+pub(crate) fn leagues_with(sample: &SampleSource, lists: Lists) -> (Vec<League>, Vec<Rc<Track>>) {
+    let lists = Rc::new(lists);
     let member = |(id, (name, earlier_points)): (usize, (&str, usize))| Member {
         id,
         name: name.into(),
@@ -191,7 +196,7 @@ pub fn leagues() -> (Vec<League>, Vec<Rc<Track>>) {
         ("Teo", 410),
     ];
     let members: Vec<_> = everyone.into_iter().enumerate().map(member).collect();
-    let picks = picks(&sample, &lists, &members);
+    let picks = picks(sample, &lists, &members);
     let friday = League {
         id: "friday".into(),
         name: "Freitagsrunde".into(),

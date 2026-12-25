@@ -293,7 +293,11 @@ fn saved_data_stays_readable_offline() {
     let source = start(&live, &engine);
     songs(&source, day(3)).unwrap();
     plays(&source);
-    for error in [SourceError::Offline, SourceError::Busy] {
+    for error in [
+        SourceError::Offline,
+        SourceError::Busy,
+        SourceError::Unreadable,
+    ] {
         live.0.borrow_mut().error = Some(error);
         assert_eq!(songs(&source, day(3)).unwrap(), ["a", "b"]);
         assert_eq!(plays(&source), ["b", "a"]);

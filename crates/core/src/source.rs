@@ -6,6 +6,8 @@ use std::{future::Future, ops::Deref, pin::Pin, rc::Rc};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SourceError {
     Offline,
+    /// There was an answer, but not one that this version understands.
+    Unreadable,
     /// The session ended or was revoked. Signing in again helps.
     Reconnect,
     /// The account or the app is not allowed to read this.

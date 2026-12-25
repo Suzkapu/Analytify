@@ -183,6 +183,7 @@ impl Library {
             return Err(StoreError::OtherAccount);
         }
         archive.check()?;
+        let _turn = self.turn().await?;
         let mut here: HashSet<_> = self.keys("").await?.into_iter().collect();
         let mut result = Imported::default();
         let mut changes = Vec::new();

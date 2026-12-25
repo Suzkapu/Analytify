@@ -1,0 +1,5 @@
+[application]
+name = "Analytify League"
+
+[web.app]
+title = "Analytify League"

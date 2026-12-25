@@ -182,6 +182,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-song-league"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-league",
+ "analytify-platform",
+ "analytify-sample",
+ "analytify-ui",
+ "dioxus",
+]
+
+[[package]]
 name = "analytify-spotify"
 version = "0.0.1"
 dependencies = [

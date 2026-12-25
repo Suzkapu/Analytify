@@ -18,7 +18,7 @@ sha2.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["IdbDatabase", "IdbFactory", "IdbKeyRange", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "Window"] }
+web-sys = { workspace = true, features = ["IdbDatabase", "IdbFactory", "IdbKeyRange", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "Navigator", "Window"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 web-sys = { workspace = true, features = ["Document", "Location"] }
