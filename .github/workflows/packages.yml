@@ -163,3 +163,21 @@ jobs:
           fi
           sha256sum Analytify* > SHA256SUMS
           gh release create "v$VERSION" Analytify* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "$notes In Obtainium add this repository and include prereleases."
+
+  check:
+    name: Check the published files
+    needs: publish
+    # Publishing also runs without the Windows app, so this must not be skipped then.
+    if: "!cancelled() && needs.publish.result == 'success'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download them like everyone else
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download "v$VERSION" --dir published
+      - run: bash deploy/check-release.sh published
