@@ -93,6 +93,7 @@ pub fn is_online() -> bool {
     true
 }
 pub fn on_connection_change(_: impl FnMut(bool) + 'static) {}
+pub fn on_return(_: impl FnMut() + 'static) {}
 pub fn leave_app() {}
 
 pub struct WayBack;

@@ -173,6 +173,30 @@ fn leaving_a_page_does_not_lose_the_renewed_sign_in() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
+fn an_app_left_open_overnight_shows_the_new_day() {
+    for returns in [
+        "document.dispatchEvent(new Event('visibilitychange'))",
+        "document.querySelector('button[aria-label=\"Refresh\"]').click()",
+    ] {
+        let mut page = Browser::open();
+        page.simulate_spotify();
+        page.fixtures.denied.clear();
+        connect(&mut page, false);
+        page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
+        let head = "document.querySelector('.page-head').innerText";
+        page.wait(&format!("{head}.includes('As of')"));
+        page.js(&format!("window.before = {head}"));
+        page.js("(D=>{window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+864e5)}static now(){return D.now()+864e5}}})(Date)");
+        page.js(returns);
+        page.wait(&format!(
+            "{head}.includes('As of') && {head} !== window.before"
+        ));
+        page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit') && !document.querySelector('[role=alert]')");
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
 fn two_lists_at_once_renew_the_sign_in_only_once() {
     let mut page = Browser::open();
     page.simulate_spotify();

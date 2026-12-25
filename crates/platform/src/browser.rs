@@ -236,6 +236,22 @@ pub fn on_dark_change(mut changed: impl FnMut(bool) + 'static) {
     }
 }
 
+/// Calls back whenever someone comes back to this tab from another one or from another app.
+pub fn on_return(mut returned: impl FnMut() + 'static) {
+    let Some(document) = window().document() else {
+        return;
+    };
+    let page = document.clone();
+    let callback = Closure::<dyn FnMut()>::new(move || {
+        if !page.hidden() {
+            returned();
+        }
+    });
+    let listener = callback.as_ref().unchecked_ref();
+    let _ = document.add_event_listener_with_callback("visibilitychange", listener);
+    callback.forget();
+}
+
 /// Lets the browser keep the app itself, so that it opens without a connection.
 pub fn keep_app() {
     // Workers are missing on pages without HTTPS and in some private windows.
