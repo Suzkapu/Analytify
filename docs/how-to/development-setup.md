@@ -51,6 +51,7 @@ After a change to the libraries, run `cargo run --package analytify-notices`. It
 | Storage, sharing, clipboard, way back from the browser, separate for web, desktop and Android | `crates/platform` |
 | Window, back button, app icon and Android manifest | `apps/client/src/native.rs`, `apps/client/icons`, `apps/client/android` |
 | Requests to Spotify and its sign-in | `crates/spotify` |
+| Plays from a scrobbler | `crates/scrobbler` |
 | Invented data for the sample | `crates/sample` |
 | One page and its rules | `crates/features/<name>` |
 

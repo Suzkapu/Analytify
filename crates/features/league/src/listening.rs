@@ -1,38 +1,24 @@
 use crate::DayList;
-use analytify_core::{Coverage, Date, Moment, Period, Play, PlayLog, SourceId, counted_songs};
+use analytify_core::{Date, Period, Play, PlayLog, Service, SourceId, counted_songs};
 
-/// The music service a song was played with.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Service {
-    Spotify,
-    YoutubeMusic,
-    AppleMusic,
-    Deezer,
-    Tidal,
-}
-
-impl Service {
-    /// Spotify allows no games with its data, no matter which way a play took to get here.
-    fn allows_games(self) -> bool {
-        match self {
-            Self::Spotify => false,
-            Self::YoutubeMusic | Self::AppleMusic | Self::Deezer | Self::Tidal => true,
-        }
+/// Spotify allows no games with its data, no matter which way a play took to get here.
+fn allows_games(service: Service) -> bool {
+    match service {
+        Service::Spotify => false,
+        Service::YoutubeMusic
+        | Service::AppleMusic
+        | Service::Deezer
+        | Service::Tidal
+        | Service::AmazonMusic
+        | Service::Soundcloud
+        | Service::Qobuz
+        | Service::Bandcamp => true,
     }
 }
 
-/// One play together with the service that it came from.
-#[derive(Clone, PartialEq, Debug)]
-pub struct Heard {
-    pub play: Play,
-    /// `None` if the recording does not say it or names something unknown.
-    pub service: Option<Service>,
-}
-
-impl Heard {
-    fn counts(&self) -> bool {
-        self.play.source != SourceId::Spotify && self.service.is_some_and(Service::allows_games)
-    }
+/// A play that does not name its service could be from Spotify, so it does not count.
+fn counts(play: &Play) -> bool {
+    play.source != SourceId::Spotify && play.service.is_some_and(allows_games)
 }
 
 /// What one member listened to, reduced to the plays that may give points.
@@ -43,18 +29,10 @@ pub struct Listening {
 }
 
 impl Listening {
-    /// `updated` is the last time the recording answered.
-    pub fn new(
-        source: SourceId,
-        heard: Vec<Heard>,
-        coverage: Vec<Coverage>,
-        updated: Moment,
-    ) -> Self {
-        let plays = heard.into_iter().filter(Heard::counts).map(|h| h.play);
-        Self {
-            source,
-            log: PlayLog::new(plays.collect(), coverage, updated),
-        }
+    /// The log ends with the last time the recording answered.
+    pub fn new(source: SourceId, mut log: PlayLog) -> Self {
+        log.plays.retain(counts);
+        Self { source, log }
     }
 
     /// The top songs of the four weeks that end with this day. `None` means that nothing is known,
@@ -73,7 +51,7 @@ impl Listening {
 mod tests {
     use super::*;
     use crate::score;
-    use analytify_core::{Album, Art, CoverageResult, PlayTime, Track};
+    use analytify_core::{Album, Art, Coverage, CoverageResult, Moment, PlayTime, Track};
     use std::rc::Rc;
 
     const YOUTUBE: Option<Service> = Some(Service::YoutubeMusic);
@@ -82,7 +60,7 @@ mod tests {
         Date::new(2026, 5, 14)
     }
 
-    fn heard(song: &str, back: i32, service: Option<Service>) -> Heard {
+    fn heard(song: &str, back: i32, service: Option<Service>) -> Play {
         let track = Track {
             id: song.into(),
             title: song.into(),
@@ -101,22 +79,20 @@ mod tests {
             url: None,
             isrc: None,
         };
-        Heard {
-            play: Play {
-                source: SourceId::Sample,
-                id: String::new(),
-                track: Rc::new(track),
-                at: Moment::new(today().plus(-back), 9, 0),
-                time: PlayTime::Started,
-                heard_ms: None,
-            },
+        Play {
+            source: SourceId::Sample,
+            id: String::new(),
+            track: Rc::new(track),
+            at: Moment::new(today().plus(-back), 9, 0),
+            time: PlayTime::Started,
+            heard_ms: None,
             service,
         }
     }
 
-    fn listening(heard: Vec<Heard>, coverage: Vec<Coverage>) -> Listening {
+    fn listening(plays: Vec<Play>, coverage: Vec<Coverage>) -> Listening {
         let updated = Moment::new(today(), 12, 0);
-        Listening::new(SourceId::Sample, heard, coverage, updated)
+        Listening::new(SourceId::Sample, PlayLog::new(plays, coverage, updated))
     }
 
     /// The points one listener gives for a song today, picked yesterday by someone else.
@@ -154,9 +130,9 @@ mod tests {
     #[test]
     fn plays_from_the_spotify_connection_give_no_points() {
         let mut one = heard("song", 1, YOUTUBE);
-        one.play.source = SourceId::Spotify;
+        one.source = SourceId::Spotify;
         let updated = Moment::new(today(), 12, 0);
-        let listening = Listening::new(SourceId::Spotify, vec![one], vec![], updated);
+        let listening = Listening::new(SourceId::Spotify, PlayLog::new(vec![one], vec![], updated));
         assert_eq!(listening.day_list(today()), None);
     }
 

@@ -14,6 +14,7 @@ The website and all apps are one project. They share everything except the small
 | Data | `crates/legacy` | Converts the tables of the previous Analytify. Can be deleted when nobody needs it. | Core, Data |
 | Device | `crates/platform` | Browser and operating system: login callback, credentials, sharing, clipboard. | Core |
 | Source | `crates/spotify`, `crates/sample` | Talk to one provider and convert its answers. | Core, Device |
+| Source | `crates/scrobbler` | Reads plays that a scrobbler sends. Not connected to anything yet. | Core, Device |
 | Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
@@ -54,7 +55,16 @@ As we read Spotify's rules, an app that uses its connection may contain no game,
 
 Points come from daily lists that `Listening` in `crates/features/league` counts from plays. A play only counts if it names a known service other than Spotify. A member without such plays in the last four weeks has no list and does not count on that day. The same applies to a day without a recording. The most points a member can give are the number of songs in that list, at most 100.
 
-Nothing publishes this app yet. It still needs its own address, sign-in and database, and it must never receive data from the first app. Whether scrobblers reliably name the service is untested.
+`crates/scrobbler` reads what scrobblers send in the format of [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/json.html):
+
+- Any trace of Spotify in a play makes it a Spotify play. Another service only counts if its exact name is known. Plain YouTube, a browser or two answers that contradict each other stay unknown.
+- Scrobblers rarely send an ID for a song. Its first artist and its title take that place, without guests and differences in capital letters. Two spellings that differ more than that are two songs.
+- A repeated delivery counts once, and one bad entry does not cost the others.
+- Each scrobbler proves itself with a key. Only the SHA-256 of the key is meant to be saved.
+
+According to their source code, Web Scrobbler names the service, while Pano Scrobbler for Android only names the player in the version from GitHub and not in the one from Google Play. Neither has been tried on a real device.
+
+Nothing publishes this app yet. It still needs its own address, sign-in and database, and it must never receive data from the first app.
 
 ## Replace the old collector
 

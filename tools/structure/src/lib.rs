@@ -61,7 +61,7 @@ pub fn layer_of(folder: &str) -> Option<Layer> {
         "crates/core" => Layer::Core,
         "crates/storage" | "crates/collect" | "crates/legacy" => Layer::Data,
         "crates/platform" => Layer::Device,
-        "crates/spotify" | "crates/sample" => Layer::Source,
+        "crates/spotify" | "crates/scrobbler" | "crates/sample" => Layer::Source,
         "crates/ui" => Layer::Interface,
         "apps/client" | "apps/song-league" => Layer::App,
         "apps/server" => Layer::Server,

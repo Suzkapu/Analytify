@@ -2,7 +2,7 @@
 
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Date, NewPlaylist, Obstacle, Owner, Play, PlayLog, PlayTime,
-    Playlist, PlaylistSong, SourceId, Track, UNVERIFIED, is_verified, isrc,
+    Playlist, PlaylistSong, Service, SourceId, Track, UNVERIFIED, is_verified, isrc,
 };
 use serde::Deserialize;
 use std::rc::Rc;
@@ -260,6 +260,7 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
                 id,
                 time: PlayTime::Unknown,
                 heard_ms: None,
+                service: Some(Service::Spotify),
             })
         })
         .collect();

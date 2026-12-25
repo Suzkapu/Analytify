@@ -99,6 +99,7 @@ impl Plays {
         let before = play.clone();
         play.twin_ms = Some(other.at.utc_ms);
         play.heard_ms = play.heard_ms.or(other.heard_ms);
+        play.service = play.service.take().or(other.service.clone());
         if *play != before {
             self.changed.insert(key.into());
         }

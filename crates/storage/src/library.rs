@@ -446,6 +446,7 @@ impl Library {
                 time: record::time_name(play.time).into(),
                 heard_ms: play.heard_ms,
                 twin_ms: None,
+                service: play.service.map(|s| record::service_name(s).into()),
             })
             .collect();
         let mut plays = Plays::load(self, records.iter().map(|r| r.at.utc_ms)).await?;
@@ -524,6 +525,7 @@ impl Library {
             at: play.at.moment(),
             time: record::time_from(&play.time).unwrap_or_default(),
             heard_ms: play.heard_ms,
+            service: play.service.as_deref().and_then(record::service_from),
         });
         Ok(PlayLog::new(
             plays.collect(),

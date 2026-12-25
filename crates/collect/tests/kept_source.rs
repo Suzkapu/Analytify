@@ -98,6 +98,7 @@ impl MusicSource for Forgetful {
                 at: *at,
                 time: PlayTime::Unknown,
                 heard_ms: None,
+                service: None,
             });
             PlayLog::new(plays.collect(), vec![], s.now)
         })
@@ -333,6 +334,7 @@ fn imported_plays_are_visible_before_the_source_ever_answered() {
         at: at(1, 8),
         time: PlayTime::Unknown,
         heard_ms: None,
+        service: None,
     };
     let old = PlayLog::new(vec![play], vec![], at(1, 9));
     wait(source.library().keep_plays(&old, Origin::PreviousApp)).unwrap();
