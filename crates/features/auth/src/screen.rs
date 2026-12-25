@@ -15,6 +15,8 @@ pub enum Problem {
     /// The session is over. The saved ID still works.
     Expired,
     Offline,
+    /// Spotify answered in a way that this version does not understand.
+    Unreadable,
     Busy,
 }
 
@@ -44,6 +46,10 @@ impl Problem {
             Self::Offline => l.t(
                 "Spotify ist gerade nicht erreichbar. Prüfe deine Verbindung und versuche es noch einmal.",
                 "Spotify can’t be reached right now. Check your connection and try again.",
+            ),
+            Self::Unreadable => l.t(
+                "Spotify hat anders geantwortet, als Analytify es kennt. Vielleicht hilft eine neuere Version von Analytify.",
+                "Spotify answered in a way that Analytify does not know. A newer version of Analytify may help.",
             ),
             Self::Busy => l.t(
                 "Spotify nimmt gerade keine Anfragen an. Warte etwas, bevor du es wieder versuchst.",
@@ -277,5 +283,19 @@ pub fn SetupScreen(
                 {l.t("Bedingungen akzeptieren und mit Spotify verbinden", "Accept the terms and connect Spotify")}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_strange_answer_does_not_blame_the_connection() {
+        let text = |problem: Problem| (problem.text(Language::De), problem.text(Language::En));
+        let (de, en) = text(Problem::Unreadable);
+        assert!(de.contains("neuere Version") && !de.contains("Verbindung"));
+        assert!(en.contains("newer version") && !en.contains("connection"));
+        assert!(text(Problem::Offline).1.contains("connection"));
     }
 }

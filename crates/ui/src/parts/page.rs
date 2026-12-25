@@ -368,6 +368,13 @@ pub(super) fn explain(error: SourceError, l: Language) -> (&'static str, &'stati
                 "Check your internet connection.",
             ),
         ),
+        SourceError::Unreadable => (
+            l.t("Unerwartete Antwort", "Unexpected answer"),
+            l.t(
+                "Spotify hat anders geantwortet, als Analytify es kennt. Deine Verbindung ist in Ordnung. Vielleicht hilft eine neuere Version von Analytify.",
+                "Spotify answered in a way that Analytify does not know. Your connection is fine. A newer version of Analytify may help.",
+            ),
+        ),
         SourceError::Reconnect => (
             l.t("Spotify neu verbinden", "Reconnect Spotify"),
             l.t(

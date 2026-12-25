@@ -63,7 +63,7 @@ async fn read_pages<T>(
         }
         let page = fetch(&url).await?;
         if page.items.is_empty() && page.next.is_some() {
-            return Err(SourceError::Offline);
+            return Err(SourceError::Unreadable);
         }
         total = total.max(page.total);
         items.extend(page.items);
@@ -229,7 +229,7 @@ impl MusicSource for SpotifySource {
         let url = format!("{}?limit=1", items_address(id));
         Box::pin(async move {
             let page: Page<Value> = read(&url).await?;
-            page.total.ok_or(SourceError::Offline)
+            page.total.ok_or(SourceError::Unreadable)
         })
     }
 }
@@ -259,6 +259,22 @@ mod tests {
             request.as_mut().poll(&mut context),
             Poll::Ready(Err(SourceError::Offline))
         ));
+    }
+
+    #[test]
+    fn an_empty_page_in_the_middle_never_loops_or_hides_the_rest() {
+        let mut request = std::pin::pin!(read_pages(API.into(), RANKING, async |_| {
+            Ok(Page::<u32> {
+                items: Vec::new(),
+                next: Some(format!("{API}/next")),
+                total: Some(2),
+            })
+        }));
+        let mut context = Context::from_waker(Waker::noop());
+        assert_eq!(
+            request.as_mut().poll(&mut context),
+            Poll::Ready(Err(SourceError::Unreadable))
+        );
     }
 
     #[test]

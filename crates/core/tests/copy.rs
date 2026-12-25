@@ -189,6 +189,14 @@ fn a_lost_answer_to_creating_never_leads_to_a_second_playlist_by_itself() {
 }
 
 #[test]
+fn an_unreadable_answer_to_creating_may_hide_a_new_playlist() {
+    let unreadable = Fault::Refused(SourceError::Unreadable);
+    let (_, source, mut copy) = start(Some((0, unreadable)));
+    assert_eq!(wait(copy.run(&source, |_| {})), Err(CopyProblem::Unclear));
+    assert!(!copy.is_started());
+}
+
+#[test]
 fn a_refusal_leaves_nothing_behind_and_can_be_repeated() {
     let refused = Fault::Refused(SourceError::Permission);
     let (fake, source, mut copy) = start(Some((0, refused)));
