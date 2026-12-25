@@ -185,6 +185,21 @@ pub fn PanelHead(title: String, count: Option<usize>, children: Element) -> Elem
     }
 }
 
+/// Provided by an app that has no settings of its own.
+#[derive(Clone, Copy)]
+pub struct NoSettings;
+
+/// Leads to a page of the settings, if the app has them.
+#[component]
+pub fn SettingsLink(to: String, children: Element) -> Element {
+    if use_hook(try_consume_context::<NoSettings>).is_some() {
+        return rsx! {};
+    }
+    rsx! {
+        Link { class: "text-link", to, {children} }
+    }
+}
+
 /// Layout of one feature. Changes the same choice as Settings → Appearance.
 #[component]
 pub fn ViewMenu(feature: Feature, widths: bool) -> Element {
@@ -194,7 +209,7 @@ pub fn ViewMenu(feature: Feature, widths: bool) -> Element {
     rsx! {
         Popover { title: l.t("Ansicht", "View"), icon: Icon::View, open,
             LayoutChoice { feature, widths }
-            Link { class: "text-link", to: "/settings/appearance",
+            SettingsLink { to: "/settings/appearance",
                 {l.t("Alle Ansichten in den Einstellungen", "All views in Settings")}
             }
         }
@@ -280,7 +295,7 @@ pub fn Bell(feature: Feature) -> Element {
                     "Push is off on this device. It needs the Analytify server, which does not exist yet.",
                 )}
             }
-            Link { class: "text-link", to: "/settings/notifications",
+            SettingsLink { to: "/settings/notifications",
                 {l.t("Alle Benachrichtigungen", "All notification settings")}
             }
         }

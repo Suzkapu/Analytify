@@ -17,6 +17,7 @@ The website and all apps are one project. They share everything except the small
 | Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
+| App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). Only invented data so far. | everything except the server and Spotify |
 | Server | `apps/server` (planned) | Collects while the app is closed. | Core, Data, Source |
 | Tool | `tools/*` | Checks the repository and never ships. | nothing |
 
@@ -46,6 +47,14 @@ Saving is not switched on in the app yet. That needs a decision on the data sour
 The app must be complete without Spotify. Only `apps/client/src/provider/spotify.rs` knows `crates/spotify`. Built with `--no-default-features`, the app does not contain the crate at all, and a check builds it that way. To remove Spotify for good, delete that file, the `spotify` feature and the crate.
 
 Each source has its own area in the library and its own `Capabilities`. Analysis, friends and games are separate switches, because providers allow different things. Data of one source never fills a page of another.
+
+## The Song League is an app of its own
+
+As we read Spotify's rules, an app that uses its connection may contain no game, not even with data from elsewhere. `apps/song-league` is therefore built without `crates/spotify`, and `tools/structure` fails if a crate contains both. The one exception is `apps/client`, which still shows the league with invented data.
+
+Points come from daily lists that `Listening` in `crates/features/league` counts from plays. A play only counts if it names a known service other than Spotify. A member without such plays in the last four weeks has no list and does not count on that day. The same applies to a day without a recording. The most points a member can give are the number of songs in that list, at most 100.
+
+Nothing publishes this app yet. It still needs its own address, sign-in and database, and it must never receive data from the first app. Whether scrobblers reliably name the service is untested.
 
 ## Replace the old collector
 

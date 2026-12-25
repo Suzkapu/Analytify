@@ -12,6 +12,8 @@ exclude_re = [
 ]
 exclude_globs = [
     "apps/client/**",
+    # Only opens the window. The rest of this app is checked.
+    "apps/song-league/src/main.rs",
     "crates/platform/**",
     # Only exists in a browser. Chrome runs the same checks as for every other engine.
     "crates/storage/src/browser.rs",

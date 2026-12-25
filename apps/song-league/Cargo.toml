@@ -1,0 +1,21 @@
+[package]
+name = "analytify-song-league"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+analytify-core.workspace = true
+analytify-league.workspace = true
+analytify-platform.workspace = true
+analytify-sample.workspace = true
+analytify-ui.workspace = true
+dioxus = { workspace = true, features = ["launch"] }
+
+[features]
+# Chosen by `dx build --web`. Without it `cargo test` runs the logic on any computer.
+web = ["dioxus/web"]

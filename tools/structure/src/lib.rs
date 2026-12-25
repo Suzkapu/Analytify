@@ -4,6 +4,7 @@
 //! if it does not live in a folder that already has a layer.
 
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// Where a crate stands. A crate may only use what its layer is allowed to know.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -62,7 +63,7 @@ pub fn layer_of(folder: &str) -> Option<Layer> {
         "crates/platform" => Layer::Device,
         "crates/spotify" | "crates/sample" => Layer::Source,
         "crates/ui" => Layer::Interface,
-        "apps/client" => Layer::App,
+        "apps/client" | "apps/song-league" => Layer::App,
         "apps/server" => Layer::Server,
         _ => return None,
     })
@@ -79,6 +80,10 @@ const EXCEPTIONS: [(&str, &str); 6] = [
     ("sample", "social"),
     ("sample", "ui"),
 ];
+
+/// Apps that still contain both. The client only shows the league with invented data. Remove the
+/// line when the league has left the client.
+const GAME_NEXT_TO_SPOTIFY: [&str; 1] = ["client"];
 
 pub struct Crate {
     pub name: String,
@@ -121,6 +126,18 @@ fn short(name: &str) -> &str {
     name.trim_start_matches("analytify-")
 }
 
+/// Whether a crate contains another one, directly or through the crates it uses.
+fn contains(crates: &[Crate], one: &Crate, wanted: &str) -> bool {
+    let mut found: HashSet<&String> = one.ours.iter().collect();
+    // Each round goes one crate deeper, and no way is longer than the list of crates.
+    for _ in crates {
+        let inner = crates.iter().filter(|c| found.contains(&c.name));
+        let deeper: Vec<_> = inner.flat_map(|c| &c.ours).collect();
+        found.extend(deeper);
+    }
+    found.iter().any(|name| short(name) == wanted)
+}
+
 /// Every broken rule in words. `approved` is the text that lists the approved libraries.
 pub fn problems(crates: &[Crate], approved: &str) -> Vec<String> {
     let mut found = Vec::new();
@@ -137,6 +154,17 @@ pub fn problems(crates: &[Crate], approved: &str) -> Vec<String> {
             if !allowed && !EXCEPTIONS.contains(&(short(&one.name), short(used))) {
                 found.push(format!("{} must not use {used}", one.name));
             }
+        }
+        // Spotify allows no games in anything that uses its connection, not even a hidden one.
+        if ["league", "spotify"]
+            .iter()
+            .all(|part| contains(crates, one, part))
+            && !GAME_NEXT_TO_SPOTIFY.contains(&short(&one.name))
+        {
+            found.push(format!(
+                "{} must not contain the league and Spotify",
+                one.name
+            ));
         }
         for library in &one.external {
             if layer == Layer::Core {
@@ -235,5 +263,31 @@ mod tests {
             check(&[one("crates/misc", &[], &[])]),
             ["crates/misc has no layer, see layer_of"]
         );
+    }
+
+    #[test]
+    fn an_app_with_spotify_never_contains_a_game() {
+        let game = [
+            one("crates/features/league", &[], &[]),
+            one("crates/sample", &["analytify-league"], &[]),
+            one("crates/spotify", &[], &[]),
+        ];
+        let app = |folder, used: &[&str]| {
+            let mut all = vec![one(folder, used, &[])];
+            all.extend(game.iter().map(|c| Crate {
+                name: c.name.clone(),
+                folder: c.folder.clone(),
+                ours: c.ours.clone(),
+                external: Vec::new(),
+            }));
+            check(&all)
+        };
+        let both = ["analytify-spotify", "analytify-sample"];
+        assert_eq!(
+            app("apps/server", &both),
+            ["analytify-server must not contain the league and Spotify"]
+        );
+        assert!(app("apps/server", &both[..1]).is_empty());
+        assert!(app("apps/song-league", &both[1..]).is_empty());
     }
 }
