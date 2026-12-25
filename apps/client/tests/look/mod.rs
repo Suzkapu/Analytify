@@ -566,6 +566,10 @@ fn two_buttons_of_a_toolbar_share_a_line_on_a_phone() {
         ("/playlists/night", "Hinzugefügt|Wie in der Playlist"),
     ] {
         page.visit(path);
+        page.wait("document.querySelectorAll('.toolbar button').length > 1");
+        // Chrome for Linux brings this font along. It is as wide as Arial and wider than Roboto.
+        // The system font of a computer that runs the tests may be wider than that of any phone.
+        page.js("document.querySelector('.app').style.fontFamily = 'Liberation Sans'");
         let lines = format!(
             "(names=>{{const at=names.map(n=>[...document.querySelectorAll('.toolbar button')].find(b=>b.innerText.trim().endsWith(n))?.getBoundingClientRect().top);return at[0]>0&&at[0]===at[1]}})({}.split('|'))",
             json!(buttons)
