@@ -7,6 +7,8 @@
 3. Run `dx serve --web --package analytify-client` and open the address it prints.
 4. Choose the sample on the login screen to look around without an account.
 
+The Song League without Spotify is a second app. Start it with `dx serve --web --package analytify-song-league`.
+
 The website and the apps for Linux, Windows and Android are the same project. For the Linux or Windows app, install the [system requirements of Dioxus](https://dioxuslabs.com/learn/0.7/getting_started/) and run `dx serve --desktop --package analytify-client`. For Android, install the SDK and NDK through Android Studio and run `dx serve --android --package analytify-client`.
 
 For Spotify, use the client ID of your own Spotify app. Register the address shown in the setup guide as its redirect URI. Each version of the app has its own:
@@ -27,8 +29,10 @@ Never commit real listening data. Tests and the sample use invented artists and 
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy --workspace --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
+cargo clippy --package analytify-song-league --target wasm32-unknown-unknown --features web -- -D warnings
 cargo test --workspace
 dx build --web --release --package analytify-client
+dx build --web --package analytify-song-league
 dx build --web --package analytify-storage --example browser
 cargo test --package analytify-client --test browser -- --ignored
 ```

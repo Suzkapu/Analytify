@@ -20,7 +20,7 @@ pub use icon::{Icon, Symbol};
 pub use invite::InviteLink;
 pub use layers::{Confirm, Dialog, Popover, ToastArea};
 pub use page::{
-    Arrival, Bell, LoadState, Notice, PageHead, PanelHead, RefreshButton, TabTitle, ViewMenu,
-    Wordmark,
+    Arrival, Bell, LoadState, NoSettings, Notice, PageHead, PanelHead, RefreshButton, SettingsLink,
+    TabTitle, ViewMenu, Wordmark,
 };
 pub use turn::use_turn;
