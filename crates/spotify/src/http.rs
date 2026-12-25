@@ -35,7 +35,8 @@ mod web {
         if !response.ok() {
             return Err(error_for(response.status()));
         }
-        response.json().await.map_err(|_| SourceError::Offline)
+        let body = response.text().await.map_err(|_| SourceError::Offline)?;
+        serde_json::from_str(&body).map_err(|_| SourceError::Unreadable)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
@@ -99,7 +100,7 @@ mod native {
             return Err(error_for(response.status().as_u16()));
         }
         let body = response.bytes().await.map_err(|_| SourceError::Offline)?;
-        serde_json::from_slice(&body).map_err(|_| SourceError::Offline)
+        serde_json::from_slice(&body).map_err(|_| SourceError::Unreadable)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
@@ -185,6 +186,19 @@ mod native {
             let (url, _) = server(REFUSED);
             let answer = wait(get::<Value>(&url, "secret"));
             assert_eq!(answer, Err(SourceError::Denied));
+        }
+
+        #[test]
+        fn a_strange_answer_is_not_a_lost_connection() {
+            const STRANGE: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
+            const CUT: &str = "HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n[1";
+            for (answer, error) in [
+                (STRANGE, SourceError::Unreadable),
+                (CUT, SourceError::Offline),
+            ] {
+                let (url, _) = server(answer);
+                assert_eq!(wait(get::<Vec<u8>>(&url, "secret")), Err(error));
+            }
         }
 
         #[test]

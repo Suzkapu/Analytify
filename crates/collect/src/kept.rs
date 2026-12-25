@@ -56,7 +56,10 @@ struct Inner {
 
 /// Whether saved data may stand in for the source. Everything else needs the person to act.
 fn passes(error: SourceError) -> bool {
-    matches!(error, SourceError::Offline | SourceError::Busy)
+    matches!(
+        error,
+        SourceError::Offline | SourceError::Busy | SourceError::Unreadable
+    )
 }
 
 /// Whether there was an answer. What a source does not offer is no reason to stop.
