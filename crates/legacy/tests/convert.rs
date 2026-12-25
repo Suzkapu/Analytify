@@ -373,6 +373,7 @@ fn a_play_brings_its_time_and_where_it_comes_from() {
         time: "unknown".into(),
         heard_ms: None,
         twin_ms: None,
+        service: None,
     };
     assert_eq!(archive.plays, [expected]);
 }

@@ -20,7 +20,7 @@ These need approval with the pull request that adds them.
 | `serde`, `serde_json` | Reading Spotify answers, saved preferences, rankings, plays and exports |
 | `gloo-net` | Requests from the browser |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
-| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files |
+| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files and marks the keys of scrobblers |
 | `qrcodegen` | QR code for invitations |
 | `reqwest` | Requests from the Linux and Android apps |
 | `tokio` | Waiting for the browser to come back in the apps |
