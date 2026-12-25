@@ -5,7 +5,7 @@
 
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Basis, Completeness, CoverageResult, Date, Moment, Period,
-    PlayTime, SourceId, Track,
+    PlayTime, Service, SourceId, Track,
 };
 use serde::{Deserialize, Serialize};
 use std::rc::Rc;
@@ -23,7 +23,13 @@ macro_rules! names {
 }
 
 names!(source_name, source_from, SourceId,
-    SourceId::Sample => "sample", SourceId::Spotify => "spotify");
+    SourceId::Sample => "sample", SourceId::Spotify => "spotify", SourceId::Scrobbler => "scrobbler");
+names!(service_name, service_from, Service,
+    Service::Spotify => "spotify", Service::YoutubeMusic => "youtube-music",
+    Service::AppleMusic => "apple-music", Service::Deezer => "deezer",
+    Service::Tidal => "tidal", Service::AmazonMusic => "amazon-music",
+    Service::Soundcloud => "soundcloud", Service::Qobuz => "qobuz",
+    Service::Bandcamp => "bandcamp");
 names!(period_name, period_from, Period,
     Period::FourWeeks => "4-weeks", Period::SixMonths => "6-months", Period::OneYear => "1-year");
 names!(basis_name, basis_from, Basis,
@@ -131,6 +137,9 @@ pub struct PlayRecord {
     /// The time that another delivery gave this same play. Each play has at most one.
     #[serde(default)]
     pub twin_ms: Option<i64>,
+    /// The music service it was played with, if that is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
 }
 
 fn unknown() -> String {
@@ -146,6 +155,7 @@ impl Default for PlayRecord {
             time: unknown(),
             heard_ms: None,
             twin_ms: None,
+            service: None,
         }
     }
 }

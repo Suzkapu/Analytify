@@ -114,6 +114,7 @@ impl SampleSource {
                     at,
                     time: PlayTime::Unknown,
                     heard_ms: None,
+                    service: None,
                 });
                 let pause = if noise(day * 100 + n, 24) > 0.8 {
                     40 + pick(day * 100 + n, 25, 170)

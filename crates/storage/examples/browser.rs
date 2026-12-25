@@ -56,6 +56,7 @@ fn main() {
                 at,
                 time: Default::default(),
                 heard_ms: None,
+                service: None,
             };
             PlayLog::new(vec![play], Vec::new(), at)
         };
