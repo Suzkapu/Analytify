@@ -1,4 +1,4 @@
-use crate::{Change, Engine, StoreError, Task};
+use crate::{Change, Engine, StoreError, Task, Turn};
 use std::{cell::Cell, future::ready, rc::Rc};
 
 /// Ends saving for everyone who still holds this handle, such as a request on its way while someone
@@ -38,6 +38,9 @@ impl Engine for Gate {
         } else {
             Box::pin(ready(Err(StoreError::Blocked)))
         }
+    }
+    fn turn(&self) -> Task<'_, Turn> {
+        self.engine.turn()
     }
     fn erase(&self) -> Task<'_, ()> {
         self.engine.erase()

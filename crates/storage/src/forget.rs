@@ -17,6 +17,7 @@ impl Library {
         day: Date,
         now: Moment,
     ) -> Result<(), StoreError> {
+        let _turn = self.turn().await?;
         let prefix = key::rankings(record::list_name(list), record::period_name(period));
         let keys = self.keys(&format!("{prefix}{day}/")).await?;
         self.remove(keys, now).await
@@ -24,6 +25,7 @@ impl Library {
 
     /// Removes one play by the ID it has in `plays`.
     pub async fn remove_play(&self, id: &str, now: Moment) -> Result<(), StoreError> {
+        let _turn = self.turn().await?;
         let keys = self.keys(key::PLAYS).await?;
         self.remove(keys.into_iter().filter(|key| key == id).collect(), now)
             .await
@@ -55,6 +57,7 @@ impl Library {
                 now.utc_ms.saturating_sub(at) > i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
             }
         };
+        let _turn = self.turn().await?;
         let mut keys = Vec::new();
         for list in [List::Songs, List::Artists] {
             let rule = self.rule(Some(list));
@@ -119,6 +122,7 @@ impl Library {
 
     /// Deletes everything of this account, including the notes about removed records.
     pub async fn clear(&self) -> Result<(), StoreError> {
+        let _turn = self.turn().await?;
         let keys = self.keys("").await?;
         self.commit_removal(keys.into_iter().map(Change::Remove).collect())
             .await
