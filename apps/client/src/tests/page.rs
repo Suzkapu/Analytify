@@ -22,6 +22,8 @@ pub struct Node {
     attributes: Vec<(String, String)>,
     text: String,
     children: Vec<Node>,
+    /// The events it reports, such as `onclick`.
+    events: Vec<String>,
 }
 
 /// Opens a page in German with sample data.
@@ -100,6 +102,10 @@ fn read_template(dom: &VirtualDom, node: &VNode, part: &TemplateNode, into: &mut
                                 AttributeValue::Float(number) => number.to_string(),
                                 AttributeValue::Int(number) => number.to_string(),
                                 AttributeValue::Bool(on) => on.to_string(),
+                                AttributeValue::Listener(_) => {
+                                    element.events.push(attribute.name.to_string());
+                                    continue;
+                                }
                                 _ => continue,
                             };
                             element.set(attribute.name, value);
@@ -147,6 +153,12 @@ impl Node {
         found.map_or("", |(_, value)| value)
     }
 
+    /// How many of these elements report an event.
+    pub fn listeners(&self, selector: &str, event: &str) -> usize {
+        let reports = |node: &&&Node| node.events.iter().any(|e| e == event);
+        self.all(selector).iter().filter(reports).count()
+    }
+
     /// The visible text with single spaces.
     pub fn text(&self) -> String {
         let mut out = String::new();
@@ -163,7 +175,8 @@ impl Node {
         out.push_str(gap);
     }
 
-    /// Finds elements by tag and classes, such as `button.primary`. A space means anywhere inside.
+    /// Finds elements by tag and classes, such as `button.primary`. A space means anywhere inside,
+    /// and `*` is any element.
     pub fn all(&self, selector: &str) -> Vec<&Node> {
         let mut found = vec![self];
         for step in selector.split(' ') {
@@ -190,7 +203,7 @@ impl Node {
         let tag = parts.next().unwrap_or_default();
         let classes: Vec<_> = self.get("class").split(' ').collect();
         !self.tag.is_empty()
-            && (tag.is_empty() || self.tag == tag)
+            && (tag.is_empty() || tag == "*" || self.tag == tag)
             && parts.all(|class| classes.contains(&class))
     }
 

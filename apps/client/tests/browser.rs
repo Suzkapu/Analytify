@@ -8,6 +8,7 @@ mod pages;
 mod storage;
 mod support;
 mod text;
+mod touch;
 use serde_json::json;
 use support::{Browser, site::Release};
 

@@ -3,7 +3,7 @@ use crate::{
     session::{Phase, Session},
 };
 use analytify_ui::{
-    Feature, Icon, Language, Symbol, Ui, Width, Wordmark, use_lang, use_turn, use_ui,
+    Feature, Icon, Language, Link, Symbol, Ui, Width, Wordmark, use_lang, use_turn, use_ui,
 };
 use dioxus::prelude::*;
 

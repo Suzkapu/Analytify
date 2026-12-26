@@ -1,5 +1,5 @@
 use crate::tiles::{Tile, Tiles};
-use analytify_ui::{Icon, Language, PanelHead, Symbol, TabTitle, use_ui};
+use analytify_ui::{Icon, Language, Link, PanelHead, Symbol, TabTitle, use_ui};
 use dioxus::prelude::*;
 
 /// Changes whenever the terms below change. The consent on a device refers to this version.

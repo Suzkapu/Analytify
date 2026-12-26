@@ -1,4 +1,4 @@
-use super::{Icon, Popover, Segmented, Switch, Symbol};
+use super::{Icon, Link, Popover, Segmented, Switch, Symbol, layers::on_animation_end};
 use crate::{
     Density, Feature, Language, Layout, Loaded, PerRow, Status, Width, events, use_lang, use_ui,
 };
@@ -23,8 +23,14 @@ enum Flight {
 pub struct Arrival {
     open: Signal<bool>,
     landed: Signal<bool>,
+    /// A name is on its way and waits for the end of its animation.
+    moving: Signal<bool>,
+    ended: Signal<bool>,
     ready: Ready,
 }
+
+/// The animations of the name in `index.html`, while it waits for the A and while it takes it over.
+const OF_THE_NAME: [&str; 2] = ["unseen", "replaced"];
 
 /// Waits until the A may leave. The answer is no when the start is over by then.
 type Ready = fn() -> Pin<Box<dyn Future<Output = bool>>>;
@@ -36,6 +42,8 @@ impl Arrival {
         let mut arrival = use_context_provider(|| Self {
             open: Signal::new(true),
             landed: Signal::new(false),
+            moving: Signal::new(false),
+            ended: Signal::new(false),
             ready,
         });
         use_effect(move || arrival.open.set(false));
@@ -46,6 +54,17 @@ impl Arrival {
     /// soon as the flight no longer applies.
     pub fn is_over(self) -> bool {
         (self.landed)()
+    }
+
+    /// Belongs on the root element. The name itself can be gone before its animation ends, and would
+    /// leave its listener behind.
+    pub fn listener(mut self) -> Vec<Attribute> {
+        on_animation_end((self.moving)(), move |name| {
+            if OF_THE_NAME.contains(&name.as_str()) {
+                self.moving.set(false);
+                self.ended.set(true);
+            }
+        })
     }
 }
 
@@ -78,7 +97,20 @@ pub fn Wordmark() -> Element {
             arrival.landed.set(true);
         }
     };
-    use_drop(land);
+    use_drop(move || {
+        land();
+        if let Some(mut arrival) = arrival
+            && *flight.peek() != Flight::Over
+        {
+            arrival.moving.set(false);
+        }
+    });
+    use_effect(move || {
+        if arrival.is_some_and(|a| (a.ended)()) && *flight.peek() != Flight::Over {
+            land();
+            flight.set(Flight::Over);
+        }
+    });
     let class = match flight() {
         Flight::Waiting => "arriving",
         Flight::To(_) => "flying",
@@ -90,9 +122,10 @@ pub fn Wordmark() -> Element {
             role: "img",
             "aria-label": "Analytify",
             onmounted: move |event| async move {
-                let (Flight::Waiting, Some(arrival)) = (*flight.peek(), arrival) else {
+                let (Flight::Waiting, Some(mut arrival)) = (*flight.peek(), arrival) else {
                     return;
                 };
+                arrival.moving.set(true);
                 let ready = (arrival.ready)().await;
                 let place = event.data().get_client_rect().await;
                 // It may have taken too long, then the name shows already.
@@ -105,10 +138,6 @@ pub fn Wordmark() -> Element {
                     }
                     _ => Flight::Over,
                 });
-            },
-            onanimationend: move |_| {
-                land();
-                flight.set(Flight::Over);
             },
             dangerous_inner_html: svg,
         }
