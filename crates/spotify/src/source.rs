@@ -2,10 +2,11 @@ use crate::{
     convert::{self, Page},
     http::{encode, get, post_json},
     session::{self, access_token, may_save},
+    since::{self, Part},
 };
 use analytify_core::{
-    Account, Arrived, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource,
-    NewPlaylist, Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking,
+    Account, Arrived, Art, Artist, Basis, Capabilities, Completeness, Content, Date, MusicSource,
+    NewPlaylist, Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, Since,
     SourceError, SourceId, Track, ready,
 };
 use analytify_platform as platform;
@@ -32,6 +33,32 @@ async fn write<T: DeserializeOwned>(url: &str, body: &Value) -> Result<T, Source
 
 fn items_address(id: &str) -> String {
     format!("https://api.spotify.com/v1/playlists/{}/items", encode(id))
+}
+
+/// The beginning has the same address as when the whole list is read.
+fn part_address(list: &str, limit: usize, from: usize) -> String {
+    match from {
+        0 => format!("{list}?limit={limit}"),
+        from => format!("{list}?limit={limit}&offset={from}"),
+    }
+}
+
+/// A page of a list from this place on, to compare it with what is known.
+async fn part(list: &str, limit: usize, from: usize) -> Result<Part, SourceError> {
+    let page: Page<convert::PlaylistItemJson> = read(&part_address(list, limit, from)).await?;
+    let songs = page.items.into_iter().filter_map(convert::playlist_song);
+    Ok(Part::new(songs.collect(), page.total, from, limit))
+}
+
+/// Which version of a playlist there is now. Costs less than any page of it.
+async fn present_mark(id: &str) -> Result<Option<String>, SourceError> {
+    #[derive(Deserialize)]
+    struct Version {
+        snapshot_id: Option<String>,
+    }
+    let id = encode(id);
+    let address = format!("https://api.spotify.com/v1/playlists/{id}?fields=snapshot_id");
+    Ok(read::<Version>(&address).await?.snapshot_id)
 }
 
 /// After so many refusals and no answer nobody else is asked for.
@@ -229,6 +256,7 @@ impl MusicSource for SpotifySource {
                 owner: Owner::Me,
                 count: favourites_count(saved.map(|saved| saved.total))?,
                 favourites: true,
+                mark: None,
                 art: Art::from_text(FAVOURITES),
                 url: Some("https://open.spotify.com/collection/tracks".into()),
             }];
@@ -261,6 +289,20 @@ impl MusicSource for SpotifySource {
             })
             .await?;
             Ok(songs)
+        })
+    }
+
+    fn playlist_since(&self, id: &str, known: &Content, mark: Option<String>) -> Pending<Since> {
+        let (id, known) = (id.to_string(), known.clone());
+        Box::pin(async move {
+            if id == FAVOURITES {
+                let first = format!("{API}/tracks");
+                return since::liked(&known, async |from| part(&first, 50, from).await).await;
+            }
+            let first = items_address(&id);
+            let present = async || present_mark(&id).await;
+            let part = async |from| part(&first, 100, from).await;
+            since::playlist(&known, mark, present, part).await
         })
     }
 
@@ -506,5 +548,34 @@ mod tests {
         assert!(can.history);
         assert_eq!(can.storage, analytify_core::StorageRules::default());
         assert_eq!(can.storage.plays, analytify_core::Retention::Denied);
+    }
+
+    #[test]
+    fn a_part_of_a_list_begins_where_the_known_one_ends() {
+        assert_eq!(part_address("a", 50, 0), "a?limit=50");
+        assert_eq!(part_address("a", 100, 95), "a?limit=100&offset=95");
+    }
+
+    /// Liked songs have no mark, so only a playlist can be the same without a question.
+    #[test]
+    fn a_mark_that_is_known_saves_every_question() {
+        let _alone = session::alone();
+        let known = Content {
+            mark: Some("v1".into()),
+            read: 0.0,
+            songs: vec![],
+        };
+        let ask = |id: &str, mark: Option<&str>| {
+            let mut since = SpotifySource.playlist_since(id, &known, mark.map(String::from));
+            match since.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+                Poll::Ready(since) => since,
+                Poll::Pending => panic!("nothing waits here"),
+            }
+        };
+        // Nobody is signed in, so every real question fails.
+        let asked = || Err(SourceError::Reconnect);
+        assert_eq!(ask("mix", Some("v1")), Ok(Since::Same));
+        assert_eq!(ask("mix", None), asked());
+        assert_eq!(ask(FAVOURITES, Some("v1")), asked());
     }
 }

@@ -128,6 +128,7 @@ mod tests {
             owner,
             count,
             favourites: id == "fav",
+            mark: None,
             art: Art::default(),
             url: None,
         };

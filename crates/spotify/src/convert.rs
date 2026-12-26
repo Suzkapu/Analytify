@@ -123,6 +123,8 @@ pub struct PlaylistJson {
     #[serde(default, deserialize_with = "or_default")]
     name: String,
     owner: Option<UserJson>,
+    /// Another one after every change to the songs.
+    snapshot_id: Option<String>,
     items: Option<Total>,
     /// The name before February 2026. Spotify may send both, so this can't be an alias.
     tracks: Option<Total>,
@@ -329,6 +331,7 @@ pub fn playlist(json: PlaylistJson, me: &str) -> Playlist {
         owner,
         count: json.items.or(json.tracks).and_then(|i| i.total),
         favourites: false,
+        mark: json.snapshot_id,
         url: link(json.external_urls),
     }
 }
@@ -441,9 +444,11 @@ mod tests {
 
     #[test]
     fn playlists_open_while_spotify_sends_both_field_names() {
-        let json = r#"{"id": "p", "name": "Mix", "items": {"total": 3}, "tracks": {"total": 3}}"#;
+        let json = r#"{"id": "p", "name": "Mix", "snapshot_id": "v1", "items": {"total": 3},
+            "tracks": {"total": 3}}"#;
         let list = playlist(serde_json::from_str(json).unwrap(), "me");
         assert_eq!(list.count, Some(3));
+        assert_eq!(list.mark.as_deref(), Some("v1"));
         let songs = [
             format!(r#""item": {TRACK}, "track": {TRACK}"#),
             format!(r#""track": {TRACK}, "item": {TRACK}"#),

@@ -31,8 +31,11 @@ pub struct Fixtures {
     pub held: Option<Value>,
     /// Pages of the liked songs by their address, see `like_songs`.
     liked: BTreeMap<String, Value>,
+    mark: Value,
     /// Every page of the liked songs that the app asked for.
     pub liked_asked: Vec<String>,
+    /// How often the app asked for the songs of the playlist "mix".
+    pub content_asked: usize,
     /// The IDs in every question about artists. Spotify counts each ID, so none may repeat.
     pub artists_asked: Vec<String>,
     artist: Value,
@@ -79,9 +82,10 @@ impl Browser {
             token: encode(token(scope)),
             token_to_save: encode(token(&format!("{scope} playlist-modify-private"))),
             playlists: encode(
-                json!({"items":[null,{"id":"mix","name":"Invented Mix","owner":{"id":"invented-profile"},"items":{"total":102},"tracks":{"total":102}}],"next":null,"total":1}),
+                json!({"items":[null,{"id":"mix","name":"Invented Mix","snapshot_id":"v1","owner":{"id":"invented-profile"},"items":{"total":102},"tracks":{"total":102}}],"next":null,"total":1}),
             ),
             content: encode(json!({"items":items,"next":null,"total":102})),
+            mark: encode(json!({"snapshot_id":"v1"})),
             created: encode(
                 json!({"id":"new","external_urls":{"spotify":"https://open.spotify.com/playlist/new"}}),
             ),
@@ -106,15 +110,23 @@ impl Browser {
         self.fixtures.artist = self.js(&format!("btoa({})", json!(artist.to_string())));
     }
 
-    /// Fills the liked songs. Spotify hands out 50 at once, and each entry looks as documented on
-    /// 26 December 2026. Everything in it is invented.
     pub fn like_songs(&mut self, count: usize) {
+        self.like_more(0, count);
+    }
+
+    /// New liked songs come before the others. Spotify hands out 50 at once, and each entry looks as documented on
+    /// 26 December 2026. Everything in it is invented.
+    pub fn like_more(&mut self, new: usize, before: usize) {
+        let count = new + before;
         let api = "https://api.spotify.com/v1/me/tracks";
         let link = |kind: &str, id: &str| json!({"spotify":format!("https://open.spotify.com/{kind}/{id}")});
         let song = |n: usize| {
             let artist = json!({"id":"a1","name":"Mira Vale","type":"artist","uri":"spotify:artist:a1",
                 "href":"https://api.spotify.com/v1/artists/a1","external_urls":link("artist", "a1")});
-            let id = format!("l{n}");
+            let (id, name) = match n.checked_sub(new) {
+                Some(n) => (format!("l{n}"), format!("Liked {n}")),
+                None => (format!("n{n}"), format!("Newly liked {n}")),
+            };
             json!({"added_at":"2026-05-01T08:00:00Z","track":{
                 "album":{"album_type":"album","total_tracks":9,"available_markets":["AT"],"id":"b1",
                     "external_urls":link("album", "b1"),"href":"https://api.spotify.com/v1/albums/b1",
@@ -123,8 +135,8 @@ impl Browser {
                 "artists":[artist],"available_markets":["AT"],"disc_number":1,"duration_ms":187_900,
                 "explicit":false,"external_ids":{"isrc":"ATX012600001"},"external_urls":link("track", &id),
                 "href":format!("https://api.spotify.com/v1/tracks/{id}"),"id":id,"is_playable":true,
-                "name":format!("Liked {n}"),"popularity":0,"preview_url":null,"track_number":1,
-                "type":"track","uri":format!("spotify:track:l{n}"),"is_local":false}})
+                "name":name,"popularity":0,"preview_url":null,"track_number":1,
+                "type":"track","uri":format!("spotify:track:{id}"),"is_local":false}})
         };
         let address = |from: usize| format!("{api}?offset={from}&limit=50&locale=de-AT,de;q%3D0.9");
         let mut pages = vec![(format!("{api}?limit=1"), 0, 1)];
@@ -257,6 +269,9 @@ impl Browser {
             }
             self.fixtures.renewed += 1;
         }
+        if method == "GET" && bare.ends_with("/playlists/mix/items") {
+            self.fixtures.content_asked += 1;
+        }
         let fixtures = &self.fixtures;
         let body = match (method, bare) {
             ("OPTIONS", _) => Value::String(String::new()),
@@ -271,6 +286,10 @@ impl Browser {
                 .get(url)
                 .unwrap_or_else(|| panic!("{url} is no page of the liked songs"))
                 .clone(),
+            ("GET", "https://api.spotify.com/v1/playlists/mix") => {
+                assert!(url.ends_with("?fields=snapshot_id"), "{url}");
+                fixtures.mark.clone()
+            }
             ("GET", "https://api.spotify.com/v1/playlists/mix/items") => fixtures.content.clone(),
             ("GET", "https://api.spotify.com/v1/artists") => fixtures.artists.clone(),
             ("GET", "https://api.spotify.com/v1/artists/a1") => fixtures.artist.clone(),

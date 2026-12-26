@@ -147,7 +147,26 @@ struct First<K, T> {
     source: Source,
     key: K,
     pending: Option<Pending<T>>,
+    /// The way to an older answer, if it is not there at once.
+    older: Option<Pending<T>>,
     answer: Option<T>,
+}
+
+/// An older answer to show until the new one is there.
+fn remembered<K, T>(
+    source: &Source,
+    key: &K,
+    load: impl Fn(&Source, &K) -> Pending<T>,
+) -> Option<Pending<T>> {
+    Some(load(&source.remembered()?, key))
+}
+
+/// Looks once whether something is there already. Whoever really waits for it leaves another waker
+/// later.
+fn look<T>(pending: &mut Pending<T>) -> Poll<Result<T, SourceError>> {
+    pending
+        .as_mut()
+        .poll(&mut Context::from_waker(Waker::noop()))
 }
 
 impl<K, T> First<K, T> {
@@ -156,19 +175,25 @@ impl<K, T> First<K, T> {
         T: 'static,
     {
         let mut pending = load(&source, &key);
-        // Whoever really waits for it leaves another waker later.
-        let look = pending
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()));
-        let (pending, answer) = match look {
+        let (pending, mut answer) = match look(&mut pending) {
             Poll::Ready(Ok(answer)) => (None, Some(answer)),
             Poll::Ready(Err(error)) => (Some(analytify_core::ready(Err(error))), None),
             Poll::Pending => (Some(pending), None),
         };
+        let mut older = None;
+        if answer.is_none()
+            && let Some(mut pending) = remembered(&source, &key, &load)
+        {
+            match look(&mut pending) {
+                Poll::Ready(known) => answer = known.ok(),
+                Poll::Pending => older = Some(pending),
+            }
+        }
         Self {
             source,
             key,
             pending,
+            older,
             answer,
         }
     }
@@ -178,7 +203,8 @@ impl<K, T> First<K, T> {
 /// page, so that going back does not flicker and finds the place where someone was.
 ///
 /// `key` reads the signals that decide what to load. A change cancels the running request, so a
-/// late answer never replaces a newer selection. If a retry fails, the last good result stays.
+/// late answer never replaces a newer selection. If a retry fails, the last good result stays. So
+/// does an older answer that the source remembers. It shows until the new one is there.
 /// Someone who comes back to the app after a while gets the latest data.
 pub fn use_load<K, T>(
     mut key: impl FnMut() -> K + 'static,
@@ -195,9 +221,9 @@ where
     });
     let known = || first.borrow_mut().as_mut()?.answer.take();
     let mut data = use_signal(known);
-    let mut status = use_signal(|| match *data.peek() {
-        Some(_) => Status::Ready,
-        None => Status::Loading,
+    let mut status = use_signal(|| match &*first.borrow() {
+        Some(First { pending: None, .. }) => Status::Ready,
+        _ => Status::Loading,
     });
     let mut shown = use_signal(|| {
         let first = first.borrow();
@@ -218,10 +244,10 @@ where
         let source = (ui.source)();
         let key = key();
         // This runs once while the screen opens, so nothing can have changed since the first request.
-        let pending = match first.borrow_mut().take() {
-            Some(first) => first.pending,
-            None if came_back && refused => None,
-            None => Some(load(&source, &key)),
+        let (pending, older) = match first.borrow_mut().take() {
+            Some(first) => (first.pending, first.older),
+            None if came_back && refused => (None, None),
+            None => (Some(load(&source, &key)), remembered(&source, &key, &load)),
         };
         async move {
             // The answer was there from the start, or nobody should ask now.
@@ -232,6 +258,12 @@ where
                 shown.set(selection);
             }
             status.set(Status::Loading);
+            if data.peek().is_none()
+                && let Some(older) = older
+                && let Ok(known) = older.await
+            {
+                data.set(Some(known));
+            }
             match pending.await {
                 Ok(value) => {
                     data.set(Some(value));

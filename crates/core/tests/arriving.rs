@@ -153,7 +153,7 @@ impl Screen {
 fn start() -> (Slow, RecentSource) {
     NOW.set(1.8e12);
     let live = Slow::default();
-    let source = RecentSource::new(Source::new(live.clone()), || NOW.get());
+    let source = RecentSource::new(Source::new(live.clone()), || NOW.get(), None);
     (live, source)
 }
 

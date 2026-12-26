@@ -2,6 +2,7 @@
 //! navigation. Everything is shared, only `native.rs` differs for apps with their own window.
 
 mod app;
+mod cache;
 mod connection;
 mod features;
 #[cfg(any(feature = "native", test))]
@@ -9,6 +10,7 @@ mod installed;
 #[cfg(feature = "native")]
 mod native;
 mod pages;
+mod place;
 mod provider;
 mod saving;
 mod session;

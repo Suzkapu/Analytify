@@ -8,6 +8,7 @@ mod counted;
 mod date;
 mod music;
 mod ranking;
+mod recall;
 mod recent;
 mod source;
 
@@ -19,6 +20,7 @@ pub use music::{
     Playlist, PlaylistSong, Service, Track, UNVERIFIED, is_verified, isrc, matches,
 };
 pub use ranking::{Basis, Completeness, Movement, Period, Ranked, Ranking, climbers, movements};
+pub use recall::{Answer, Content, Finding, Putting, Question, Shelf, Since};
 pub use recent::RecentSource;
 pub use source::{
     Account, Arrived, Capabilities, MusicSource, Pending, Retention, Source, SourceError, SourceId,

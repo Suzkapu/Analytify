@@ -1,5 +1,6 @@
 use crate::{
-    Artist, Date, NewPlaylist, Obstacle, Period, PlayLog, Playlist, PlaylistSong, Ranking, Track,
+    Artist, Content, Date, NewPlaylist, Obstacle, Period, PlayLog, Playlist, PlaylistSong, Ranking,
+    Since, Track,
 };
 use std::{future::Future, ops::Deref, pin::Pin, rc::Rc};
 
@@ -98,6 +99,11 @@ pub trait MusicSource {
     fn today(&self) -> Date;
     /// The person asked for the latest data, so nothing may be answered from memory.
     fn refresh(&self) {}
+    /// Answers with what is known from before, however old, and never asks anyone. A screen can show
+    /// that until the new answer is there.
+    fn remembered(&self) -> Option<Source> {
+        None
+    }
     /// Days with a complete ranking for this period, oldest first.
     fn ranking_dates(&self, period: Period) -> Vec<Date>;
     fn top_songs(&self, period: Period, date: Date) -> Pending<Ranking<Track>>;
@@ -109,6 +115,11 @@ pub trait MusicSource {
     /// that answers all at once has nothing to tell before that.
     fn playlist_songs_arriving(&self, id: &str, _arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
         self.playlist_songs(id)
+    }
+    /// Finds out with little effort what happened to a playlist since someone read it. `mark` is the
+    /// present one if it is known already, and differs from the one in `known`.
+    fn playlist_since(&self, _: &str, _: &Content, mark: Option<String>) -> Pending<Since> {
+        ready(Ok(Since::Changed(mark)))
     }
     /// Pictures and pages of these artists, in the same order. Songs only name them. Unknown ones are
     /// left out.

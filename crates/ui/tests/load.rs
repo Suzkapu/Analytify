@@ -18,6 +18,56 @@ use std::{
 struct Echo {
     asked: Rc<RefCell<Vec<String>>>,
     slow: Rc<Cell<bool>>,
+    broken: Rc<Cell<bool>>,
+    /// Someone knows an older answer: the playlist "old". It can be slow, too.
+    old: Rc<Cell<Option<Old>>>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Old {
+    AtOnce,
+    /// The device has to look for it.
+    Soon,
+}
+
+/// Knows only what was there before.
+struct Before(Old);
+
+impl MusicSource for Before {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::default()
+    }
+    fn today(&self) -> Date {
+        Date::parse("2026-05-14").unwrap()
+    }
+    fn ranking_dates(&self, _: Period) -> Vec<Date> {
+        vec![]
+    }
+    fn top_songs(&self, _: Period, _: Date) -> Pending<Ranking<Track>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn top_artists(&self, _: Period, _: Date) -> Pending<Ranking<Artist>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn plays(&self) -> Pending<PlayLog> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn playlists(&self) -> Pending<Vec<Playlist>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
+        if id != "old" {
+            return ready(Err(SourceError::Unsupported));
+        }
+        let mut soon = self.0 == Old::Soon;
+        Box::pin(std::future::poll_fn(move |context| {
+            if std::mem::take(&mut soon) {
+                context.waker().wake_by_ref();
+                return Poll::Pending;
+            }
+            Poll::Ready(Ok(vec![]))
+        }))
+    }
 }
 
 impl MusicSource for Echo {
@@ -29,6 +79,9 @@ impl MusicSource for Echo {
     }
     fn refresh(&self) {
         self.asked.borrow_mut().push("refresh".into());
+    }
+    fn remembered(&self) -> Option<Source> {
+        Some(Source::new(Before(self.old.get()?)))
     }
     fn ranking_dates(&self, _: Period) -> Vec<Date> {
         vec![]
@@ -47,6 +100,9 @@ impl MusicSource for Echo {
     }
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
         self.asked.borrow_mut().push(id.into());
+        if self.broken.get() {
+            return ready(Err(SourceError::Offline));
+        }
         let (slow, gone, busy) = (self.slow.clone(), id == "gone", id == "busy");
         Box::pin(std::future::poll_fn(move |_| match (slow.get(), gone) {
             (true, _) => Poll::Pending,
@@ -132,6 +188,10 @@ impl Page {
         self.settle();
     }
 
+    fn shows_something(&self) -> bool {
+        self.start.inside.get().unwrap().songs.data.peek().is_some()
+    }
+
     fn status(&mut self) -> Status {
         *self.start.inside.get().unwrap().songs.status.peek()
     }
@@ -193,4 +253,36 @@ fn coming_back_asks_again_unless_the_source_wants_to_be_left_alone() {
     page.change(|mut inside| inside.id.set("a".into()));
     page.change(|mut inside| inside.returned += 1);
     assert_eq!(heard(&source), "busy refresh busy a a");
+}
+
+#[test]
+fn what_is_remembered_shows_until_the_answer_is_there() {
+    for old in [Old::AtOnce, Old::Soon] {
+        let source = Echo::default();
+        source.old.set(Some(old));
+        source.slow.set(true);
+        let mut page = Page::open(&source, "old");
+        assert!(page.shows_something());
+        assert_eq!(page.status(), Status::Loading);
+        assert_eq!(heard(&source), "old");
+        // Another selection never shows the songs of this one, and finds its own again.
+        page.change(|mut inside| inside.id.set("a".into()));
+        assert!(!page.shows_something());
+        page.change(|mut inside| inside.id.set("old".into()));
+        assert!(page.shows_something());
+        assert_eq!(heard(&source), "a old");
+    }
+}
+
+#[test]
+fn what_is_remembered_stays_if_the_source_fails() {
+    let source = Echo::default();
+    source.old.set(Some(Old::AtOnce));
+    let mut page = Page::open(&source, "gone");
+    assert!(!page.shows_something());
+    assert_eq!(page.status(), Status::Failed(SourceError::Denied));
+    source.broken.set(true);
+    let mut page = Page::open(&source, "old");
+    assert!(page.shows_something());
+    assert_eq!(page.status(), Status::Failed(SourceError::Offline));
 }

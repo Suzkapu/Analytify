@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
 /// Keeps parts apart, whatever a source puts into its IDs.
-fn part(text: &str) -> String {
+pub fn part(text: &str) -> String {
     text.replace('%', "%25").replace('/', "%2F")
 }
 
