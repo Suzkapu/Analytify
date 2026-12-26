@@ -17,7 +17,10 @@ use std::{
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 /// A file of its own that is gone after the test.
-struct Data(PathBuf, MutexGuard<'static, ()>);
+struct Data {
+    path: PathBuf,
+    _alone: MutexGuard<'static, ()>,
+}
 
 impl Data {
     fn new(name: &str) -> Self {
@@ -26,13 +29,16 @@ impl Data {
         let name = format!("song-league-{name}-{}", std::process::id());
         let path = std::env::temp_dir().join(name);
         let _ = std::fs::remove_file(&path);
-        Self(path, alone)
+        Self {
+            path,
+            _alone: alone,
+        }
     }
 
     fn program(&self) -> Command {
         let mut program = Command::new(env!("CARGO_BIN_EXE_analytify-song-league-server"));
         program
-            .env("SONG_LEAGUE_DATA", &self.0)
+            .env("SONG_LEAGUE_DATA", &self.path)
             .env("SONG_LEAGUE_ADDRESS", "https://league.example/")
             .env("SONG_LEAGUE_LISTEN", "127.0.0.1:0")
             .env("TZ", "Asia/Tokyo")
@@ -41,13 +47,13 @@ impl Data {
     }
 
     fn open(&self) -> FileEngine {
-        FileEngine::open(&self.0).unwrap()
+        FileEngine::open(&self.path).unwrap()
     }
 }
 
 impl Drop for Data {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
+        let _ = std::fs::remove_file(&self.path);
     }
 }
 
