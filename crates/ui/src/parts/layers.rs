@@ -43,11 +43,31 @@ pub(super) fn on_animation_end(
     end.into_iter().collect()
 }
 
+/// Lets Back on a phone close the layer instead of leaving the page.
+#[cfg(target_arch = "wasm32")]
+fn use_close_request(onclose: EventHandler<()>) {
+    use analytify_platform::on_close_request;
+    let mut asked = use_signal(|| 0);
+    // Every request is good for one time. A layer that stays open needs the next one.
+    let mut request = use_hook(|| CopyValue::new(None));
+    use_effect(move || {
+        if asked() > 0 {
+            onclose.call(());
+        }
+        request.set(Some(on_close_request(move || asked += 1)));
+    });
+}
+
+/// The Android app hears about Back itself, see `use_back_button` in the client.
+#[cfg(not(target_arch = "wasm32"))]
+fn use_close_request(_: EventHandler<()>) {}
+
 /// The panel shared by dialogs and popovers. Keeps the keyboard inside while it is open.
 #[component]
 fn Layer(class: String, title: String, onclose: EventHandler<()>, children: Element) -> Element {
     let l = use_lang();
     let mut panel: Handle = use_signal(|| None);
+    use_close_request(onclose);
     rsx! {
         div { class: "backdrop", onclick: move |_| onclose.call(()) }
         // Shift and Tab before the first control must not reach the page behind.
@@ -65,6 +85,8 @@ fn Layer(class: String, title: String, onclose: EventHandler<()>, children: Elem
             onkeydown: move |event| {
                 if event.key() == Key::Escape {
                     event.stop_propagation();
+                    // Otherwise the browser would also close the layer below.
+                    event.prevent_default();
                     onclose.call(());
                 }
             },

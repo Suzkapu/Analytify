@@ -57,9 +57,13 @@ fn going_back_finds_the_same_place_without_asking_again() {
     // The list was asked for once, although three pages have shown it.
     assert_eq!(page.fixtures.library, 1);
     page.click("Playlists");
+    // The note about loading can be over before a question about it arrives, so count the requests.
     page.click("Refresh");
+    let start = std::time::Instant::now();
+    while page.fixtures.library < 2 && start.elapsed().as_secs() < 8 {
+        page.wait("new Promise(done => setTimeout(() => done(true), 40))");
+    }
     page.wait("!document.body.innerText.includes('Refreshing')");
-    page.js("1");
     assert_eq!(page.fixtures.library, 2);
 }
 
