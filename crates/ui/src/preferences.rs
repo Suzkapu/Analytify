@@ -441,6 +441,8 @@ mod tests {
         assert_eq!(Preferences::parse(&prefs.to_text()), prefs);
         let counts = PerRow::ALL.map(PerRow::count);
         assert_eq!(counts, [None, Some(2), Some(3), Some(4), Some(5)]);
+        let names = PerRow::ALL.map(PerRow::name);
+        assert_eq!(names, ["Auto", "2", "3", "4", "5"]);
     }
 
     #[test]
