@@ -252,9 +252,9 @@ fn whoever_leaves_takes_everything_along() {
     assert_eq!(f.try_join(&link, "Jon", NOW), Err(Problem::Unknown));
     assert!(!f.everything().contains(&jon));
     assert_eq!(f.names(&session), ["Kim", "Mira"]);
-    let mut left = [mira, kim];
-    left.sort();
-    assert_eq!(wait(f.club.ids()).unwrap(), left);
+    let left = [kim, mira];
+    let everyone = wait(f.club.everyone()).unwrap().into_iter();
+    assert_eq!(everyone.map(|m| m.id).collect::<Vec<_>>(), left);
 }
 
 #[test]

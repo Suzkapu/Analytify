@@ -10,5 +10,6 @@ workspace = true
 
 [dependencies]
 analytify-core.workspace = true
+analytify-rounds.workspace = true
 analytify-ui.workspace = true
 dioxus.workspace = true
