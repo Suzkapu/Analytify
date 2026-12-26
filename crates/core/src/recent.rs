@@ -2,8 +2,8 @@
 //! in memory, as long as the source does.
 
 use crate::{
-    Account, Artist, Capabilities, Date, MusicSource, NewPlaylist, Obstacle, Pending, Period,
-    PlayLog, Playlist, PlaylistSong, Ranking, Source, Track, ready,
+    Account, Arrived, Artist, Capabilities, Date, MusicSource, NewPlaylist, Obstacle, Pending,
+    Period, PlayLog, Playlist, PlaylistSong, Ranking, Source, Track, ready,
 };
 use std::{cell::RefCell, collections::HashMap, hash::Hash, rc::Rc};
 
@@ -127,6 +127,11 @@ impl MusicSource for RecentSource {
 
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
         let load = || self.live.playlist_songs(id);
+        self.contents.get(self.clock, id.into(), load)
+    }
+
+    fn playlist_songs_arriving(&self, id: &str, arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
+        let load = || self.live.playlist_songs_arriving(id, arrived);
         self.contents.get(self.clock, id.into(), load)
     }
 

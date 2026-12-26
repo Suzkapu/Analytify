@@ -1,6 +1,7 @@
 //! Intercept the external requests before they leave the disposable browser.
 use super::Browser;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct Fixtures {
@@ -21,6 +22,14 @@ pub struct Fixtures {
     /// The next renewal waits here until `let_renewal_go`.
     pub hold_renewal: bool,
     pub held: Option<Value>,
+    /// Pages of the liked songs by their address, see `like_songs`.
+    liked: BTreeMap<String, Value>,
+    /// Every page of the liked songs that the app asked for.
+    pub liked_asked: Vec<String>,
+    /// Spotify wants a short break before it answers these requests for liked songs.
+    pub busy: Vec<usize>,
+    /// The page of liked songs that starts here gets no answer at all.
+    pub stuck_at: Option<usize>,
     /// Spotify no longer accepts the running sign-in.
     ended: bool,
     token: Value,
@@ -70,6 +79,42 @@ impl Browser {
             "Fetch.enable",
             json!({"patterns":[{"urlPattern":"https://*"}]}),
         );
+        self.like_songs(1);
+    }
+
+    /// Fills the liked songs. Spotify hands out 50 at once, and each entry looks as documented on
+    /// 26 December 2026. Everything in it is invented.
+    pub fn like_songs(&mut self, count: usize) {
+        let api = "https://api.spotify.com/v1/me/tracks";
+        let link = |kind: &str, id: &str| json!({"spotify":format!("https://open.spotify.com/{kind}/{id}")});
+        let song = |n: usize| {
+            let artist = json!({"id":"a1","name":"Mira Vale","type":"artist","uri":"spotify:artist:a1",
+                "href":"https://api.spotify.com/v1/artists/a1","external_urls":link("artist", "a1")});
+            let id = format!("l{n}");
+            json!({"added_at":"2026-05-01T08:00:00Z","track":{
+                "album":{"album_type":"album","total_tracks":9,"available_markets":["AT"],"id":"b1",
+                    "external_urls":link("album", "b1"),"href":"https://api.spotify.com/v1/albums/b1",
+                    "images":[],"name":"Ufer","release_date":"2024-03","release_date_precision":"month",
+                    "type":"album","uri":"spotify:album:b1","artists":[artist]},
+                "artists":[artist],"available_markets":["AT"],"disc_number":1,"duration_ms":187_900,
+                "explicit":false,"external_ids":{"isrc":"ATX012600001"},"external_urls":link("track", &id),
+                "href":format!("https://api.spotify.com/v1/tracks/{id}"),"id":id,"is_playable":true,
+                "name":format!("Liked {n}"),"popularity":0,"preview_url":null,"track_number":1,
+                "type":"track","uri":format!("spotify:track:l{n}"),"is_local":false}})
+        };
+        let address = |from: usize| format!("{api}?offset={from}&limit=50&locale=de-AT,de;q%3D0.9");
+        let mut pages = vec![(format!("{api}?limit=1"), 0, 1)];
+        pages.extend((0..count.max(1)).step_by(50).map(|from| match from {
+            0 => (format!("{api}?limit=50"), 0, 50),
+            from => (address(from), from, 50),
+        }));
+        for (url, from, limit) in pages {
+            let to = (from + limit).min(count);
+            let page = json!({"href":url,"limit":limit,"offset":from,"previous":null,"total":count,
+                "next":(to < count).then(|| address(to)),"items":(from..to).map(song).collect::<Vec<_>>()});
+            let page = self.js(&format!("btoa({})", json!(page.to_string())));
+            self.fixtures.liked.insert(url, page);
+        }
     }
 
     pub fn let_renewal_go(&mut self) {
@@ -85,7 +130,8 @@ impl Browser {
 
     pub(super) fn answer(&mut self, event: &Value) {
         let request = &event["request"];
-        let url = request["url"].as_str().unwrap();
+        // The library for requests on the website ends every address with this.
+        let url = request["url"].as_str().unwrap().trim_end_matches('&');
         let id = &event["requestId"];
         if let Some(query) = url.strip_prefix("https://accounts.spotify.com/authorize?") {
             let state = query
@@ -131,6 +177,18 @@ impl Browser {
         if method == "GET" && bare == "https://api.spotify.com/v1/me/playlists" {
             self.fixtures.library += 1;
         }
+        let mut busy = false;
+        if method == "GET" && url.contains("/v1/me/tracks?") && !url.ends_with("limit=1") {
+            self.fixtures.liked_asked.push(url.into());
+            busy = self
+                .fixtures
+                .busy
+                .contains(&self.fixtures.liked_asked.len());
+            let stuck = self.fixtures.stuck_at;
+            if stuck.is_some_and(|at| url.contains(&format!("offset={at}&"))) {
+                return;
+            }
+        }
         let renews = |body: &str| body.contains("grant_type=refresh_token");
         if request["postData"].as_str().is_some_and(renews) {
             if self.fixtures.hold_renewal {
@@ -148,16 +206,25 @@ impl Browser {
             ("POST", "https://accounts.spotify.com/api/token") => self.fixtures.token.clone(),
             ("POST", _) => fixtures.created.clone(),
             ("GET", "https://api.spotify.com/v1/me/playlists") => fixtures.playlists.clone(),
-            ("GET", "https://api.spotify.com/v1/me/tracks") => fixtures.songs.clone(),
+            ("GET", "https://api.spotify.com/v1/me/tracks") => fixtures
+                .liked
+                .get(url)
+                .unwrap_or_else(|| panic!("{url} is no page of the liked songs"))
+                .clone(),
             ("GET", "https://api.spotify.com/v1/playlists/mix/items") => fixtures.content.clone(),
             ("GET", "https://api.spotify.com/v1/me") => self.fixtures.profile.clone(),
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
             _ => panic!("Unexpected external request in simulated sign-in"),
         };
         let refused = self.fixtures.ended && request["method"] == "GET";
+        let code = match (refused, busy) {
+            (true, _) => 401,
+            (_, true) => 429,
+            _ => 200,
+        };
         self.send(
             "Fetch.fulfillRequest",
-            json!({"requestId":id,"responseCode":if refused { 401 } else { 200 },"body":body,
+            json!({"requestId":id,"responseCode":code,"body":body,
             "responseHeaders":[
                 {"name":"Content-Type","value":"application/json"},
                 {"name":"Access-Control-Allow-Origin","value":self.site.origin},

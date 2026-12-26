@@ -1,6 +1,65 @@
 use analytify_core::SourceError;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::time::Duration;
+
+/// Spotify recommends three to five.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+const RETRIES: u32 = 3;
+/// Nobody looks at an empty page for longer than this.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+const LONGEST_BREAK: Duration = Duration::from_secs(10);
+
+/// Why there is no answer, and how many seconds Spotify wants to be left alone.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+#[derive(Debug)]
+struct Refusal {
+    error: SourceError,
+    seconds: Option<u64>,
+}
+
+impl From<SourceError> for Refusal {
+    fn from(error: SourceError) -> Self {
+        let seconds = None;
+        Self { error, seconds }
+    }
+}
+
+impl From<Refusal> for SourceError {
+    fn from(refusal: Refusal) -> Self {
+        refusal.error
+    }
+}
+
+/// How long to wait before asking again, if that makes sense at all. A list with many pages easily
+/// reaches the limit for a moment, and one refused page would lose all the others.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+fn break_after(refusal: &Refusal, retries: u32) -> Option<Duration> {
+    if refusal.error != SourceError::Busy || retries >= RETRIES {
+        return None;
+    }
+    // A browser may keep the wish of the server to itself.
+    let wait = Duration::from_secs(refusal.seconds.unwrap_or(1 << retries));
+    (wait <= LONGEST_BREAK).then_some(wait)
+}
+
+/// Asks again after a short break if Spotify wants one. Only for reading, because writing twice
+/// could add something twice.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+async fn patiently<T>(mut ask: impl AsyncFnMut() -> Result<T, Refusal>) -> Result<T, SourceError> {
+    let mut retries = 0;
+    loop {
+        let refusal = match ask().await {
+            Ok(answer) => return Ok(answer),
+            Err(refusal) => refusal,
+        };
+        let Some(wait) = break_after(&refusal, retries) else {
+            return Err(refusal.error);
+        };
+        analytify_platform::pause(wait).await;
+        retries += 1;
+    }
+}
 
 /// Turns a refusal into something a screen can explain.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
@@ -43,23 +102,23 @@ mod web {
     async fn read<T: DeserializeOwned>(
         response: Result<Response, gloo_net::Error>,
         error_for: fn(u16, &str) -> SourceError,
-    ) -> Result<T, SourceError> {
+    ) -> Result<T, Refusal> {
         let response = response.map_err(|_| SourceError::Offline)?;
         let body = response.text().await.map_err(|_| SourceError::Offline)?;
         if !response.ok() {
-            return Err(error_for(response.status(), &body));
+            let error = error_for(response.status(), &body);
+            let seconds = response.headers().get("Retry-After");
+            let seconds = seconds.and_then(|text| text.parse().ok());
+            return Err(Refusal { error, seconds });
         }
-        understood(&body)
+        Ok(understood(&body)?)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
-        read(
-            Request::get(url)
-                .header("Authorization", &format!("Bearer {token}"))
-                .send()
-                .await,
-            api_error_for,
-        )
+        patiently(async || {
+            let request = Request::get(url).header("Authorization", &format!("Bearer {token}"));
+            read(request.send().await, api_error_for).await
+        })
         .await
     }
 
@@ -72,7 +131,7 @@ mod web {
             .header("Authorization", &format!("Bearer {token}"))
             .json(body)
             .map_err(|_| SourceError::Offline)?;
-        read(request.send().await, api_error_for).await
+        Ok(read(request.send().await, api_error_for).await?)
     }
 
     pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
@@ -80,7 +139,7 @@ mod web {
             .header("Content-Type", "application/x-www-form-urlencoded")
             .body(body)
             .map_err(|_| SourceError::Offline)?;
-        read(request.send().await, error_for).await
+        Ok(read(request.send().await, error_for).await?)
     }
 }
 #[cfg(target_arch = "wasm32")]
@@ -107,18 +166,21 @@ mod native {
     async fn read<T: DeserializeOwned>(
         request: RequestBuilder,
         error_for: fn(u16, &str) -> SourceError,
-    ) -> Result<T, SourceError> {
+    ) -> Result<T, Refusal> {
         let response = request.send().await.map_err(|_| SourceError::Offline)?;
         let status = response.status();
+        let seconds = response.headers().get("Retry-After");
+        let seconds = seconds.and_then(|text| text.to_str().ok()?.parse().ok());
         let body = response.text().await.map_err(|_| SourceError::Offline)?;
         if !status.is_success() {
-            return Err(error_for(status.as_u16(), &body));
+            let error = error_for(status.as_u16(), &body);
+            return Err(Refusal { error, seconds });
         }
-        understood(&body)
+        Ok(understood(&body)?)
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
-        read(client().get(url).bearer_auth(token), api_error_for).await
+        patiently(async || read(client().get(url).bearer_auth(token), api_error_for).await).await
     }
 
     pub async fn post_json<T: DeserializeOwned>(
@@ -128,13 +190,13 @@ mod native {
     ) -> Result<T, SourceError> {
         let request = client().post(url).bearer_auth(token);
         let request = request.header("Content-Type", "application/json");
-        read(request.body(body.to_string()), api_error_for).await
+        Ok(read(request.body(body.to_string()), api_error_for).await?)
     }
 
     pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
         let kind = "application/x-www-form-urlencoded";
         let request = client().post(url).header("Content-Type", kind);
-        read(request.body(body), error_for).await
+        Ok(read(request.body(body), error_for).await?)
     }
 
     #[cfg(test)]
@@ -200,6 +262,23 @@ mod native {
             let (url, _) = server(REFUSED);
             let answer = wait(get::<Value>(&url, "secret"));
             assert_eq!(answer, Err(SourceError::Denied));
+        }
+
+        #[test]
+        fn reading_goes_on_after_a_short_break_and_writing_does_not() {
+            const BUSY: &str = "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 0\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/songs", listener.local_addr().unwrap());
+            thread::spawn(move || {
+                for answer in [BUSY, GOOD, BUSY] {
+                    let (mut stream, _) = listener.accept().unwrap();
+                    let _ = stream.read(&mut [0; 1024]).unwrap();
+                    stream.write_all(answer.as_bytes()).unwrap();
+                }
+            });
+            assert_eq!(wait(get(&url, "secret")), Ok(json!({"id": "x"})));
+            let answer = wait(post_json::<Value>(&url, "secret", &json!({})));
+            assert_eq!(answer, Err(SourceError::Busy));
         }
 
         #[test]
@@ -319,6 +398,26 @@ mod tests {
         for strange in ["", "{}", "<html>"] {
             let answer = understood::<Vec<u8>>(strange);
             assert_eq!(answer, Err(SourceError::Unreadable), "{strange}");
+        }
+    }
+
+    #[test]
+    fn a_short_break_is_kept_and_a_long_one_is_reported() {
+        let wait = |error, seconds, retries| {
+            let wait = break_after(&Refusal { error, seconds }, retries);
+            wait.map(|wait| wait.as_secs())
+        };
+        assert_eq!(wait(SourceError::Busy, Some(2), 0), Some(2));
+        assert_eq!(wait(SourceError::Busy, Some(3600), 0), None);
+        // Without a wish each break is longer than the one before, and the last try is the end.
+        let breaks = [0, 1, 2, 3].map(|retries| wait(SourceError::Busy, None, retries));
+        assert_eq!(breaks, [Some(1), Some(2), Some(4), None]);
+        for error in [
+            SourceError::UsedUp,
+            SourceError::Failed,
+            SourceError::Offline,
+        ] {
+            assert_eq!(wait(error, Some(1), 0), None, "{error:?}");
         }
     }
 

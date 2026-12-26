@@ -1,5 +1,6 @@
 //! Playlists: the library, and what is inside one playlist.
 
+mod arriving;
 mod content;
 mod details;
 mod library;
