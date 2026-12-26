@@ -22,8 +22,8 @@ To update, download the newest file and install it the same way.
 
 ## Linux
 
-- **Any distribution:** download the file that ends in `linux-x86_64.AppImage`, allow it to run in its properties and open it.
-- **Debian and Ubuntu:** download the file that ends in `linux-amd64.deb` and open it with your software centre.
+- **Any distribution:** download the file that ends in `linux-x86_64.AppImage`, or `linux-aarch64.AppImage` for a computer with an ARM64 processor, allow it to run in its properties and open it.
+- **Debian and Ubuntu:** download the file that ends in `linux-amd64.deb`, or `linux-arm64.deb` for an ARM64 processor, and open it with your software centre.
 
 To update, download the newest file again.
 

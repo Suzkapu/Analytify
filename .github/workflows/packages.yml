@@ -17,6 +17,7 @@ env:
   CARGO_TERM_COLOR: always
   DX_VERSION: 0.7.12
   DX_SHA256: 3b69ca89fee16282f3486a87e5f0fa6e2eb3e44f4fc72f0ac38dae5b86a20dcb
+  DX_SHA256_ARM64: 4e624bfa5aa01814b184d84c940fa9853f53fb09f858a16375b47de2c80c5037
   DX_SHA256_WINDOWS: 62a57606ada63ede602ff42261f0912e55c02a6c48139e77f9bdac1921b33716
   VERSION: 0.0.${{ github.run_number }}
 
@@ -34,8 +35,16 @@ jobs:
   linux:
     name: Linux
     # The oldest supported system, so that the packages also start on older distributions.
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - processor: x86_64
+            system: ubuntu-22.04
+          - processor: aarch64
+            system: ubuntu-22.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -48,7 +57,7 @@ jobs:
       - run: bash deploy/linux.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: linux
+          name: linux-${{ matrix.processor }}
           path: out
           if-no-files-found: error
           retention-days: 14
@@ -129,7 +138,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: linux
+          pattern: linux-*
+          merge-multiple: true
           path: out
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -157,9 +167,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd out
-          notes="Preview for Android (ARM64) and Linux (x86-64)."
+          notes="Preview for Android (ARM64) and Linux (x86-64 and ARM64)."
           if ls ./*-setup.exe; then
-            notes="Preview for Android (ARM64), Linux (x86-64) and Windows (x86-64). Windows warns about an unknown publisher at the first start. Choose More info and then Run anyway."
+            notes="Preview for Android (ARM64), Linux (x86-64 and ARM64) and Windows (x86-64). Windows warns about an unknown publisher at the first start. Choose More info and then Run anyway."
           fi
           sha256sum Analytify* > SHA256SUMS
           gh release create "v$VERSION" Analytify* SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Analytify $VERSION" --notes "$notes In Obtainium add this repository and include prereleases."

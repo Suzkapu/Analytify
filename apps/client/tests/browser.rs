@@ -6,6 +6,7 @@ mod liked;
 mod look;
 mod pages;
 mod place;
+mod privacy;
 mod storage;
 mod support;
 mod text;
