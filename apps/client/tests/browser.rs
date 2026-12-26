@@ -94,6 +94,40 @@ fn the_keyboard_never_leaves_an_open_dialog() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
+fn closing_a_dialog_leads_back_to_the_button_that_opened_it() {
+    let mut page = Browser::open();
+    let open = |page: &mut Browser, button: &str| {
+        page.click(button);
+        page.wait("document.activeElement.matches('[role=dialog]')");
+    };
+    let back = |page: &mut Browser, button: &str| {
+        page.wait(&format!(
+            "!document.querySelector('[role=dialog]') && (e=>(e.getAttribute('aria-label')||e.innerText.trim())==={button:?})(document.activeElement)"
+        ));
+    };
+    open(&mut page, "Appearance");
+    page.click("Cancel");
+    back(&mut page, "Appearance");
+    page.click("Try it with sample data");
+    page.expect_page("/stats", "Stats");
+    page.click("Playlists");
+    page.wait("!!document.querySelector('.liked')");
+    page.js("document.querySelector('.liked').click()");
+    for _ in 0..2 {
+        open(&mut page, "Save a copy");
+        key(&mut page, "Escape", 27, false);
+        back(&mut page, "Save a copy");
+    }
+    page.resize(402, 874);
+    page.visit("/playlists");
+    page.expect_page("/playlists", "Playlists");
+    open(&mut page, "Open menu");
+    page.click("Close");
+    back(&mut page, "Open menu");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
 fn a_picture_that_is_gone_gives_way_to_a_drawn_one() {
     let mut page = Browser::open();
     page.simulate_spotify();

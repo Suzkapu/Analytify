@@ -55,9 +55,45 @@ fn Layer(class: String, title: String, onclose: EventHandler<()>, children: Elem
     }
 }
 
+/// Whoever opens a dialog is back on the same button after it. An opener that is gone by then
+/// changes nothing.
+#[cfg(target_arch = "wasm32")]
+fn use_way_back() {
+    use analytify_platform::focused;
+    let before = use_hook(|| Rc::new(std::cell::Cell::new(Some(focused()))));
+    use_drop(move || {
+        if let Some(before) = before.take() {
+            before.restore();
+        }
+    });
+}
+
+/// In the apps only the page itself knows its elements. This runs before the dialog is drawn.
+#[cfg(not(target_arch = "wasm32"))]
+fn use_way_back() {
+    use_hook(|| {
+        document::eval(
+            "const opener = document.activeElement;
+            const dialogs = () => document.querySelectorAll('.dialog').length;
+            const before = dialogs();
+            let open = false;
+            new MutationObserver((_, page) => {
+                if (dialogs() > before) open = true;
+                else if (open) {
+                    page.disconnect();
+                    setTimeout(() => {
+                        if (document.activeElement === document.body) opener?.focus();
+                    });
+                }
+            }).observe(document.body, { childList: true, subtree: true });",
+        );
+    });
+}
+
 /// Interrupts the current task for a decision or a short form.
 #[component]
 pub fn Dialog(title: String, onclose: EventHandler<()>, children: Element) -> Element {
+    use_way_back();
     rsx! {
         div { class: "overlay",
             Layer { class: "layer dialog", title, onclose, {children} }
