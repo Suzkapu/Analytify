@@ -1,5 +1,6 @@
 use crate::{FileSaved, Handover, StorageBlocked, Store};
 use analytify_core::Moment;
+use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 
@@ -124,6 +125,15 @@ pub fn local_moment(timestamp: &str) -> Option<Moment> {
 /// Runs to the end, whatever happens to the page that started it.
 pub fn detach(work: impl Future<Output = ()> + 'static) {
     wasm_bindgen_futures::spawn_local(work);
+}
+
+/// Lets this much time pass.
+pub async fn pause(time: Duration) {
+    let time = i32::try_from(time.as_millis()).unwrap_or(i32::MAX);
+    let mut wake = |done: js_sys::Function, _| {
+        let _ = window().set_timeout_with_callback_and_timeout_and_arguments_0(&done, time);
+    };
+    let _ = JsFuture::from(js_sys::Promise::new(&mut wake)).await;
 }
 
 pub fn millis() -> f64 {

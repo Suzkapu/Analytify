@@ -179,11 +179,11 @@ pub fn analyse(songs: &[PlaylistSong], features: bool) -> Analysis {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use analytify_core::Art;
 
-    fn song(id: &str, by: &[&str], album: &str, year: i32, added: Option<u32>) -> PlaylistSong {
+    pub fn song(id: &str, by: &[&str], album: &str, year: i32, added: Option<u32>) -> PlaylistSong {
         PlaylistSong {
             track: Rc::new(Track {
                 id: id.into(),

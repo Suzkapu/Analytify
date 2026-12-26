@@ -20,6 +20,6 @@ pub use music::{
 pub use ranking::{Basis, Completeness, Movement, Period, Ranked, Ranking, climbers, movements};
 pub use recent::RecentSource;
 pub use source::{
-    Account, Capabilities, MusicSource, Pending, Retention, Source, SourceError, SourceId,
+    Account, Arrived, Capabilities, MusicSource, Pending, Retention, Source, SourceError, SourceId,
     StorageRules, ready,
 };

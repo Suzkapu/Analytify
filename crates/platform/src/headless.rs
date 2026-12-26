@@ -2,7 +2,7 @@
 
 use crate::{FileSaved, Handover, StorageBlocked, Store};
 use analytify_core::{Date, Moment};
-use std::{cell::RefCell, collections::BTreeMap};
+use std::{cell::RefCell, collections::BTreeMap, time::Duration};
 
 thread_local! {
     /// Every test runs on its own thread and therefore starts with an empty device.
@@ -65,6 +65,8 @@ pub fn detach(work: impl Future<Output = ()> + 'static) {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     let _ = std::pin::pin!(work).poll(&mut context);
 }
+
+pub async fn pause(_: Duration) {}
 
 pub fn millis() -> f64 {
     0.0

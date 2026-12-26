@@ -1,8 +1,9 @@
 //! Going back and forth does not ask the source again, everything else does.
 
 use analytify_core::{
-    Album, Art, Artist, Capabilities, Date, MusicSource, NewPlaylist, Obstacle, Pending, Period,
-    PlayLog, Playlist, PlaylistSong, Ranking, RecentSource, Source, SourceError, Track, ready,
+    Album, Arrived, Art, Artist, Capabilities, Date, MusicSource, NewPlaylist, Obstacle, Pending,
+    Period, PlayLog, Playlist, PlaylistSong, Ranking, RecentSource, Source, SourceError, Track,
+    ready,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -78,6 +79,10 @@ impl MusicSource for Counting {
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
         self.hear(id.into(), vec![])
     }
+    fn playlist_songs_arriving(&self, id: &str, arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
+        arrived(&[]);
+        self.hear(format!("arriving {id}"), vec![])
+    }
     fn create_playlist(&self, _: &str) -> Pending<NewPlaylist> {
         let (id, url) = ("new".into(), None);
         self.hear("create".into(), NewPlaylist { id, url })
@@ -130,6 +135,21 @@ fn a_recent_answer_is_repeated_for_five_minutes() {
     later(-60.0);
     wait(source.playlist_songs("a")).unwrap();
     assert_eq!(live.heard(), "a");
+}
+
+#[test]
+fn a_list_that_arrives_in_parts_is_remembered_as_a_whole() {
+    let (live, source) = start();
+    let parts = Rc::new(Cell::new(0));
+    let count = || -> Arrived {
+        let parts = parts.clone();
+        Rc::new(move |_| parts.set(parts.get() + 1))
+    };
+    wait(source.playlist_songs_arriving("a", count())).unwrap();
+    assert_eq!((live.heard(), parts.get()), ("arriving a".into(), 1));
+    wait(source.playlist_songs_arriving("a", count())).unwrap();
+    wait(source.playlist_songs("a")).unwrap();
+    assert_eq!((live.heard(), parts.get()), (String::new(), 1));
 }
 
 #[test]

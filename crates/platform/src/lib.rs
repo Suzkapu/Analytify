@@ -18,7 +18,7 @@ pub use device::folder;
 pub use device::{
     WayBack, clear_all, copy_text, detach, device_language, is_online, keep_app, leave_app,
     local_moment, millis, now, on_connection_change, on_dark_change, on_return, origin,
-    path_and_query, prefers_dark, random_bytes, read, remove, replace_path, save_file,
+    path_and_query, pause, prefers_dark, random_bytes, read, remove, replace_path, save_file,
     set_bar_color, set_title, share_link, write,
 };
 
