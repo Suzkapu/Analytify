@@ -37,8 +37,8 @@ pub fn last_scoring_day(round: Date) -> Date {
 /// Why a song can't be picked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rejection {
-    /// Someone has it in their top 20.
-    TooHigh { rank: usize },
+    /// Someone has it in their top 20. Who and on which rank stays private.
+    TooHigh,
     /// Not enough lists are missing the song.
     TooKnown { missing_from: usize, needed: usize },
     /// Nobody else has a ranking, so nothing says whether they know the song.
@@ -61,7 +61,7 @@ pub fn check(song: &str, others: &[Option<&DayList>]) -> Result<(), Rejection> {
     for list in lists {
         match list.ranks.get(song) {
             None => missing_from += 1,
-            Some(&rank) if rank <= 20 => return Err(Rejection::TooHigh { rank }),
+            Some(&rank) if rank <= 20 => return Err(Rejection::TooHigh),
             Some(_) => {}
         }
     }
@@ -178,10 +178,7 @@ mod tests {
         let fortieth = list("song", 40, 50);
         let (no, high, low) = (Some(&without), Some(&twelfth), Some(&fortieth));
         assert_eq!(check("song", &[no, no, no, low]), Ok(()));
-        assert_eq!(
-            check("song", &[no, no, no, high]),
-            Err(Rejection::TooHigh { rank: 12 })
-        );
+        assert_eq!(check("song", &[no, no, no, high]), Err(Rejection::TooHigh));
         assert_eq!(
             check("song", &[no, no, low, low]),
             Err(Rejection::TooKnown {

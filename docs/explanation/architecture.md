@@ -9,17 +9,20 @@ The website and all apps are one project. They share everything except the small
 | Layer | Folder | Responsibility | May use |
 | --- | --- | --- | --- |
 | Core | `crates/core` | Types and rules, such as rankings, plays and what a source allows. Uses no library. | nothing |
+| Core | `crates/rounds` | The rules of the Song League: picks, points and standings. The app and the server share them. | Core |
 | Data | `crates/storage` | Keeps rankings and plays, exports and imports them, separates accounts and sources. | Core, Data |
 | Data | `crates/collect` | Remembers what a source forgets and notes the gaps. | Core, Data |
 | Data | `crates/legacy` | Converts the tables of the previous Analytify. Can be deleted when nobody needs it. | Core, Data |
+| Data | `crates/members` | Who belongs to the Song League: invitation links, sessions and keys for scrobblers. | Core, Data |
 | Device | `crates/platform` | Browser and operating system: login callback, credentials, sharing, clipboard. | Core |
 | Source | `crates/spotify`, `crates/sample` | Talk to one provider and convert its answers. | Core, Device |
-| Source | `crates/scrobbler` | Reads plays that a scrobbler sends. Not connected to anything yet. | Core, Device |
+| Source | `crates/scrobbler` | Reads plays that a scrobbler sends. | Core, Device |
 | Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
-| App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). Only invented data so far. | everything except the server and Spotify |
+| App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). | everything except the server and Spotify |
 | Server | `apps/server` (planned) | Collects while the app is closed. | Core, Data, Source |
+| Server | `apps/song-league-server` | Lets friends into the Song League, receives their plays and counts the points. Not online yet. | Core, Data, Source |
 | Tool | `tools/*` | Checks the repository and never ships. | nothing |
 
 `cargo test` checks these rules in `tools/structure`, together with the approved libraries and a limit of 800 lines per file. A pull request that breaks one fails. The few exceptions and their reasons are listed there.
@@ -52,20 +55,34 @@ Each source has its own area in the library and its own `Capabilities`. Analysis
 
 ## The Song League is an app of its own
 
-As we read Spotify's rules, an app that uses its connection may contain no game, not even with data from elsewhere. `apps/song-league` is therefore built without `crates/spotify`, and `tools/structure` fails if a crate contains both. The one exception is `apps/client`, which still shows the league with invented data.
+As we read Spotify's rules, an app that uses its connection may contain no game, not even with data from elsewhere. `apps/song-league` is therefore built without `crates/spotify`, and `tools/structure` fails if a crate contains both Spotify and the league or its rules. The one exception is `apps/client`, which still shows the league with invented data.
 
-Points come from daily lists that `Listening` in `crates/features/league` counts from plays. A play only counts if it names a known service other than Spotify. A member without such plays in the last four weeks has no list and does not count on that day. The same applies to a day without a recording. The most points a member can give are the number of songs in that list, at most 100.
+Points come from daily lists that `Listening` in `crates/rounds` counts from plays. A play only counts if it names a known service other than Spotify. A member without such plays in the last four weeks has no list and does not count on that day. The same applies to a day without a recording. The most points a member can give are the number of songs in that list, at most 100.
 
 `crates/scrobbler` reads what scrobblers send in the format of [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/json.html):
 
 - Any trace of Spotify in a play makes it a Spotify play. Another service only counts if its exact name is known. Plain YouTube, a browser or two answers that contradict each other stay unknown. If a play arrives twice and one of the two says Spotify, it is a Spotify play.
 - Scrobblers rarely send an ID for a song. Its first artist and its title take that place, without guests and differences in capital letters. Two spellings that differ more than that are two songs.
 - A repeated delivery counts once, and one bad entry does not cost the others.
-- Each scrobbler proves itself with a key. Only the SHA-256 of the key is meant to be saved.
 
 According to their source code, Web Scrobbler names the service, while Pano Scrobbler for Android only names the player in the version from GitHub and not in the one from Google Play. Neither has been tried on a real device.
 
-Nothing publishes this app yet. It still needs its own address, sign-in and database, and it must never receive data from the first app.
+Friends join `apps/song-league-server` with an invitation link, without a password or an email address:
+
+- The owner makes the first link on the server itself. Only the owner invites others. A link works once and for a week.
+- The device that opened the link gets a session. It ends a year after its last use. After a lost device the owner makes a new link, and using it ends the older sessions of that member and removes the key of their scrobbler.
+- A scrobbler has a key of its own, which opens nothing else. Of links, sessions and keys only the SHA-256 is saved.
+- Plays from Spotify or of unknown origin are thrown away and never saved. Others are deleted after 100 days, because no round needs them any more. Whoever leaves takes their plays along.
+- Everything is in one file, written by one thread, so two requests can't overwrite each other.
+
+There is one league for each server, and everyone who joins is in it:
+
+- Members recommend songs that they heard themselves, because only those have the same ID as in the lists of the others.
+- The server works out the lists from the saved plays whenever someone looks. A phone that was offline can still deliver plays for a round until two days after its last day. Then only the points are kept and the pick is deleted.
+- Members get the length of each list and the ranks of picked songs, never the other songs on it. For each song they heard themselves they also learn whether it is too well known to be picked, but not by whom or on which rank. The page for joining says so.
+- Whoever leaves takes picks and points along. In rounds that still count, the others lose the points that came from that person.
+
+Whoever is not signed in sees an invented league. Nothing publishes the app or the server. They still need an address, and must never receive data from the first app.
 
 ## Replace the old collector
 

@@ -33,7 +33,9 @@ impl Layer {
     pub fn may_use(self, other: Self) -> bool {
         use Layer::*;
         match self {
-            Core | Tool => false,
+            Tool => false,
+            // The rules of the league stand next to the types they use.
+            Core => other == Core,
             Data => matches!(other, Core | Data),
             Device => other == Core,
             Source | Interface => matches!(other, Core | Device),
@@ -58,13 +60,13 @@ pub fn layer_of(folder: &str) -> Option<Layer> {
         return Some(Layer::Tool);
     }
     Some(match folder {
-        "crates/core" => Layer::Core,
-        "crates/storage" | "crates/collect" | "crates/legacy" => Layer::Data,
+        "crates/core" | "crates/rounds" => Layer::Core,
+        "crates/storage" | "crates/collect" | "crates/legacy" | "crates/members" => Layer::Data,
         "crates/platform" => Layer::Device,
         "crates/spotify" | "crates/scrobbler" | "crates/sample" => Layer::Source,
         "crates/ui" => Layer::Interface,
         "apps/client" | "apps/song-league" => Layer::App,
-        "apps/server" => Layer::Server,
+        "apps/server" | "apps/song-league-server" => Layer::Server,
         _ => return None,
     })
 }
@@ -156,9 +158,10 @@ pub fn problems(crates: &[Crate], approved: &str) -> Vec<String> {
             }
         }
         // Spotify allows no games in anything that uses its connection, not even a hidden one.
-        if ["league", "spotify"]
+        if ["league", "rounds"]
             .iter()
-            .all(|part| contains(crates, one, part))
+            .any(|game| contains(crates, one, game))
+            && contains(crates, one, "spotify")
             && !GAME_NEXT_TO_SPOTIFY.contains(&short(&one.name))
         {
             found.push(format!(
@@ -268,7 +271,8 @@ mod tests {
     #[test]
     fn an_app_with_spotify_never_contains_a_game() {
         let game = [
-            one("crates/features/league", &[], &[]),
+            one("crates/features/league", &["analytify-rounds"], &[]),
+            one("crates/rounds", &[], &[]),
             one("crates/sample", &["analytify-league"], &[]),
             one("crates/spotify", &[], &[]),
         ];
@@ -287,6 +291,9 @@ mod tests {
             app("apps/server", &both),
             ["analytify-server must not contain the league and Spotify"]
         );
+        // The rules alone are a game as well.
+        let rules = ["analytify-spotify", "analytify-rounds"];
+        assert_eq!(app("apps/server", &rules).len(), 1);
         assert!(app("apps/server", &both[..1]).is_empty());
         assert!(app("apps/song-league", &both[1..]).is_empty());
     }

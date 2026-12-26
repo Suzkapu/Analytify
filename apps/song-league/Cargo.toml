@@ -15,6 +15,11 @@ analytify-platform.workspace = true
 analytify-sample.workspace = true
 analytify-ui.workspace = true
 dioxus = { workspace = true, features = ["launch"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+gloo-net.workspace = true
 
 [features]
 # Chosen by `dx build --web`. Without it `cargo test` runs the logic on any computer.
@@ -23,4 +28,3 @@ web = ["dioxus/web"]
 [dev-dependencies]
 analytify-scrobbler.workspace = true
 analytify-storage.workspace = true
-serde_json.workspace = true

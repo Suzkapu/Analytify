@@ -1,2 +1,12 @@
 .brand { padding: calc(1rem + env(safe-area-inset-top)) 1rem .25rem; text-align: center; color: var(--accent); }
 .sample-note { max-width: none; padding: .1rem 1rem .5rem; text-align: center; font-size: .875em; color: var(--quiet); }
+.brand a { color: inherit; text-decoration: none; }
+.sample-note a { white-space: nowrap; }
+.narrow { width: 100%; max-width: 40rem; margin-inline: auto; }
+.fault { color: var(--text); }
+.to-copy { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.to-copy .grow { flex: 1 1 14rem; min-width: 0; }
+.to-copy small, .to-copy code { display: block; }
+.to-copy code { overflow-wrap: anywhere; user-select: all; }
+.members li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+.members .grow { flex: 1 1 8rem; }

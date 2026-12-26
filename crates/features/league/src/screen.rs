@@ -1,14 +1,11 @@
 use crate::{
-    JoinProblem, League, LeagueState, Pick,
+    JoinProblem, League, LeagueState,
     manage::{Create, Manage},
-    pick_form::PickForm,
-    round_start,
-    table::{Podium, Points, Table},
+    pick_form::candidates,
+    week::RoundOfWeek,
 };
 use analytify_core::Date;
-use analytify_ui::{
-    Collection, Cover, Dialog, Feature, Icon, Language, Notice, PageHead, PanelHead, Symbol, use_ui,
-};
+use analytify_ui::{Feature, Icon, Language, Notice, PageHead, PanelHead, Symbol, use_ui};
 use dioxus::prelude::*;
 
 pub(crate) fn name(league: &League, member: usize, l: Language) -> String {
@@ -19,13 +16,10 @@ pub(crate) fn name(league: &League, member: usize, l: Language) -> String {
     }
 }
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 enum Open {
     Create,
     Manage,
-    Pick,
-    Table,
-    Points(Pick),
 }
 
 /// The current week of one league. `open` is false while the service has leagues switched off.
@@ -79,51 +73,23 @@ pub fn LeagueScreen(open: bool, invite_link: String) -> Element {
             }
         }
         if let Some(league) = league {
-            Week {
+            RoundOfWeek {
                 league: league.clone(),
                 today,
                 open,
-                onpick: move |()| dialog.set(Some(Open::Pick)),
+                songs: candidates(&state.songs.read(), &league, today),
+                onpick: {
+                    let id = league.id.clone();
+                    move |track| {
+                        state.change(&id, |league| {
+                            league.pick(track, today);
+                        });
+                        ui.say(l.t("Dein Pick ist dabei", "Your pick is in"));
+                    }
+                },
             }
-            div { class: "week",
-                Recommendations {
-                    league: league.clone(),
-                    today,
-                    onpoints: move |pick| dialog.set(Some(Open::Points(pick))),
-                }
-                section { class: "panel standings",
-                    PanelHead { title: l.t("Bestenliste", "Standings"),
-                        button {
-                            class: "plain quiet",
-                            r#type: "button",
-                            onclick: move |_| dialog.set(Some(Open::Table)),
-                            {l.t("Alle Plätze", "All places")}
-                            Symbol { icon: Icon::ArrowOut }
-                        }
-                    }
-                    Podium { league: league.clone(), today }
-                }
-            }
-            match dialog() {
-                Some(Open::Pick) => rsx! {
-                    PickForm { league: league.clone(), today, onclose: move |()| dialog.set(None) }
-                },
-                Some(Open::Manage) => rsx! {
-                    Manage { league: league.clone(), invite_link, onclose: move |()| dialog.set(None) }
-                },
-                Some(Open::Table) => rsx! {
-                    Dialog { title: l.t("Tabelle", "Standings"), onclose: move |()| dialog.set(None),
-                        Table { league: league.clone(), today }
-                    }
-                },
-                Some(Open::Points(pick)) => rsx! {
-                    Dialog {
-                        title: l.t("Woher kommen die Punkte?", "Where do the points come from?"),
-                        onclose: move |()| dialog.set(None),
-                        Points { league: league.clone(), pick, today }
-                    }
-                },
-                _ => rsx! {},
+            if dialog() == Some(Open::Manage) {
+                Manage { league: league.clone(), invite_link, onclose: move |()| dialog.set(None) }
             }
         } else {
             Notice {
@@ -251,100 +217,6 @@ fn Invitation(league: League, today: Date, open: bool) -> Element {
                     {l.t("Ablehnen", "Decline")}
                 }
                 small { "{l.t(\"Gültig bis\", \"Valid until\")} {until}" }
-            }
-        }
-    }
-}
-
-#[component]
-fn Week(league: League, today: Date, open: bool, onpick: EventHandler<()>) -> Element {
-    let l = use_ui().language();
-    let next = round_start(today).plus(7);
-    let left = next.days_since(today) as usize;
-    rsx! {
-        section { class: "panel week-head",
-            div { class: "grow",
-                h2 { "{league.name} · {l.t(\"Diese Woche\", \"This week\")}" }
-                small {
-                    {l.t("Neue Runde", "New round")}
-                    " {l.weekday(next.weekday()).chars().take(2).collect::<String>()}, 00:00"
-                    " ({league.zone})"
-                    if left == 1 {
-                        " · {l.t(\"morgen\", \"tomorrow\")}"
-                    }
-                }
-                if let Some(pick) = league.my_pick(today) {
-                    div { class: "my-pick",
-                        Cover {
-                            art: pick.track.album.art.clone(),
-                            name: pick.track.title.clone(),
-                            url: pick.track.url.clone(),
-                        }
-                        span {
-                            strong { "{pick.track.title}" }
-                            small { "{pick.track.artist_names()} · {l.t(\"dein Pick\", \"your pick\")}" }
-                        }
-                    }
-                } else if league.closed {
-                    p { {l.t("Diese Liga ist geschlossen", "This league is closed")} }
-                }
-            }
-            if league.my_pick(today).is_none() && !league.closed {
-                button { class: "primary", r#type: "button", disabled: !open, onclick: move |_| onpick.call(()),
-                    Symbol { icon: Icon::Music }
-                    {l.t("Song auswählen", "Choose a song")}
-                }
-            }
-        }
-    }
-}
-
-#[component]
-fn Recommendations(league: League, today: Date, onpoints: EventHandler<Pick>) -> Element {
-    let l = use_ui().language();
-    let picks = league.active_picks(today);
-    rsx! {
-        section { class: "panel recommendations",
-            PanelHead { title: l.t("Empfehlungen", "Recommendations"),
-                if !picks.is_empty() {
-                    small { "{picks.len()} {l.t(\"aktiv\", \"active\")}" }
-                }
-            }
-            if picks.is_empty() {
-                Notice {
-                    title: l.t("Noch keine Empfehlungen", "No recommendations yet"),
-                    text: l.t("Mach den Anfang.", "Be the first."),
-                }
-            }
-            Collection { feature: Feature::League, class: "picks",
-                for pick in picks {
-                    {
-                        let score = league.score(&pick, today);
-                        let chosen = pick.clone();
-                        rsx! {
-                            li { key: "{pick.track.id}", class: "item",
-                                Cover {
-                                    art: pick.track.album.art.clone(),
-                                    name: pick.track.title.clone(),
-                                    url: pick.track.url.clone(),
-                                }
-                                button { class: "entry", r#type: "button", onclick: move |_| onpoints.call(chosen.clone()),
-                                    strong { "{pick.track.title}" }
-                                    small { {pick.track.artist_names()} }
-                                    small {
-                                        {name(&league, pick.member, l)}
-                                        " · {l.t(\"bis\", \"until\")} {l.day(pick.last_day())}"
-                                    }
-                                }
-                                span { class: "aside",
-                                    strong { class: "numbers",
-                                        {l.count(score.total(), ("Punkt", "Punkte"), ("point", "points"))}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

@@ -1,4 +1,4 @@
-use crate::{League, LeagueState, Rejection, last_scoring_day, round_start};
+use crate::{League, Rejection, last_scoring_day, round_start};
 use analytify_core::{Date, Track, matches};
 use analytify_ui::{Cover, Dialog, Language, SearchField, use_ui};
 use dioxus::prelude::*;
@@ -6,14 +6,43 @@ use std::rc::Rc;
 
 const RESULTS: usize = 12;
 
+/// A song that can be found, and why it can't be picked if that is so.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Candidate {
+    pub track: Rc<Track>,
+    pub verdict: Result<(), Rejection>,
+}
+
+/// Checks every song for me.
+pub fn candidates(songs: &[Rc<Track>], league: &League, today: Date) -> Vec<Candidate> {
+    let candidate = |track: &Rc<Track>| Candidate {
+        track: track.clone(),
+        verdict: league.check(&track.id, today),
+    };
+    songs.iter().map(candidate).collect()
+}
+
+/// The first songs that fit the search. Without a search all of them fit.
+fn found(songs: &[Candidate], text: &str) -> Vec<Candidate> {
+    let fits = |song: &&Candidate| {
+        let track = &song.track;
+        text.trim().is_empty() || matches(text, &[&track.title, &track.artist_names()])
+    };
+    let mut found: Vec<_> = songs.iter().filter(fits).cloned().collect();
+    // Songs that can be picked come first, otherwise finding one takes many tries.
+    found.sort_by_key(|song| song.verdict.is_err());
+    found.truncate(RESULTS);
+    found
+}
+
 fn explain(rejection: Rejection, l: Language) -> String {
     match (rejection, l) {
-        (Rejection::TooHigh { rank }, Language::De) => {
-            format!("Der Song steht bei jemandem schon auf Platz {rank}. Top 20 geht nicht.")
-        }
-        (Rejection::TooHigh { rank }, Language::En) => {
-            format!("Someone already has this song at #{rank}. Top 20 is not allowed.")
-        }
+        (Rejection::TooHigh, _) => l
+            .t(
+                "Der Song steht bei jemandem schon in den Top 20. Das geht nicht.",
+                "The song is already in someone’s top 20. That is not allowed.",
+            )
+            .into(),
         (
             Rejection::TooKnown {
                 missing_from,
@@ -43,28 +72,21 @@ fn explain(rejection: Rejection, l: Language) -> String {
 
 /// Search, check, confirm. The dates are shown before anything is final.
 #[component]
-pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Element {
-    let ui = use_ui();
-    let l = ui.language();
-    let state = use_context::<LeagueState>();
+pub fn PickForm(
+    songs: Vec<Candidate>,
+    today: Date,
+    onpick: EventHandler<Rc<Track>>,
+    onclose: EventHandler<()>,
+) -> Element {
+    let l = use_ui().language();
     let mut query = use_signal(String::new);
-    let mut chosen = use_signal(|| None::<Rc<Track>>);
-    let songs = state.songs.read();
+    let mut chosen = use_signal(|| None::<Candidate>);
     let text = query();
-    let mut found: Vec<_> = songs
-        .iter()
-        .filter(|t| !text.trim().is_empty() && matches(&text, &[&t.title, &t.artist_names()]))
-        .cloned()
-        .collect();
-    // Songs that can be picked come first, otherwise finding one takes many tries.
-    found.sort_by_cached_key(|t| league.check(&t.id, today).is_err());
-    found.truncate(RESULTS);
-    let id = league.id.clone();
+    let found = found(&songs, &text);
     rsx! {
         Dialog { title: l.t("Song für diese Woche", "Song for this week"), onclose,
-            if let Some(track) = chosen() {
+            if let Some(Candidate { track, verdict: result }) = chosen() {
                 {
-                    let result = league.check(&track.id, today);
                     rsx! {
                         div { class: "my-pick",
                             Cover {
@@ -105,11 +127,8 @@ pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Eleme
                                 r#type: "button",
                                 disabled: result.is_err(),
                                 onclick: move |_| {
-                                    state.change(&id, |league| {
-                                        league.pick(track.clone(), today);
-                                    });
                                     onclose.call(());
-                                    ui.say(l.t("Dein Pick ist dabei", "Your pick is in"));
+                                    onpick.call(track.clone());
                                 },
                                 {l.t("Song empfehlen", "Recommend this song")}
                             }
@@ -128,28 +147,28 @@ pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Eleme
                     value: text.clone(),
                     oninput: move |text| query.set(text),
                 }
-                if found.is_empty() && !text.trim().is_empty() {
+                if found.is_empty() {
                     p { {l.t("Keine Treffer.", "No matches.")} }
                 }
                 ul { class: "collection rows",
-                    for track in found {
-                        li { key: "{track.id}", class: "item",
+                    for song in found {
+                        li { key: "{song.track.id}", class: "item",
                             Cover {
-                                art: track.album.art.clone(),
-                                name: track.title.clone(),
-                                url: track.url.clone(),
+                                art: song.track.album.art.clone(),
+                                name: song.track.title.clone(),
+                                url: song.track.url.clone(),
                             }
                             button {
                                 class: "entry",
                                 r#type: "button",
                                 onclick: {
-                                    let track = track.clone();
-                                    move |_| chosen.set(Some(track.clone()))
+                                    let song = song.clone();
+                                    move |_| chosen.set(Some(song.clone()))
                                 },
-                                strong { "{track.title}" }
-                                small { {track.artist_names()} }
+                                strong { "{song.track.title}" }
+                                small { {song.track.artist_names()} }
                             }
-                            if league.check(&track.id, today).is_ok() {
+                            if song.verdict.is_ok() {
                                 small { class: "accent", {l.t("passt", "allowed")} }
                             }
                         }
@@ -163,6 +182,7 @@ pub fn PickForm(league: League, today: Date, onclose: EventHandler<()>) -> Eleme
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{DayList, Member};
 
     #[test]
     fn a_rejection_names_its_reason_in_both_languages() {
@@ -172,12 +192,83 @@ mod tests {
         };
         let unproven = Rejection::Unproven { without_ranking: 4 };
         for (rejection, de, en) in [
-            (Rejection::TooHigh { rank: 12 }, "Platz 12", "#12"),
+            (Rejection::TooHigh, "in den Top 20", "top 20"),
             (too_known, "mindestens 3", "at least 3"),
             (unproven, "allen anderen (4)", "all others (4)"),
         ] {
             assert!(explain(rejection, Language::De).contains(de));
             assert!(explain(rejection, Language::En).contains(en));
         }
+    }
+
+    fn track(n: usize) -> Rc<Track> {
+        Rc::new(Track {
+            id: n.to_string(),
+            title: format!("Song {n}"),
+            artists: Vec::new(),
+            album: Rc::new(analytify_core::Album {
+                id: String::new(),
+                title: String::new(),
+                artist: String::new(),
+                released: None,
+                total: None,
+                art: Default::default(),
+                url: None,
+            }),
+            seconds: 0,
+            explicit: false,
+            url: None,
+            isrc: None,
+        })
+    }
+
+    #[test]
+    fn every_song_is_checked_against_the_others() {
+        let today = Date::new(2026, 5, 14);
+        let member = |id: usize| Member {
+            id,
+            name: String::new(),
+            is_me: id == 0,
+            earlier_points: 0,
+        };
+        let lists = [((1, round_start(today)), DayList::new(["2"]))];
+        let league = League {
+            id: String::new(),
+            name: String::new(),
+            zone: String::new(),
+            limit: 2,
+            owner: 0,
+            members: vec![member(0), member(1)],
+            picks: Vec::new(),
+            lists: Rc::new(lists.into()),
+            closed: false,
+            invited_until: None,
+        };
+        let found = candidates(&[track(1), track(2)], &league, today);
+        let verdicts: Vec<_> = found.iter().map(|song| song.verdict).collect();
+        assert_eq!(verdicts, [Ok(()), Err(Rejection::TooHigh)]);
+        assert_eq!(found[1].track.title, "Song 2");
+    }
+
+    #[test]
+    fn songs_that_can_be_picked_come_first_and_the_search_narrows_them() {
+        let song = |n: usize| Candidate {
+            track: track(n),
+            verdict: if n < 3 {
+                Err(Rejection::TooHigh)
+            } else {
+                Ok(())
+            },
+        };
+        let songs: Vec<_> = (0..14).map(song).collect();
+        let titles = |text: &str| -> Vec<String> {
+            let found = found(&songs, text).into_iter();
+            found.map(|song| song.track.title.clone()).collect()
+        };
+        let all = titles(" ");
+        assert_eq!((all.len(), all[0].as_str()), (12, "Song 3"));
+        assert_eq!(all[11], "Song 0");
+        assert_eq!(titles("song 13"), ["Song 13"]);
+        assert!(titles("made up").is_empty());
     }
 }

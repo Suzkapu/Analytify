@@ -1,24 +1,9 @@
 use crate::DayList;
 use analytify_core::{Date, Period, Play, PlayLog, Service, SourceId, counted_songs};
 
-/// Spotify allows no games with its data, no matter which way a play took to get here.
-fn allows_games(service: Service) -> bool {
-    match service {
-        Service::Spotify => false,
-        Service::YoutubeMusic
-        | Service::AppleMusic
-        | Service::Deezer
-        | Service::Tidal
-        | Service::AmazonMusic
-        | Service::Soundcloud
-        | Service::Qobuz
-        | Service::Bandcamp => true,
-    }
-}
-
 /// A play that does not name its service could be from Spotify, so it does not count.
 fn counts(play: &Play) -> bool {
-    play.source != SourceId::Spotify && play.service.is_some_and(allows_games)
+    play.source != SourceId::Spotify && play.service.is_some_and(Service::allows_games)
 }
 
 /// What one member listened to, reduced to the plays that may give points.

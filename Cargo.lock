@@ -95,6 +95,7 @@ name = "analytify-league"
 version = "0.0.1"
 dependencies = [
  "analytify-core",
+ "analytify-rounds",
  "analytify-ui",
  "dioxus",
 ]
@@ -107,6 +108,16 @@ dependencies = [
  "analytify-storage",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "analytify-members"
+version = "0.0.1"
+dependencies = [
+ "analytify-storage",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -147,6 +158,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-rounds"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+]
+
+[[package]]
 name = "analytify-rules"
 version = "0.0.1"
 
@@ -169,7 +187,6 @@ dependencies = [
  "analytify-core",
  "serde",
  "serde_json",
- "sha2 0.11.3",
 ]
 
 [[package]]
@@ -203,7 +220,26 @@ dependencies = [
  "analytify-storage",
  "analytify-ui",
  "dioxus",
+ "gloo-net",
+ "serde",
  "serde_json",
+]
+
+[[package]]
+name = "analytify-song-league-server"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-members",
+ "analytify-rounds",
+ "analytify-scrobbler",
+ "analytify-storage",
+ "axum",
+ "chrono",
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -468,6 +504,8 @@ dependencies = [
  "http",
  "http-body",
  "http-body-util",
+ "hyper",
+ "hyper-util",
  "itoa",
  "matchit",
  "memchr",
@@ -480,6 +518,7 @@ dependencies = [
  "serde_path_to_error",
  "serde_urlencoded",
  "sync_wrapper",
+ "tokio",
  "tower",
  "tower-layer",
  "tower-service",
@@ -2661,6 +2700,7 @@ dependencies = [
  "http",
  "http-body",
  "httparse",
+ "httpdate",
  "itoa",
  "pin-project-lite",
  "smallvec",

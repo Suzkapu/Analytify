@@ -9,6 +9,8 @@ exclude_re = [
     # The check builds neither of the two. Chrome covers `web`, and Checks runs the tests of `native`
     # with that feature.
     "spotify/src/http.rs.* (web|native)::(client|read|get|post_json|post_form)",
+    # Only exists in a browser, too. The questions themselves are tested with a server made for that.
+    "song-league/src/server.rs.*<impl Server for Web>",
 ]
 exclude_globs = [
     "apps/client/**",

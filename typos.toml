@@ -12,6 +12,8 @@ extend-exclude = [
     "apps/client/public/licences.txt",
     # Reads the German screens
     "apps/client/src/tests/",
+    "apps/song-league/src/tests/",
+    "apps/song-league/src/tests.rs",
 ]
 
 [default]

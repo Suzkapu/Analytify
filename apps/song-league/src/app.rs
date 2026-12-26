@@ -1,10 +1,9 @@
+use crate::{account::AccountPage, join::JoinPage, league::LeaguePage};
 use analytify_core::Source;
-use analytify_league::{LeagueScreen, LeagueState};
+use analytify_league::LeagueState;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::{SampleSource, listened_leagues};
-use analytify_ui::{
-    Language, NoSettings, Palette, Preferences, Theme, ToastArea, provide_ui, use_lang,
-};
+use analytify_ui::{Language, NoSettings, Palette, Preferences, Theme, ToastArea, provide_ui};
 use dioxus::prelude::*;
 
 const PREFERENCES: &str = "preferences";
@@ -25,11 +24,15 @@ fn saved_preferences() -> Preferences {
     prefs
 }
 
-/// The league is the only page. Other addresses lead to it as well.
+/// Any other address leads to the league as well.
 #[derive(Clone, PartialEq, Routable)]
-enum Route {
+pub enum Route {
     #[route("/")]
     League {},
+    #[route("/account")]
+    Account {},
+    #[route("/join#:link")]
+    Join { link: String },
     #[route("/:..path")]
     Elsewhere { path: Vec<String> },
 }
@@ -84,20 +87,38 @@ fn Elsewhere(path: Vec<String>) -> Element {
 }
 
 #[component]
-fn League() -> Element {
-    let l = use_lang();
+fn Brand() -> Element {
     rsx! {
         header { class: "brand",
-            strong { "Analytify League" }
+            Link { to: Route::League {}, strong { "Analytify League" } }
         }
-        p { class: "sample-note",
-            {l.t(
-                "Beispiel, alles erfunden. Plays aus Spotify und ohne bekannten Dienst zählen nicht.",
-                "Sample, all invented. Plays from Spotify and without a known service don’t count.",
-            )}
-        }
+    }
+}
+
+#[component]
+fn Join(link: String) -> Element {
+    rsx! {
+        Brand {}
         main { class: "page",
-            LeagueScreen { open: true, invite_link: platform::origin() }
+            JoinPage { link }
         }
+    }
+}
+
+#[component]
+fn Account() -> Element {
+    rsx! {
+        Brand {}
+        main { class: "page",
+            AccountPage {}
+        }
+    }
+}
+
+#[component]
+fn League() -> Element {
+    rsx! {
+        Brand {}
+        LeaguePage {}
     }
 }
