@@ -8,7 +8,7 @@ use crate::{
     saved::SavedData,
     tiles::{Tile, Tiles},
 };
-use analytify_ui::{Glass, Icon, Language, Preferences, Symbol, TabTitle, TextSize, use_ui};
+use analytify_ui::{Glass, Icon, Language, Link, Preferences, Symbol, TabTitle, TextSize, use_ui};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

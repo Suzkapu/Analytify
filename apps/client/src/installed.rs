@@ -17,6 +17,9 @@ setInterval(() => {
 }, 1000);
 </script>"#;
 
+/// Answers a touch in the page itself. The rest of the file finds no colours to apply in an app.
+const TOUCH: &str = include_str!("../public/assets/start-91e2c3a8.js");
+
 /// The same page as the website. An installed app is ready within a moment, so the page is marked to
 /// play the lightning strike to its end. It also gets the chosen colours right here, where the website
 /// needs a script.
@@ -27,7 +30,10 @@ pub fn page(prefs: &Preferences, on_android: bool) -> String {
         "<html lang=\"en\" class=\"installed\">",
     );
     let awake = if on_android { AWAKE } else { "" };
-    let look = format!("<style>{}</style>{awake}", start_style(prefs));
+    let look = format!(
+        "<style>{}</style><script>{TOUCH}</script>{awake}",
+        start_style(prefs)
+    );
     page.lines()
         .map(|line| {
             if line.contains("<script") {

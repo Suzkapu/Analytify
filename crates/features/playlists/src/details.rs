@@ -8,9 +8,9 @@ use crate::{
 };
 use analytify_core::{Date, Owner, Playlist, PlaylistSong, SourceError, Track, matches, ready};
 use analytify_ui::{
-    Bell, Chip, Choice, Collection, Cover, Feature, Icon, Language, LoadState, Notice, Popover,
-    SaveCopy, SearchField, Segmented, ShowMore, Status, Switch, Symbol, TabTitle, ViewMenu,
-    use_load, use_ui,
+    Bell, Chip, Choice, Collection, Cover, Feature, Icon, Language, Link, LoadState, Notice,
+    Popover, SaveCopy, SearchField, Segmented, ShowMore, Status, Switch, Symbol, TabTitle,
+    ViewMenu, use_load, use_ui,
 };
 use dioxus::prelude::*;
 use std::rc::Rc;
