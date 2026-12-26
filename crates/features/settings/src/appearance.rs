@@ -1,7 +1,7 @@
 use crate::screen::Section;
 use analytify_ui::{
-    Background, CompareStart, Density, Feature, Language, Layout, Palette, Preferences, SHORTCUTS,
-    Segmented, Steps, Switch, shift, use_ui,
+    Background, CompareStart, Density, Feature, Language, Layout, Palette, PerRow, Preferences,
+    SHORTCUTS, Segmented, Steps, Switch, highlight_label, per_row_label, shift, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -133,6 +133,19 @@ pub fn AppearanceSettings() -> Element {
                 ],
                 value: current.density,
                 onchange: move |density| prefs.write().density = density,
+            }
+            h3 { {per_row_label(l)} }
+            Segmented {
+                label: per_row_label(l),
+                options: PerRow::ALL.map(|n| (n, n.name())).to_vec(),
+                value: current.per_row,
+                onchange: move |per_row| prefs.write().per_row = per_row,
+            }
+            Switch {
+                label: highlight_label(l),
+                hint: "Stats",
+                checked: current.highlight_first,
+                onchange: move |on| prefs.write().highlight_first = on,
             }
             h3 { {l.t("Je Funktion", "By feature")} }
             div { class: "stack tight",

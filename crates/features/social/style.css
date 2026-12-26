@@ -15,7 +15,7 @@
 .decision:last-child { border-bottom: 0; padding-bottom: .1rem; }
 .decision .grow { flex: 1 1 9rem; }
 .decision .grow > *, .entry > small { display: block; }
-.tiles.people { grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); }
+.tiles.people:not(.per-row) { grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; font-weight: 650; }
 summary { cursor: pointer; font-weight: 650; }

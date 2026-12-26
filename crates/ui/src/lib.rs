@@ -17,7 +17,8 @@ pub use events::{Event, events};
 pub use language::Language;
 pub use parts::*;
 pub use preferences::{
-    CompareStart, Density, Feature, Glass, Layout, Preferences, SHORTCUTS, TextSize, Width, shift,
+    CompareStart, Density, Feature, Glass, Layout, PerRow, Preferences, SHORTCUTS, TextSize, Width,
+    shift,
 };
 pub use start::start_style;
 pub use theme::{Background, Palette, Rgb, Theme};

@@ -88,6 +88,37 @@ pub enum Width {
     TwoColumns,
 }
 
+/// How many cards share a line on a phone.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum PerRow {
+    /// As many as fit at their usual size.
+    #[default]
+    Auto,
+    Two,
+    Three,
+    Four,
+    Five,
+}
+
+impl PerRow {
+    pub const ALL: [Self; 5] = [Self::Auto, Self::Two, Self::Three, Self::Four, Self::Five];
+
+    pub fn count(self) -> Option<u8> {
+        match self {
+            Self::Auto => None,
+            Self::Two => Some(2),
+            Self::Three => Some(3),
+            Self::Four => Some(4),
+            Self::Five => Some(5),
+        }
+    }
+
+    pub fn name(self) -> String {
+        self.count()
+            .map_or_else(|| "Auto".into(), |count| count.to_string())
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum Glass {
     #[default]
@@ -114,7 +145,7 @@ pub enum CompareStart {
     MonthEarlier,
 }
 
-/// The layout choice for one feature. `density: None` follows the device default.
+/// The layout choice for one feature. `None` follows the device default.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
@@ -122,6 +153,8 @@ pub struct Layout {
     pub density: Option<Density>,
     #[serde(deserialize_with = "known_or_default")]
     pub width: Width,
+    #[serde(deserialize_with = "known_or_default")]
+    pub per_row: Option<PerRow>,
 }
 
 /// Everything one device remembers about how Analytify looks and behaves.
@@ -144,6 +177,10 @@ pub struct Preferences {
     pub night_background: Background,
     #[serde(deserialize_with = "known_or_default")]
     pub density: Density,
+    #[serde(deserialize_with = "known_or_default")]
+    pub per_row: PerRow,
+    /// Stats shows the first place larger than the others.
+    pub highlight_first: bool,
     #[serde(deserialize_with = "known_layouts")]
     pub layouts: BTreeMap<Feature, Layout>,
     /// Order of the tabs on wide screens.
@@ -183,6 +220,8 @@ impl Default for Preferences {
             day_background: Background::Light,
             night_background: Background::Dark,
             density: Density::Normal,
+            per_row: PerRow::Auto,
+            highlight_first: true,
             layouts: BTreeMap::new(),
             tabs: Feature::ALL.to_vec(),
             shortcuts: vec![
@@ -220,6 +259,10 @@ impl Preferences {
 
     pub fn density_of(&self, feature: Feature) -> Density {
         self.layout(feature).density.unwrap_or(self.density)
+    }
+
+    pub fn per_row_of(&self, feature: Feature) -> PerRow {
+        self.layout(feature).per_row.unwrap_or(self.per_row)
     }
 
     pub fn active_background(&self, system_is_dark: bool) -> Background {
@@ -349,6 +392,7 @@ mod tests {
         let layout = Layout {
             density: Some(Density::Compact),
             width: Width::TwoColumns,
+            ..Default::default()
         };
         prefs.layouts.insert(Feature::Friends, layout);
         assert_eq!(Preferences::parse(&prefs.to_text()), prefs);
@@ -380,6 +424,34 @@ mod tests {
             assert_eq!(prefs.density_of(Feature::Friends), Density::Compact);
             assert_eq!(prefs.density_of(Feature::Stats), density);
         }
+    }
+
+    #[test]
+    fn cards_in_a_row_follow_the_default_until_a_feature_has_its_own() {
+        let mut prefs = Preferences::default();
+        assert_eq!(prefs.per_row_of(Feature::Stats), PerRow::Auto);
+        prefs.per_row = PerRow::Three;
+        let layout = Layout {
+            per_row: Some(PerRow::Five),
+            ..Default::default()
+        };
+        prefs.layouts.insert(Feature::Stats, layout);
+        assert_eq!(prefs.per_row_of(Feature::Stats), PerRow::Five);
+        assert_eq!(prefs.per_row_of(Feature::History), PerRow::Three);
+        assert_eq!(Preferences::parse(&prefs.to_text()), prefs);
+        let counts = PerRow::ALL.map(PerRow::count);
+        assert_eq!(counts, [None, Some(2), Some(3), Some(4), Some(5)]);
+        let names = PerRow::ALL.map(PerRow::name);
+        assert_eq!(names, ["Auto", "2", "3", "4", "5"]);
+    }
+
+    #[test]
+    fn choices_from_before_keep_their_look() {
+        let old = Preferences::parse(r#"{"palette":"Iris","layouts":{"Stats":{"width":"Full"}}}"#);
+        assert_eq!(old.per_row_of(Feature::Stats), PerRow::Auto);
+        assert!(old.highlight_first);
+        let odd = Preferences::parse(r#"{"palette":"Iris","per_row":"Ninety"}"#);
+        assert_eq!((odd.palette, odd.per_row), (Palette::Iris, PerRow::Auto));
     }
 
     #[test]

@@ -49,7 +49,7 @@ Open **Settings** from the labelled gear or profile. Show the category name, a s
 | ID | Category | What belongs here |
 | --- | --- | --- |
 | SET-01 | Account & connections | Reconnect, change client ID, add or switch Spotify accounts, optional Analytify account, [link or remove devices](startup.md#link-another-device) and sign-out |
-| SET-02 | Appearance | Palette and background preview, global density, layout by feature, [Stats comparison defaults](features.md#dates-and-defaults), navigation order and restore defaults. Share the theme preview with Login. |
+| SET-02 | Appearance | Palette and background preview, global density, cards per row on a phone, highlight of the first place in Stats, layout by feature, [Stats comparison defaults](features.md#dates-and-defaults), navigation order and restore defaults. Share the theme preview with Login. |
 | SET-03 | Accessibility | Text size preview, reduced motion, reduced transparency and system preferences. Keep essential keyboard and screen reader support available by default. |
 | SET-04 | Sync & automatic collection | Separate switches, scope, first upload preview, intervals, last success, next run and retry |
 | SET-05 | Notifications | Delivery on this device, permission status and [events by feature](notifications.md#notification-controls) |
@@ -77,7 +77,7 @@ Check access on the server for every read and change. If access expires, clear p
 
 | ID | Destination | Details and return path |
 | --- | --- | --- |
-| STATS-01 | Songs, Artists and Genres | Start with Songs and no selection. Give first place a larger cover in its usual position. Selecting a title opens details. Select it again to return to the full ranking. |
+| STATS-01 | Songs, Artists and Genres | Start with Songs and no selection. Give first place a larger cover in its usual position, unless the highlight is switched off. Selecting a title opens details. Select it again to return to the full ranking. |
 | STATS-02 | Calendar and comparison | Start with comparison off unless configured. Use [one calendar](features.md#dates-and-defaults) for one or two saved dates. Keep the same filtered list. |
 | HISTORY-01 | Listening history | Keep the short date strip on mobile. On desktop group Refresh, [Sync now](features.md#history) with its status, View and the bell beside the heading. Move dates into the toolbar above the plays. Offer full width, centred or two columns. Open a song for its play count and return to the same time. Mark gaps. |
 | LIBRARY-01 | Playlists | Show tiles in Normal and rows in Compact on both devices. Keep the active ownership filter visible across view changes. Search, filter ownership and open favourite tracks or a playlist. Keep the selection on return. Offer View beside the bell on both phone and desktop. |
