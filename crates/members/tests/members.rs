@@ -132,16 +132,22 @@ fn a_new_link_after_a_lost_device_ends_the_old_sessions() {
     let f = Fixture::new();
     let (_, session) = f.owner();
     let (jon, lost) = f.join(&f.invite(&session, None).unwrap(), "Jon");
+    let key = |session: &str| wait(f.club.new_key(session, f.chance(), NOW)).unwrap().text;
+    let (key, others) = (key(&lost), key(&session));
     let link = f.invite(&session, Some(&jon)).unwrap();
     // Until someone uses the link nothing changes.
     assert!(wait(f.club.member(&lost, NOW)).is_ok());
+    assert!(wait(f.club.by_key(&key)).unwrap().is_some());
     let invitation = wait(f.club.invitation(&link, NOW)).unwrap();
     assert_eq!(invitation.renews.as_deref(), Some("Jon"));
     let (same, fresh) = f.join(&link, "ignored");
     assert_eq!(same, jon);
     assert_eq!(wait(f.club.member(&fresh, NOW)).unwrap().name, "Jon");
     assert_eq!(wait(f.club.member(&lost, NOW)), Err(Problem::SignedOut));
+    // The lost device can no longer send plays either.
+    assert_eq!(wait(f.club.by_key(&key)), Ok(None));
     assert!(wait(f.club.member(&session, NOW)).is_ok());
+    assert!(wait(f.club.by_key(&others)).unwrap().is_some());
 }
 
 #[test]

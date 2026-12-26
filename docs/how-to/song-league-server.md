@@ -1,6 +1,6 @@
 # Run the server of the Song League
 
-It lets friends in by link and receives the plays of their scrobblers. [Architecture](../explanation/architecture.md#the-song-league-is-an-app-of-its-own) explains the rules. It is not online yet, and the app does not use it yet.
+It lets friends in by link and receives the plays of their scrobblers. [Architecture](../explanation/architecture.md#the-song-league-is-an-app-of-its-own) explains the rules. It is not online yet.
 
 ## Settings
 
@@ -19,11 +19,14 @@ cargo run --package analytify-song-league-server -- link
 cargo run --package analytify-song-league-server
 ```
 
+Then start the app with `dx serve --web --package analytify-song-league`. It passes requests for `/api` on to the server. For a link that opens there, set `SONG_LEAGUE_ADDRESS` to its address, by default `http://localhost:8080`.
+
 `link` prints an invitation for the owner. Run it while the server is stopped, because only one program may open the file. If the owner loses their device, the same command lets them in again.
 
 ## Before it goes online
 
-- A web server in front of it has to speak HTTPS and pass requests on. Browsers only keep the session over HTTPS. Its logs must not contain the headers `Authorization` and `Cookie`.
+- A web server in front of it has to speak HTTPS, serve the app and pass `/api/` and `/1/` on. Every other address has to lead to the `index.html` of the app. Browsers only keep the session over HTTPS. Its logs must not contain the headers `Authorization` and `Cookie`.
+- The web server should limit how often one address may ask, because the server itself does not.
 - Run it as a user of its own, with a data file that nobody else can read.
 - Back up the data file. It contains names and what people listened to. It is safe to copy while the server runs, a last line that was cut off is dropped.
 

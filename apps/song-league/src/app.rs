@@ -1,3 +1,4 @@
+use crate::{account::AccountPage, join::JoinPage};
 use analytify_core::Source;
 use analytify_league::{LeagueScreen, LeagueState};
 use analytify_platform::{self as platform, Store};
@@ -25,11 +26,15 @@ fn saved_preferences() -> Preferences {
     prefs
 }
 
-/// The league is the only page. Other addresses lead to it as well.
+/// Any other address leads to the league as well.
 #[derive(Clone, PartialEq, Routable)]
-enum Route {
+pub enum Route {
     #[route("/")]
     League {},
+    #[route("/account")]
+    Account {},
+    #[route("/join#:link")]
+    Join { link: String },
     #[route("/:..path")]
     Elsewhere { path: Vec<String> },
 }
@@ -84,17 +89,46 @@ fn Elsewhere(path: Vec<String>) -> Element {
 }
 
 #[component]
+fn Brand() -> Element {
+    rsx! {
+        header { class: "brand",
+            Link { to: Route::League {}, strong { "Analytify League" } }
+        }
+    }
+}
+
+#[component]
+fn Join(link: String) -> Element {
+    rsx! {
+        Brand {}
+        main { class: "page",
+            JoinPage { link }
+        }
+    }
+}
+
+#[component]
+fn Account() -> Element {
+    rsx! {
+        Brand {}
+        main { class: "page",
+            AccountPage {}
+        }
+    }
+}
+
+#[component]
 fn League() -> Element {
     let l = use_lang();
     rsx! {
-        header { class: "brand",
-            strong { "Analytify League" }
-        }
+        Brand {}
         p { class: "sample-note",
             {l.t(
                 "Beispiel, alles erfunden. Plays aus Spotify und ohne bekannten Dienst zählen nicht.",
                 "Sample, all invented. Plays from Spotify and without a known service don’t count.",
             )}
+            " "
+            Link { to: Route::Account {}, {l.t("Dein Konto", "Your account")} }
         }
         main { class: "page",
             LeagueScreen { open: true, invite_link: platform::origin() }

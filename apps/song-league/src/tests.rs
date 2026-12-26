@@ -3,6 +3,8 @@
 #[path = "../../client/src/tests/page.rs"]
 mod page;
 
+mod people;
+
 use crate::app::LOOK;
 use analytify_ui::Palette;
 use page::open_signed_out as open;
@@ -36,7 +38,11 @@ fn spotify_is_only_named_to_explain_that_its_plays_do_not_count() {
 #[test]
 fn no_link_leads_to_a_page_that_only_the_first_app_has() {
     for link in open("/").all("a") {
-        assert_eq!(link.get("href"), "/", "{}", link.text());
+        assert!(
+            ["/", "/account"].contains(&link.get("href")),
+            "{}",
+            link.text()
+        );
     }
 }
 
