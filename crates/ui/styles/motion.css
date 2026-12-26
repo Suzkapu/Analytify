@@ -36,38 +36,39 @@
     content: ""; position: absolute; position-anchor: --current; pointer-events: none;
     inset: anchor(top, 50%) anchor(right, 50%) anchor(bottom, 50%) anchor(left, 50%);
     border-radius: var(--lens-round); background: var(--lit); box-shadow: var(--lens);
-    --front: .34s var(--glide); --rear: .62s var(--spring);
+    --front: .2s var(--glide); --rear: .38s var(--spring);
   }
   .slider:not(:has(> [aria-current], > [aria-pressed=true]))::before { opacity: 0; }
-  .slider.ahead::before { transition: right var(--front), left var(--rear), top .4s, bottom .4s; animation: drop .62s ease-out; }
-  .slider.back::before { transition: left var(--front), right var(--rear), top .4s, bottom .4s; animation: drop .62s ease-out; }
+  .slider.ahead::before { transition: right var(--front), left var(--rear), top .25s, bottom .25s; animation: drop .38s ease-out; }
+  .slider.back::before { transition: left var(--front), right var(--rear), top .25s, bottom .25s; animation: drop .38s ease-out; }
   .slider.again::before { animation-name: drop-again; }
 }
 @keyframes drop { 30% { transform: scaleY(.8); } 65% { transform: scaleY(1.07); } }
 @keyframes drop-again { 30% { transform: scaleY(.8); } 65% { transform: scaleY(1.07); } }
 
-/* Glass gives way under the finger and springs back. */
-:is(button, .button, .destination, .setting-tile, .liked) { transition: scale .5s var(--spring); }
-:is(button, .button, .destination):not(:disabled):active { scale: .94; transition-duration: .12s; }
-:is(.setting-tile, .liked, .source, .entry):active { scale: .98; transition-duration: .12s; }
-.icon-button:not(:disabled):active { scale: 1.14; }
-.switch::after { transition: translate .4s var(--spring), width .2s; }
+/* Glass gives way under the finger and springs back. The script of the start marks what is touched,
+   because :active comes too late on a phone. */
+:is(button, .button, .destination, .setting-tile, .liked) { transition: scale .32s var(--spring); }
+:is(button, .button, .destination):not(:disabled):is(:active, [data-pressed]) { scale: .94; transition-duration: .07s; }
+:is(.setting-tile, .liked, .source, .entry):is(:active, [data-pressed]) { scale: .98; transition-duration: .07s; }
+.icon-button:not(:disabled):is(:active, [data-pressed]) { scale: 1.14; }
+.switch::after { transition: translate .25s var(--spring), width .15s; }
 .switch-row:active .switch::after { width: 1.5rem; }
 [aria-checked=true]:active .switch::after { translate: .95rem 0; }
 
 /* Menus grow out of their button, sheets and messages rise from the edge. */
-.popover { transform-origin: 100% 0; animation: grow .42s var(--spring); }
+.popover { transform-origin: 100% 0; animation: grow .26s var(--spring); }
 .anchor.start .popover { transform-origin: 0 0; }
 .anchor.middle .popover { transform-origin: 50% 0; }
-.dialog { animation: grow .38s var(--spring); }
-.menu .dialog { animation: slide .45s var(--glide); }
+.dialog { animation: grow .24s var(--spring); }
+.menu .dialog { animation: slide .28s var(--glide); }
 @keyframes grow { from { transform: scale(.72); opacity: 0; } }
 @keyframes slide { from { transform: translateX(-60%); opacity: 0; } }
 @keyframes sheet { from { transform: translateY(45%); opacity: 0; } }
-@media (max-width: 67.49rem) { .popover, .details, .anchor.start .popover { animation: sheet .5s cubic-bezier(.2, 1.15, .35, 1); } }
+@media (max-width: 67.49rem) { .popover, .details, .anchor.start .popover { animation: sheet .3s cubic-bezier(.2, 1.15, .35, 1); } }
 
 /* A new page fades in over the moving dots. */
-.page > * { animation: arrive .4s ease-out; }
+.page > * { animation: arrive .16s ease-out; }
 @keyframes arrive { from { opacity: 0; } }
 
 .less-motion, .less-motion *, .less-motion *::before, .less-motion *::after { animation: none !important; transition: none !important; }

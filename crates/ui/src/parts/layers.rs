@@ -1,16 +1,46 @@
 use super::{Icon, Symbol};
 use crate::{use_lang, use_ui};
 use dioxus::prelude::*;
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
-type Handle = Signal<Option<Rc<MountedData>>>;
+pub(super) type Handle = Signal<Option<Rc<MountedData>>>;
 
-fn focus(handle: Handle) {
+pub(super) fn focus(handle: Handle) {
     if let Some(element) = handle.peek().clone() {
         spawn(async move {
             let _ = element.set_focus(true).await;
         });
     }
+}
+
+/// The element that takes the focus back after something it opened has closed. The attributes belong on
+/// that element. They stay empty until it was opened once, because an element that reports its arrival
+/// stops the page of the installed apps for a moment, and a page can have a hundred of them.
+pub(super) fn use_way_back(open: bool) -> (Handle, Vec<Attribute>) {
+    let mut element: Handle = use_signal(|| None);
+    let was_open = use_hook(|| Rc::new(Cell::new(false)));
+    was_open.set(was_open.get() || open);
+    let report = was_open.get().then(|| {
+        dioxus_elements::events::onmounted(move |event: MountedEvent| {
+            element.set(Some(event.data()));
+        })
+    });
+    (element, report.into_iter().collect())
+}
+
+/// Hears about the end of an animation only while something waits for it. The page has one listener for
+/// all animations, so it would otherwise report every single one. In the installed apps each report
+/// stops the page. The element has to stay after the end, because only then the listener goes.
+pub(super) fn on_animation_end(
+    waiting: bool,
+    mut then: impl FnMut(String) + 'static,
+) -> Vec<Attribute> {
+    let end = waiting.then(|| {
+        dioxus_elements::events::onanimationend(move |event: Event<AnimationData>| {
+            then(event.animation_name())
+        })
+    });
+    end.into_iter().collect()
 }
 
 /// The panel shared by dialogs and popovers. Keeps the keyboard inside while it is open.
@@ -58,9 +88,9 @@ fn Layer(class: String, title: String, onclose: EventHandler<()>, children: Elem
 /// Whoever opens a dialog is back on the same button after it. An opener that is gone by then
 /// changes nothing.
 #[cfg(target_arch = "wasm32")]
-fn use_way_back() {
+fn use_return_to_opener() {
     use analytify_platform::focused;
-    let before = use_hook(|| Rc::new(std::cell::Cell::new(Some(focused()))));
+    let before = use_hook(|| Rc::new(Cell::new(Some(focused()))));
     use_drop(move || {
         if let Some(before) = before.take() {
             before.restore();
@@ -70,7 +100,7 @@ fn use_way_back() {
 
 /// In the apps only the page itself knows its elements. This runs before the dialog is drawn.
 #[cfg(not(target_arch = "wasm32"))]
-fn use_way_back() {
+fn use_return_to_opener() {
     use_hook(|| {
         document::eval(
             "const opener = document.activeElement;
@@ -79,7 +109,7 @@ fn use_way_back() {
             let open = false;
             new MutationObserver((_, page) => {
                 if (dialogs() > before) open = true;
-                else if (open) {
+                else if (open || dialogs() < before) {
                     page.disconnect();
                     setTimeout(() => {
                         if (document.activeElement === document.body) opener?.focus();
@@ -93,7 +123,7 @@ fn use_way_back() {
 /// Interrupts the current task for a decision or a short form.
 #[component]
 pub fn Dialog(title: String, onclose: EventHandler<()>, children: Element) -> Element {
-    use_way_back();
+    use_return_to_opener();
     rsx! {
         div { class: "overlay",
             Layer { class: "layer dialog", title, onclose, {children} }
@@ -144,7 +174,7 @@ pub fn Popover(
     open: Signal<bool>,
     children: Element,
 ) -> Element {
-    let mut trigger: Handle = use_signal(|| None);
+    let (trigger, way_back) = use_way_back(open());
     let label = text.is_none().then(|| title.clone());
     rsx! {
         span { class: "anchor {class}",
@@ -154,8 +184,8 @@ pub fn Popover(
                 "aria-haspopup": "dialog",
                 "aria-expanded": open(),
                 "aria-label": label,
-                onmounted: move |event| trigger.set(Some(event.data())),
                 onclick: move |_| open.toggle(),
+                ..way_back,
                 Symbol { icon }
                 if let Some(text) = text {
                     "{text}"
@@ -185,13 +215,17 @@ pub fn ToastArea() -> Element {
     let mut ui = use_ui();
     let l = ui.language();
     let toast = (ui.toast)();
+    let showing = toast.is_some();
     rsx! {
-        div { class: "toast-area", role: "status", "aria-live": "polite",
+        div {
+            class: "toast-area",
+            role: "status",
+            "aria-live": "polite",
+            ..on_animation_end(showing, move |_| ui.toast.set(None)),
             if let Some(toast) = toast {
                 div {
                     key: "{toast.text}",
                     class: "toast",
-                    onanimationend: move |_| ui.toast.set(None),
                     Symbol { icon: Icon::Check }
                     span { class: "grow", "{toast.text}" }
                     if let Some(undo) = toast.undo {
