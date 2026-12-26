@@ -183,8 +183,9 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                     "Was bleibt auf meinem Gerät?",
                     &[
                         "Deine Einstellungen, die Client-ID und die Zustimmung zu den Bedingungen bleiben auf diesem Gerät, bis du sie löschst.",
-                        "Auf der Website endet die Anmeldung bei Spotify mit dem Tab, am Computer mit der App. In der Android-App bleibt sie, bis du dich abmeldest. Songs, Rankings und Verlauf werden angezeigt, aber nicht gespeichert.",
-                        "Der Browser hebt die Dateien der Website auf, damit sie ohne Verbindung aufgeht. Deine Musikdaten sind nicht dabei. Die Dateien verschwinden, wenn du im Browser die Daten dieser Website löschst.",
+                        "Auf der Website endet die Anmeldung bei Spotify mit dem Tab, am Computer mit der App. In der Android-App bleibt sie, bis du dich abmeldest.",
+                        "Damit nicht jedes Mal alles neu geladen wird, bleibt der letzte Stand deiner Playlists, Rankings und zuletzt gehörten Songs auf diesem Gerät, auch wenn du den Tab oder die App schließt. Ein neuer Stand ersetzt den alten. Alles davon wird gelöscht, wenn du dich abmeldest. Melde dich auf einem gemeinsam genutzten Gerät deshalb immer ab.",
+                        "Der Browser hebt die Dateien der Website auf, damit sie ohne Verbindung aufgeht. Deine Musikdaten sind bei diesen Dateien nicht dabei. Die Dateien verschwinden, wenn du im Browser die Daten dieser Website löschst.",
                         "Beim Laden der Website sieht der Server deine IP-Adresse, wie bei jeder Website. Was davon protokolliert wird, muss der Betreiber hier noch angeben.",
                     ],
                 ),
@@ -192,7 +193,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                     "Was erfährt Spotify?",
                     &[
                         "Dein Gerät spricht direkt mit Spotify. Du meldest dich dort an und erlaubst Analytify, Top Songs, zuletzt gehörte Songs, Playlists und Lieblingssongs zu lesen. Wenn du eine Playlist als Kopie speichern willst, fragt Spotify dich noch einmal. Diese Erlaubnis gilt für alle deine privaten Playlists. Analytify legt damit nur neue an.",
-                        "Beim Abmelden löscht Analytify den Zugang von diesem Gerät. Die Erlaubnis selbst kannst du in deinem Spotify-Konto unter „Apps verwalten“ entziehen.",
+                        "Beim Abmelden löscht Analytify den Zugang und den letzten Stand deiner Listen von diesem Gerät. Die Erlaubnis selbst kannst du in deinem Spotify-Konto unter „Apps verwalten“ entziehen.",
                     ],
                 ),
                 (
@@ -238,8 +239,9 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                     "What stays on my device?",
                     &[
                         "Your settings, the client ID and your acceptance of the terms stay on this device until you delete them.",
-                        "On the website the Spotify sign-in ends with the tab, on a computer with the app. In the Android app it stays until you sign out. Songs, rankings and history are shown but not saved.",
-                        "The browser keeps the files of the website, so that it opens without a connection. Your music data is not part of that. The files are gone once you delete this website’s data in the browser.",
+                        "On the website the Spotify sign-in ends with the tab, on a computer with the app. In the Android app it stays until you sign out.",
+                        "So that not everything loads again each time, the latest state of your playlists, rankings and recently played songs stays on this device, also after you close the tab or the app. A new state replaces the old one. All of it is deleted when you sign out, so always sign out on a shared device.",
+                        "The browser keeps the files of the website, so that it opens without a connection. Your music data is not among these files. The files are gone once you delete this website’s data in the browser.",
                         "The server sees your IP address when the website loads, as with any website. The operator still has to state here what is logged.",
                     ],
                 ),
@@ -247,7 +249,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                     "What does Spotify receive?",
                     &[
                         "Your device talks to Spotify directly. You sign in there and allow Analytify to read top songs, recently played songs, playlists and liked songs. If you want to save a copy of a playlist, Spotify asks you once more. That permission covers all your private playlists. Analytify only creates new ones with it.",
-                        "Signing out deletes the access from this device. You can withdraw the permission itself in your Spotify account under “Manage apps”.",
+                        "Signing out deletes the access and the latest state of your lists from this device. You can withdraw the permission itself in your Spotify account under “Manage apps”.",
                     ],
                 ),
                 (

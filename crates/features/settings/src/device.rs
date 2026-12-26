@@ -97,6 +97,7 @@ pub fn PrivacySettings(connection: Connection, saved: SavedData) -> Element {
                         td { role: "cell", {l.t("Songs, Rankings und Verlauf", "Songs, rankings and history")} }
                         td { role: "cell",
                             {match saved.state {
+                                SavedState::Off if saved.remembered => l.t("nur der letzte Stand, bis du dich abmeldest", "only the latest state, until you sign out"),
                                 SavedState::Off => l.t("werden nicht gespeichert", "are not saved"),
                                 SavedState::On => l.t("bis du sie löschst", "until you delete them"),
                                 SavedState::Failed => l.t("können gerade nicht gespeichert werden", "cannot be saved right now"),

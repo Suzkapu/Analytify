@@ -1,3 +1,4 @@
+use crate::cache::Cache;
 use analytify_auth::Problem;
 use analytify_core::{RecentSource, Source, SourceError};
 use analytify_platform as platform;
@@ -10,9 +11,18 @@ pub use spotify::{
 
 pub const AVAILABLE: bool = true;
 
-pub fn source() -> Option<Source> {
+/// Spotify, together with what it answered before on this device.
+pub async fn source(cache: &Cache) -> Option<Source> {
+    let shelf = match spotify::owner().await {
+        Ok(owner) => cache.open(&owner).await,
+        Err(_) => None,
+    };
     let live = Source::new(SpotifySource);
-    Some(Source::new(RecentSource::new(live, platform::millis)))
+    Some(Source::new(RecentSource::new(
+        live,
+        platform::millis,
+        shelf,
+    )))
 }
 
 pub async fn sign_in(client: &str) -> Result<Option<String>, Problem> {

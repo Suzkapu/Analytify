@@ -1,11 +1,12 @@
 //! The app without a music service.
 
+use crate::cache::Cache;
 use analytify_auth::Problem;
 use analytify_core::Source;
 
 pub const AVAILABLE: bool = false;
 
-pub fn source() -> Option<Source> {
+pub async fn source(_: &Cache) -> Option<Source> {
     None
 }
 pub fn take_answer() -> Option<String> {

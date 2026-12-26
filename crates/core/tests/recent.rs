@@ -14,6 +14,8 @@ use std::{
 thread_local! { static NOW: Cell<f64> = const { Cell::new(0.0) }; }
 
 const MINUTE: f64 = 60_000.0;
+/// In minutes.
+const DAY: f64 = 24.0 * 60.0;
 
 fn later(minutes: f64) {
     NOW.set(NOW.get() + minutes * MINUTE);
@@ -119,7 +121,7 @@ fn wait<T>(mut pending: Pending<T>) -> Result<T, SourceError> {
 fn start() -> (Counting, RecentSource) {
     NOW.set(1.8e12);
     let live = Counting::default();
-    let source = RecentSource::new(Source::new(live.clone()), || NOW.get());
+    let source = RecentSource::new(Source::new(live.clone()), || NOW.get(), None);
     (live, source)
 }
 
@@ -136,16 +138,16 @@ fn a_recent_answer_is_repeated_for_five_minutes() {
     wait(source.playlist_songs("a")).unwrap();
     later(4.9);
     wait(source.playlist_songs("a")).unwrap();
-    assert_eq!(live.heard(), "a");
+    assert_eq!(live.heard(), "arriving a");
     wait(source.playlist_songs("b")).unwrap();
-    assert_eq!(live.heard(), "b");
+    assert_eq!(live.heard(), "arriving b");
     later(0.1);
     wait(source.playlist_songs("a")).unwrap();
-    assert_eq!(live.heard(), "a");
+    assert_eq!(live.heard(), "arriving a");
     // The clock of the device was set back.
     later(-60.0);
     wait(source.playlist_songs("a")).unwrap();
-    assert_eq!(live.heard(), "a");
+    assert_eq!(live.heard(), "arriving a");
 }
 
 #[test]
@@ -181,6 +183,10 @@ fn every_artist_is_asked_for_once() {
     assert_eq!(live.heard(), "");
     source.refresh();
     live.heard();
+    // A refresh is for the lists. Asking for hundreds of pictures again would use up the source.
+    ask(&["a"]);
+    assert_eq!(live.heard(), "");
+    later(7.0 * DAY);
     ask(&["a"]);
     assert_eq!(live.heard(), "artists a");
 }
@@ -263,5 +269,5 @@ fn a_new_copy_shows_up_among_the_playlists() {
     wait(source.add_to_playlist("new", &[])).unwrap();
     wait(source.playlist_songs("new")).unwrap();
     wait(source.playlists()).unwrap();
-    assert_eq!(live.heard(), "new add new lists");
+    assert_eq!(live.heard(), "arriving new add arriving new lists");
 }

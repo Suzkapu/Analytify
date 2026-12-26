@@ -82,6 +82,8 @@ pub type Answer<T> = Pin<Box<dyn Future<Output = Result<T, SavedProblem>>>>;
 #[derive(Clone, PartialEq)]
 pub struct SavedData {
     pub state: SavedState,
+    /// The last lists stay on this device until someone signs out, also without saving.
+    pub remembered: bool,
     pub export: Callback<Export, Answer<FileSaved>>,
     /// Takes the text of an exported file.
     pub import: Callback<String, Answer<Added>>,

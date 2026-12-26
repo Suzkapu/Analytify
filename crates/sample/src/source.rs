@@ -152,6 +152,7 @@ impl SampleSource {
             owner,
             count,
             favourites: id == "favourites",
+            mark: None,
             art: Art::from_text(name),
             url: None,
         };
@@ -312,6 +313,7 @@ impl MusicSource for SampleSource {
             owner: Owner::Me,
             count: None,
             favourites: false,
+            mark: None,
             art: Art::from_text(name),
             url: None,
         };
