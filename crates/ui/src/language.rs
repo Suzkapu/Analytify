@@ -48,6 +48,18 @@ impl Language {
         self.count(n, ("Song", "Songs"), ("song", "songs"))
     }
 
+    /// Places in a ranking.
+    pub fn places(self, n: usize) -> String {
+        self.count(n, ("Platz", "Plätze"), ("place", "places"))
+    }
+
+    pub fn quoted(self, text: &str) -> String {
+        match self {
+            Self::De => format!("„{text}“"),
+            Self::En => format!("“{text}”"),
+        }
+    }
+
     pub fn number(self, n: usize) -> String {
         let digits = n.to_string();
         let mut out = String::new();
@@ -183,6 +195,16 @@ mod tests {
         assert_eq!(Language::En.number(999), "999");
         assert_eq!(Language::De.songs(1), "1 Song");
         assert_eq!(Language::En.duration(187), "3:07");
+    }
+
+    #[test]
+    fn quotes_and_places_follow_the_language() {
+        assert_eq!(Language::De.quoted("Nacht"), "„Nacht“");
+        assert_eq!(Language::En.quoted("Night"), "“Night”");
+        assert_eq!(Language::De.places(1), "1 Platz");
+        assert_eq!(Language::De.places(2), "2 Plätze");
+        assert_eq!(Language::En.places(1), "1 place");
+        assert_eq!(Language::En.places(12), "12 places");
     }
 
     #[test]

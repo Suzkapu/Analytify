@@ -10,8 +10,8 @@ use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::SampleSource;
 use analytify_ui::{
-    Arrival, CopyArea, Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, provide_ui,
-    start_style, use_ui,
+    Arrival, CopyArea, Dots, Glass, Language, Preferences, TextSize, Theme, ToastArea, Trail,
+    provide_ui, start_style, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -113,11 +113,17 @@ fn Features() -> Element {
 /// Lives inside the router because signing in and out changes the address.
 #[component]
 pub fn WithSession() -> Element {
+    let trail = Trail::provide();
     let session = Session::provide();
     #[cfg(feature = "mobile")]
     crate::native::use_back_button();
     let ui = use_ui();
     let path = use_route::<Route>().to_string();
+    let moved = trail.arrive(&path);
+    #[cfg(feature = "native")]
+    crate::native::use_places(path.clone(), moved);
+    #[cfg(not(feature = "native"))]
+    let _ = moved;
     let prefs = ui.prefs.read();
     let (across, deep) = place_of(&path, &prefs.ordered_tabs());
     rsx! {

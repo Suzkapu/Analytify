@@ -14,7 +14,8 @@
 .setup-steps > li { counter-increment: step; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 1rem; }
 .setup-steps > li::before { content: counter(step); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 2px solid var(--accent); font-weight: 700; }
 .setup .text-link { gap: .4rem; }
-.setup > .primary { min-height: 3.4rem; border-radius: 1.8rem; }
+.setup > form { display: grid; grid-template-columns: minmax(0, 1fr); }
+.setup > form > .primary { min-height: 3.4rem; border-radius: 1.8rem; }
 .copy { display: flex; flex-wrap: wrap; gap: .5rem; }
 .copy input { flex: 1 1 14rem; width: 0; }
 .bullets { list-style: disc; padding-inline-start: 1.25rem; }

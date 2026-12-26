@@ -56,6 +56,36 @@ Use [Austria’s TKG 2021 §165(3)](https://www.ris.bka.gv.at/GeltendeFassung.wx
 
 For each release use the [legal review](../../.agents/skills/analytify-legal/SKILL.md) and [FOSS review](../../.agents/skills/analytify-foss/SKILL.md). Keep uncertain cases open until the relevant evidence is available.
 
+### What the website does today
+
+The browser tests in `apps/client/tests/privacy` compare this list with a real visit. They fail if the website leaves something else behind or asks another address.
+
+A first visit loads the app from its own address and keeps a copy of it for use without a connection. It sets no cookies, asks no other address and saves nothing about the person. Reading the legal page adds nothing.
+
+| Name | Where | What it is for | When it appears | How long |
+| --- | --- | --- | --- | --- |
+| `analytify-app` | Browser cache | The files of the app, so that it opens without a connection | First visit | Until the person deletes the website's data |
+| `analytify.sample` | Tab | Remembers that the sample is open | Opening the sample | Until the tab is closed or the sample is left |
+| `analytify.preferences` | Device | Appearance and other settings | Changing a setting | Until everything is deleted in Settings |
+| `analytify.start` | Device | Colours of the start, before the app has loaded | Changing a setting | Like the settings |
+| `analytify.agreement` | Device | Version and time of accepting the terms | Accepting the terms | Until everything is deleted in Settings |
+| `analytify.spotify.client` | Device | Client ID for Spotify | Accepting the terms | Until everything is deleted in Settings |
+| `analytify.spotify.draft` | Tab | Client ID while it is typed | Setting up Spotify | Until the sign-in |
+| `analytify.spotify.pending` | Tab | Recognises the answer from Spotify | Going to Spotify | Until the answer arrives |
+| `analytify.spotify.session` | Tab | The sign-in at Spotify | Signing in | Until signing out or closing the tab |
+| `analytify-answers` | Database | Last state of playlists, rankings and recent plays | Signing in | The content until signing out. The empty database stays until the person deletes the website's data |
+| `analytify.answers` | Device | Remembers that this database exists | Signing in | Until everything is deleted in Settings |
+
+These other addresses are asked, all of them only after the person connects Spotify:
+
+| Address | What for |
+| --- | --- |
+| `accounts.spotify.com` | Signing in and renewing the sign-in |
+| `api.spotify.com` | Playlists, rankings and recent plays |
+| `i.scdn.co` | Covers and pictures of artists, from Spotify. Some pictures come from other addresses that end with `scdn.co` |
+
+The saved history (`analytify.saved` and its database) is switched off. Whether each entry is exempt from consent is a legal question and still open, and so is what the web server logs.
+
 ## Do we need an agreement control?
 
 Planning review for a public Spotify-connected app in Austria and the EU, checked 22 December 2026. The operator, distribution model and final contract text still need review.

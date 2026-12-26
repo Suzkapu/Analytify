@@ -90,9 +90,11 @@ fn problems(name: &str, files: &[&str], change: &str) -> Option<String> {
     (!output.status.success()).then_some(said)
 }
 
-const FILES: [&str; 4] = [
+const FILES: [&str; 6] = [
     "Analytify-0.0.1-android-aarch64.apk",
+    "Analytify-0.0.1-linux-aarch64.AppImage",
     "Analytify-0.0.1-linux-amd64.deb",
+    "Analytify-0.0.1-linux-arm64.deb",
     "Analytify-0.0.1-linux-x86_64.AppImage",
     "Analytify-0.0.1-windows-x86_64-setup.exe",
 ];

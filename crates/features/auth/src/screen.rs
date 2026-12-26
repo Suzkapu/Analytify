@@ -3,6 +3,7 @@ use analytify_platform as platform;
 use analytify_settings::AppearancePanel;
 use analytify_ui::{Dialog, Icon, Language, Link, Symbol, TabTitle, Wordmark, use_ui};
 use dioxus::prelude::*;
+use std::rc::Rc;
 
 /// Why the last attempt to sign in did not work.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -165,16 +166,20 @@ pub fn SetupScreen(
     draft: String,
     problem: Option<Problem>,
     ondraft: EventHandler<String>,
+    /// Whether a text can be a client ID at all.
+    valid: Callback<String, bool>,
     onconnect: EventHandler<String>,
 ) -> Element {
     let l = use_ui().language();
+    let mut wrong = use_signal(|| problem == Some(Problem::InvalidId));
+    let mut field = use_signal(|| None::<Rc<MountedData>>);
     let mut id = use_signal(|| draft);
     let mut copied = use_signal(|| None::<bool>);
     let address = redirect.clone();
     rsx! {
         TabTitle { text: "{l.t(\"Spotify verbinden\", \"Connect Spotify\")} · Analytify" }
         header { class: "setup-bar",
-            Link { class: "button plain", to: "/",
+            Link { class: "button plain", to: "/", back: true,
                 Symbol { icon: Icon::Back }
                 {l.t("Zurück", "Back")}
             }
@@ -235,20 +240,33 @@ pub fn SetupScreen(
                     }
                 }
                 li {
-                    label { class: "stack tight",
-                        h2 { {l.t("Client-ID einfügen", "Paste the client ID")} }
+                    div { class: "stack tight",
+                        label { r#for: "client-id",
+                            h2 { {l.t("Client-ID einfügen", "Paste the client ID")} }
+                        }
                         input {
+                            id: "client-id",
+                            form: "connect",
                             r#type: "text",
                             autocomplete: "off",
+                            "autocapitalize": "none",
                             spellcheck: "false",
                             placeholder: l.t("32 Zeichen aus dem Dashboard", "32 characters from the dashboard"),
-                            "aria-invalid": problem == Some(Problem::InvalidId),
+                            "aria-invalid": wrong(),
+                            "aria-describedby": if wrong() { "client-id-problem" },
                             initial_value: "{id}",
+                            onmounted: move |event| field.set(Some(event.data())),
                             oninput: move |event| {
                                 let text = event.value().trim().to_string();
                                 ondraft.call(text.clone());
                                 id.set(text);
+                                wrong.set(false);
                             },
+                        }
+                        if wrong() {
+                            p { id: "client-id-problem", class: "problem", role: "alert",
+                                {Problem::InvalidId.text(l)}
+                            }
                         }
                         small { {l.t("Das „Client secret“ brauchen wir nie. Gib es nirgends ein.", "We never need the “Client secret”. Don’t enter it anywhere.")} }
                     }
@@ -276,17 +294,28 @@ pub fn SetupScreen(
                     "."
                 }
             }
-            if let Some(problem) = problem {
+            if let Some(problem) = problem.filter(|p| *p != Problem::InvalidId) {
                 p { class: "problem", role: "alert", {problem.text(l)} }
             }
-            button {
-                class: "primary",
-                r#type: "button",
-                onclick: move |_| {
-                    accept();
-                    onconnect.call(id());
+            form {
+                id: "connect",
+                onsubmit: move |event| {
+                    event.prevent_default();
+                    async move {
+                        if valid.call(id()) {
+                            accept();
+                            onconnect.call(id());
+                            return;
+                        }
+                        wrong.set(true);
+                        if let Some(field) = field() {
+                            let _ = field.set_focus(true).await;
+                        }
+                    }
                 },
-                {l.t("Bedingungen akzeptieren und mit Spotify verbinden", "Accept the terms and connect Spotify")}
+                button { class: "primary", r#type: "submit",
+                    {l.t("Bedingungen akzeptieren und mit Spotify verbinden", "Accept the terms and connect Spotify")}
+                }
             }
         }
     }

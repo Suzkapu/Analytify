@@ -278,9 +278,15 @@ impl Preferences {
         complete(&self.tabs)
     }
 
+    /// Destinations of the bottom bar in the chosen order, continued by those under “More”.
+    pub fn ordered_shortcuts(&self) -> Vec<Feature> {
+        complete(&self.shortcuts)
+    }
+
     /// Splits the destinations into the bottom bar and the rest under “More”.
     pub fn mobile_split(&self, can: Capabilities) -> (Vec<Feature>, Vec<Feature>) {
-        let all: Vec<_> = complete(&self.shortcuts)
+        let all: Vec<_> = self
+            .ordered_shortcuts()
             .into_iter()
             .filter(|f| f.available(can))
             .collect();
@@ -328,6 +334,18 @@ pub fn shift<T>(list: &mut [T], index: usize, down: bool) {
     if index < list.len() && target < list.len() {
         list.swap(index, target);
     }
+}
+
+/// Puts some of the features into another order. All others keep their place between them.
+pub fn rearranged(saved: &[Feature], order: &[Feature]) -> Vec<Feature> {
+    let mut order_left = order.iter();
+    complete(saved)
+        .into_iter()
+        .map(|feature| match order.contains(&feature) {
+            true => *order_left.next().unwrap_or(&feature),
+            false => feature,
+        })
+        .collect()
 }
 
 fn complete(saved: &[Feature]) -> Vec<Feature> {
@@ -473,6 +491,17 @@ mod tests {
             prefs.mobile_split(small),
             (vec![Feature::Stats, Feature::History], vec![])
         );
+    }
+
+    /// Pages that the source can't fill keep their place for the day they can be used.
+    #[test]
+    fn arranging_the_pages_that_exist_leaves_the_others_where_they_are() {
+        use Feature::*;
+        let saved = [Stats, Friends, History, League, Playlists];
+        let full = rearranged(&saved, &[Playlists, Stats, History]);
+        assert_eq!(full[..5], [Playlists, Friends, Stats, League, History]);
+        assert_eq!(full.len(), Feature::ALL.len());
+        assert_eq!(rearranged(&full, &[Playlists, Stats, History]), full);
     }
 
     #[test]

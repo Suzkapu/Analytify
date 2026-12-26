@@ -55,6 +55,7 @@ pub fn PlaylistScreen(
     let Some(playlist) = playlist else {
         return rsx! {
             Notice {
+                page: true,
                 title: l.t("Diese Playlist gibt es hier nicht", "This playlist is not here"),
                 text: l.t(
                     "Sie wurde gelöscht, oder du hast keinen Zugriff mehr.",
@@ -85,7 +86,7 @@ pub fn PlaylistScreen(
 
     rsx! {
         TabTitle { text: "{name} · Analytify" }
-        Link { class: "text-link wide-only", to: "/playlists",
+        Link { class: "text-link wide-only", to: "/playlists", up: true,
             Symbol { icon: Icon::Back }
             {l.t("Alle Playlists", "All playlists")}
         }

@@ -1,9 +1,10 @@
 name: Feature request
-description: Describe a user goal and its acceptance cases.
+description: Suggest something that Analytify should do.
+labels: [enhancement]
 body:
 - type: markdown
   attributes:
-    value: Use synthetic examples. Omit personal data, credentials and database dumps. Report security issues privately.
+    value: This is public. Leave out passwords, your client ID and your own listening data. The sample in the app shows the same pages with invented music.
 - type: dropdown
   id: area
   attributes:
@@ -46,28 +47,28 @@ body:
 - type: textarea
   id: need
   attributes:
-    label: User need
-    description: Who needs this, what are they doing and what gets in the way?
+    label: What would you like to do?
+    description: What gets in the way today?
   validations:
     required: true
 - type: textarea
   id: scope
   attributes:
-    label: Scope
-    description: Describe the desired flow, offline behaviour, data leaving the device and exclusions.
+    label: How could it work?
+    description: Describe it the way you would use it.
   validations:
     required: true
 - type: textarea
   id: cases
   attributes:
-    label: Acceptance cases
-    description: Give a starting state, action and observable outcome. Include a failure or recovery case if relevant.
+    label: How can we check it? (optional)
+    description: What do you do, and what should happen then?
   validations:
-    required: true
+    required: false
 - type: textarea
   id: links
   attributes:
-    label: Related work
-    description: Link parent, prerequisites, blocked issues, screen IDs or versioned review evidence.
+    label: Related issues (optional)
+    description: Links to other issues that belong to this one.
   validations:
     required: false

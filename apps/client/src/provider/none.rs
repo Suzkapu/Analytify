@@ -24,6 +24,9 @@ pub fn redirect_address() -> String {
 pub fn draft() -> String {
     String::new()
 }
+pub fn is_client_id(_: &str) -> bool {
+    false
+}
 pub fn save_draft(_: &str) {}
 pub async fn sign_in(_: &str) -> Result<Option<String>, Problem> {
     Ok(None)

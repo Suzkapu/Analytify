@@ -5,10 +5,10 @@
 # Usage: deploy/webkit-helpers.sh <folder of the unpacked AppImage>
 set -euo pipefail
 app=$1
-system=/usr/lib/x86_64-linux-gnu
+system=/usr/lib/$(uname -m)-linux-gnu
 webkit=$system/webkit2gtk-4.1
 modules=$system/gio/modules
-inside=$app/usr/lib/x86_64-linux-gnu
+inside=$app$system
 
 mkdir -p "$inside/webkit2gtk-4.1/injected-bundle" "$inside/gio/modules"
 cp "$webkit/injected-bundle/libwebkit2gtkinjectedbundle.so" "$inside/webkit2gtk-4.1/injected-bundle/"
