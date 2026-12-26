@@ -4,7 +4,7 @@
 use analytify_ui::Language;
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use std::{cell::RefCell, future::Future, pin::Pin, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, future::Future, pin::Pin, rc::Rc};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Way {
@@ -31,6 +31,8 @@ pub enum Fault {
     Used,
     BadName,
     NameTaken,
+    /// The rules do not allow this song now.
+    NotPossible,
     TryLater,
 }
 
@@ -47,6 +49,7 @@ impl Fault {
             "used" => Self::Used,
             "bad-name" => Self::BadName,
             "name-taken" => Self::NameTaken,
+            "not-possible" => Self::NotPossible,
             _ => Self::TryLater,
         }
     }
@@ -107,6 +110,13 @@ impl Fault {
                     "Someone in the league already uses it.",
                 ),
             ),
+            Self::NotPossible => (
+                l.t("Der Song geht gerade nicht", "This song doesn’t work now"),
+                l.t(
+                    "Vielleicht hast du diese Woche schon gewählt, oder die anderen kennen ihn inzwischen.",
+                    "Maybe you already picked one this week, or the others know it by now.",
+                ),
+            ),
             Self::TryLater => (
                 l.t("Das hat nicht geklappt", "That didn’t work"),
                 l.t(
@@ -144,6 +154,74 @@ pub struct Person {
     pub owner: bool,
 }
 
+/// The league, with members named by their place in the list.
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct League {
+    pub name: String,
+    /// The clock that decides when a day begins.
+    pub zone: String,
+    pub today: String,
+    pub members: Vec<Seat>,
+    pub picks: Vec<Picked>,
+    pub lists: Vec<Ranks>,
+    pub songs: Vec<Said>,
+}
+
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct Seat {
+    pub name: String,
+    pub me: bool,
+    pub owner: bool,
+    /// From rounds that are over.
+    pub points: usize,
+}
+
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct Picked {
+    pub member: usize,
+    pub date: String,
+    pub song: Song,
+}
+
+/// How long someone's list was on a day, and where the picked songs stood.
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct Ranks {
+    pub member: usize,
+    pub date: String,
+    pub size: usize,
+    pub ranks: HashMap<String, usize>,
+}
+
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct Song {
+    pub id: String,
+    pub title: String,
+    pub artists: Vec<Artist>,
+    pub album: String,
+}
+
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct Artist {
+    pub id: String,
+    pub name: String,
+}
+
+/// What the server says about a song that I heard.
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+pub struct Said {
+    pub song: Song,
+    pub problem: Option<Reason>,
+}
+
+/// Told apart by the fields.
+#[derive(Clone, PartialEq, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Reason {
+    TooHigh { rank: usize },
+    TooKnown { missing_from: usize, needed: usize },
+    Unproven { without_ranking: usize },
+}
+
 thread_local! {
     static SERVER: RefCell<Rc<dyn Server>> = RefCell::new(Rc::new(web::Web));
 }
@@ -176,6 +254,15 @@ pub async fn join(link: &str, name: &str) -> Result<(), Fault> {
 
 pub async fn me() -> Result<Me, Fault> {
     ask(Way::Get, "/me", Value::Null).await
+}
+
+pub async fn league() -> Result<League, Fault> {
+    ask(Way::Get, "/league", Value::Null).await
+}
+
+/// Picks a song for this week. That can't be taken back.
+pub async fn pick(song: &str) -> Result<(), Fault> {
+    tell(Way::Post, "/league/picks", json!({ "song": song })).await
 }
 
 pub async fn sign_out() -> Result<(), Fault> {

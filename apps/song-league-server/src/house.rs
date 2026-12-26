@@ -217,7 +217,7 @@ impl House {
 
 /// Names the time on the clock of the server, such as `UTC+2` or `UTC+5:30`.
 fn zone(offset: i16) -> String {
-    let sign = if offset < 0 { '-' } else { '+' };
+    let sign = if offset.is_negative() { '-' } else { '+' };
     let (hours, minutes) = (offset.abs() / 60, offset.abs() % 60);
     match (hours, minutes) {
         (0, 0) => "UTC".into(),

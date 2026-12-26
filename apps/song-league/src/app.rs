@@ -1,11 +1,9 @@
-use crate::{account::AccountPage, join::JoinPage};
+use crate::{account::AccountPage, join::JoinPage, league::LeaguePage};
 use analytify_core::Source;
-use analytify_league::{LeagueScreen, LeagueState};
+use analytify_league::LeagueState;
 use analytify_platform::{self as platform, Store};
 use analytify_sample::{SampleSource, listened_leagues};
-use analytify_ui::{
-    Language, NoSettings, Palette, Preferences, Theme, ToastArea, provide_ui, use_lang,
-};
+use analytify_ui::{Language, NoSettings, Palette, Preferences, Theme, ToastArea, provide_ui};
 use dioxus::prelude::*;
 
 const PREFERENCES: &str = "preferences";
@@ -119,19 +117,8 @@ fn Account() -> Element {
 
 #[component]
 fn League() -> Element {
-    let l = use_lang();
     rsx! {
         Brand {}
-        p { class: "sample-note",
-            {l.t(
-                "Beispiel, alles erfunden. Plays aus Spotify und ohne bekannten Dienst zählen nicht.",
-                "Sample, all invented. Plays from Spotify and without a known service don’t count.",
-            )}
-            " "
-            Link { to: Route::Account {}, {l.t("Dein Konto", "Your account")} }
-        }
-        main { class: "page",
-            LeagueScreen { open: true, invite_link: platform::origin() }
-        }
+        LeaguePage {}
     }
 }

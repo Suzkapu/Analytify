@@ -266,7 +266,9 @@ pub fn Bell(feature: Feature) -> Element {
     let ui = use_ui();
     let l = ui.language();
     let open = use_signal(|| false);
-    if events(feature).is_empty() {
+    // Without settings nobody could turn alerts on, and no server sends any.
+    let settings = use_hook(try_consume_context::<NoSettings>).is_none();
+    if events(feature).is_empty() || !settings {
         return rsx! {};
     }
     let muted = ui.prefs.read().is_muted(feature);

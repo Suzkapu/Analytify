@@ -1,6 +1,6 @@
 # Run the server of the Song League
 
-It lets friends in by link and receives the plays of their scrobblers. [Architecture](../explanation/architecture.md#the-song-league-is-an-app-of-its-own) explains the rules. It is not online yet.
+It lets friends in by link and receives the plays of their scrobblers and counts the points. [Architecture](../explanation/architecture.md#the-song-league-is-an-app-of-its-own) explains the rules. It is not online yet.
 
 ## Settings
 
@@ -9,7 +9,7 @@ It lets friends in by link and receives the plays of their scrobblers. [Architec
 | `SONG_LEAGUE_DATA` | The file with all data. It is created if it is missing. |
 | `SONG_LEAGUE_LISTEN` | Where it listens, by default `127.0.0.1:8090`. |
 | `SONG_LEAGUE_ADDRESS` | The public address, only for `link`. |
-| `TZ` | The time zone of the league, such as `Europe/Vienna`. It decides which day a play belongs to. |
+| `TZ` | The time zone of the league, such as `Europe/Vienna`. It decides which day a play belongs to and when a round begins. |
 
 ## Try it
 
@@ -40,6 +40,8 @@ The app uses `/api/v1`. Changes need `Content-Type: application/json`, so that n
 | `POST /join` | Anyone with a link | Joins and starts a session |
 | `GET /me`, `POST /sign-out` | Member | Own name and state of the scrobbler |
 | `GET /members` | Member | Names of all members |
+| `GET /league` | Member | Picks, standings and the songs that can be picked |
+| `POST /league/picks` | Member | Picks the song with the ID `song` for this week |
 | `POST /scrobbler-key`, `DELETE /scrobbler-key` | Member | Makes a new key or removes it |
 | `DELETE /members/{id}` | Member for themselves, owner for others | Deletes a member with all plays |
 | `POST /invitations` | Owner | Makes a link, with `member` for a lost device |

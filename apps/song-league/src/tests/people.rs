@@ -9,9 +9,9 @@ use std::{cell::RefCell, future::ready, rc::Rc};
 
 /// Answers with what a test wrote down and remembers the questions.
 #[derive(Default)]
-struct Fake {
+pub struct Fake {
     answers: Vec<(&'static str, Result<Value, Fault>)>,
-    asked: RefCell<Vec<String>>,
+    pub asked: RefCell<Vec<String>>,
 }
 
 impl Server for Fake {
@@ -25,7 +25,7 @@ impl Server for Fake {
     }
 }
 
-fn server(answers: Vec<(&'static str, Result<Value, Fault>)>) -> Rc<Fake> {
+pub fn server(answers: Vec<(&'static str, Result<Value, Fault>)>) -> Rc<Fake> {
     let fake = Rc::new(Fake {
         answers,
         ..Default::default()
@@ -210,7 +210,7 @@ fn the_owner_invites_and_helps_after_a_lost_device() {
     assert!(buttons(1).is_empty());
 }
 
-fn wait<T>(task: impl Future<Output = T>) -> T {
+pub fn wait<T>(task: impl Future<Output = T>) -> T {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     match std::pin::pin!(task).poll(&mut context) {
         std::task::Poll::Ready(value) => value,
@@ -274,6 +274,7 @@ fn every_refusal_of_the_server_is_understood() {
         ("used", Fault::Used),
         ("bad-name", Fault::BadName),
         ("name-taken", Fault::NameTaken),
+        ("not-possible", Fault::NotPossible),
         ("try-later", Fault::TryLater),
         ("not-json", Fault::TryLater),
     ] {
