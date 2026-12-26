@@ -3,6 +3,13 @@ use super::Browser;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+/// A picture that Spotify no longer has.
+const GONE: &str = "https://i.scdn.co/image/gone";
+const PICTURE: &str = "https://i.scdn.co/image/invented";
+/// A single brown dot.
+const PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNocFAAAAIkAOGrWWInAAAAAElFTkSuQmCC";
+
 #[derive(Default)]
 pub struct Fixtures {
     attempts: usize,
@@ -26,10 +33,16 @@ pub struct Fixtures {
     liked: BTreeMap<String, Value>,
     /// Every page of the liked songs that the app asked for.
     pub liked_asked: Vec<String>,
+    /// The IDs in every question about artists. Spotify counts each ID, so none may repeat.
+    pub artists_asked: Vec<String>,
+    artist: Value,
     /// Spotify wants a short break before it answers these requests for liked songs.
     pub busy: Vec<usize>,
-    /// The page of liked songs that starts here gets no answer at all.
+    /// The connection drops during these requests for liked songs.
+    pub dropped: Vec<usize>,
+    /// The page of liked songs that starts here gets no answer until `let_liked_go`.
     pub stuck_at: Option<usize>,
+    stuck: Option<Value>,
     /// Spotify no longer accepts the running sign-in.
     ended: bool,
     token: Value,
@@ -71,7 +84,8 @@ impl Browser {
             ),
             profile: encode(json!({"id":"invented-profile","account_id":"acc1"})),
             songs: encode(
-                json!({"items":[{"id":"test-song","name":"Invented Orbit"}],"next":null,"total":1}),
+                json!({"items":[{"id":"test-song","name":"Invented Orbit","album":{"id":"gone","name":"Invented Album",
+                    "images":[{"url":GONE,"width":300}]}}],"next":null,"total":1}),
             ),
             ..Default::default()
         };
@@ -80,6 +94,11 @@ impl Browser {
             json!({"patterns":[{"urlPattern":"https://*"}]}),
         );
         self.like_songs(1);
+        let artist = json!({"artists":[{"id":"a1","name":"Mira Vale","type":"artist","uri":"spotify:artist:a1",
+            "href":"https://api.spotify.com/v1/artists/a1",
+            "external_urls":{"spotify":"https://open.spotify.com/artist/a1"},
+            "images":[{"url":PICTURE,"height":320,"width":320}]}]});
+        self.fixtures.artist = self.js(&format!("btoa({})", json!(artist.to_string())));
     }
 
     /// Fills the liked songs. Spotify hands out 50 at once, and each entry looks as documented on
@@ -123,6 +142,14 @@ impl Browser {
         self.answer(&event);
     }
 
+    /// The answer that a page of liked songs was waiting for.
+    pub fn let_liked_go(&mut self) {
+        self.fixtures.stuck_at = None;
+        let event = self.fixtures.stuck.take().expect("nobody waits");
+        self.fixtures.liked_asked.pop();
+        self.answer(&event);
+    }
+
     /// Spotify refuses everything until the next sign-in.
     pub fn end_spotify_sign_in(&mut self) {
         self.fixtures.ended = true;
@@ -155,6 +182,19 @@ impl Browser {
             return;
         }
 
+        if url == GONE {
+            let gone = json!({"requestId":id,"responseCode":404});
+            self.send("Fetch.fulfillRequest", gone);
+            return;
+        }
+        if url == PICTURE {
+            let headers = json!([{"name":"Content-Type","value":"image/png"}]);
+            self.send(
+                "Fetch.fulfillRequest",
+                json!({"requestId":id,"responseCode":200,"responseHeaders":headers,"body":PNG}),
+            );
+            return;
+        }
         let method = request["method"].as_str().unwrap();
         let bare = url.split('?').next().unwrap();
         if method == "POST" && bare.starts_with("https://api.spotify.com/") {
@@ -186,8 +226,19 @@ impl Browser {
                 .contains(&self.fixtures.liked_asked.len());
             let stuck = self.fixtures.stuck_at;
             if stuck.is_some_and(|at| url.contains(&format!("offset={at}&"))) {
+                self.fixtures.stuck = Some(event.clone());
                 return;
             }
+            let count = self.fixtures.liked_asked.len();
+            if self.fixtures.dropped.contains(&count) {
+                let lost = json!({"requestId":id,"errorReason":"ConnectionReset"});
+                self.send("Fetch.failRequest", lost);
+                return;
+            }
+        }
+        if method == "GET" && bare == "https://api.spotify.com/v1/artists" {
+            let ids = url.split_once("ids=").unwrap().1;
+            self.fixtures.artists_asked.push(ids.into());
         }
         let renews = |body: &str| body.contains("grant_type=refresh_token");
         if request["postData"].as_str().is_some_and(renews) {
@@ -212,6 +263,7 @@ impl Browser {
                 .unwrap_or_else(|| panic!("{url} is no page of the liked songs"))
                 .clone(),
             ("GET", "https://api.spotify.com/v1/playlists/mix/items") => fixtures.content.clone(),
+            ("GET", "https://api.spotify.com/v1/artists") => fixtures.artist.clone(),
             ("GET", "https://api.spotify.com/v1/me") => self.fixtures.profile.clone(),
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
             _ => panic!("Unexpected external request in simulated sign-in"),

@@ -13,10 +13,11 @@ use std::{
     time::Duration,
 };
 
-// Same script, style and WebAssembly restrictions as production. No remote media or database.
+// Same script, style and WebAssembly restrictions as production. Of the other addresses only Spotify's
+// own, no database.
 const POLICY: &str = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; \
     script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; \
-    img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; \
+    img-src 'self' data: blob: https://*.scdn.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; \
     connect-src 'self' https://accounts.spotify.com https://api.spotify.com; \
     form-action 'self' https://accounts.spotify.com; upgrade-insecure-requests";
 

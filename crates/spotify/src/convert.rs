@@ -182,6 +182,17 @@ pub fn artist(json: ArtistJson) -> Artist {
     }
 }
 
+#[derive(Deserialize)]
+pub struct ArtistsJson {
+    /// `null` for everyone Spotify does not know.
+    #[serde(deserialize_with = "present")]
+    artists: Vec<ArtistJson>,
+}
+
+pub fn artists(json: ArtistsJson) -> Vec<Artist> {
+    json.artists.into_iter().map(artist).collect()
+}
+
 const LOCAL_FILE: &str = "spotify:local:";
 const EPISODE: &str = "spotify:episode:";
 
@@ -228,7 +239,8 @@ pub fn track(json: TrackJson) -> Track {
         .into_iter()
         .filter(|a| !a.name.is_empty())
         .map(|a| ArtistRef {
-            id: a.id.unwrap_or_else(|| a.name.clone()),
+            // Without the mark a name could pass for an ID.
+            id: a.id.unwrap_or_else(|| format!("{UNVERIFIED}{}", a.name)),
             name: a.name,
         })
         .collect();
@@ -414,6 +426,17 @@ mod tests {
         }
         let gone = r#"{"added_at": null, "item": null}"#;
         assert!(playlist_song(serde_json::from_str(gone).unwrap()).is_none());
+    }
+
+    #[test]
+    fn artists_that_spotify_does_not_know_are_left_out() {
+        let json = r#"{"artists": [null, {"id": "a1", "name": "Mira Vale",
+            "images": [{"url": "https://i.example/320", "width": 320, "height": 320}],
+            "external_urls": {"spotify": "https://open.spotify.com/artist/a1"}}]}"#;
+        let found = artists(serde_json::from_str(json).unwrap());
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].art.image.as_deref(), Some("https://i.example/320"));
+        assert!(found[0].url.is_some());
     }
 
     #[test]

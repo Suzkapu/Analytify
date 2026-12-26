@@ -50,6 +50,8 @@ fn Layer(class: String, title: String, onclose: EventHandler<()>, children: Elem
     let mut panel: Handle = use_signal(|| None);
     rsx! {
         div { class: "backdrop", onclick: move |_| onclose.call(()) }
+        // Shift and Tab before the first control must not reach the page behind.
+        div { class: "sr", tabindex: "0", onfocus: move |_| focus(panel) }
         section {
             class,
             role: "dialog",

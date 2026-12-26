@@ -8,6 +8,8 @@ use dioxus::prelude::*;
 
 /// The picture of a song, artist or playlist.
 ///
+/// A picture that can't be loaded gives way to a drawn one until the page opens again.
+///
 /// With a verified page at Spotify the picture links there. Without one it is only a picture.
 #[component]
 pub fn Cover(
@@ -15,14 +17,27 @@ pub fn Cover(
     name: String,
     url: Option<String>,
     #[props(default)] round: bool,
+    /// The favourites. Sources have no picture for them.
+    #[props(default)]
+    heart: bool,
 ) -> Element {
     let l = use_lang();
     let class = if round { "cover round" } else { "cover" };
-    let picture = match &art.image {
-        Some(image) => rsx! {
-            img { src: "{image}", alt: "", loading: "lazy", decoding: "async" }
+    let mut broken = use_signal(|| None::<String>);
+    let picture = match art.image {
+        Some(image) if *broken.read() != Some(image.clone()) => rsx! {
+            img {
+                src: "{image}",
+                alt: "",
+                loading: "lazy",
+                decoding: "async",
+                onerror: move |_| broken.set(Some(image.clone())),
+            }
         },
-        None => placeholder(art.seed),
+        _ if heart => rsx! {
+            span { class: "heart", Symbol { icon: Icon::Heart } }
+        },
+        _ => placeholder(art.seed),
     };
     match url {
         Some(url) => {
