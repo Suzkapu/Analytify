@@ -37,9 +37,11 @@ impl From<Refusal> for SourceError {
 /// How long to wait before asking again, if that makes sense at all. A list with many pages easily
 /// reaches the limit for a moment, and one refused page would lose all the others.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-fn break_after(refusal: &Refusal, retries: u32) -> Option<Duration> {
+fn break_after(refusal: &Refusal, retries: u32, online: bool) -> Option<Duration> {
     match refusal.error {
         SourceError::Busy if retries < RETRIES => {}
+        // Without any connection there is nothing to wait for.
+        SourceError::Offline if !online => return None,
         // One lost answer or a short hiccup at Spotify. A real problem is still there after it.
         SourceError::Offline | SourceError::Failed if retries == 0 => {
             return Some(Duration::from_secs(1));
@@ -79,10 +81,8 @@ async fn patiently<T>(mut ask: impl AsyncFnMut() -> Result<T, Refusal>) -> Resul
             Ok(answer) => return Ok(answer),
             Err(refusal) => refusal,
         };
-        // Without any connection there is nothing to wait for.
-        let hopeless = refusal.error == SourceError::Offline && !analytify_platform::is_online();
-        let wait = break_after(&refusal, retries).filter(|_| !hopeless);
-        let Some(wait) = wait else {
+        let online = analytify_platform::is_online();
+        let Some(wait) = break_after(&refusal, retries, online) else {
             return Err(refusal.error);
         };
         analytify_platform::pause(wait).await;
@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn a_short_break_is_kept_and_a_long_one_is_reported() {
         let wait = |error, seconds, retries| {
-            let wait = break_after(&Refusal { error, seconds }, retries);
+            let wait = break_after(&Refusal { error, seconds }, retries, true);
             wait.map(|wait| wait.as_secs())
         };
         assert_eq!(wait(SourceError::Busy, Some(2), 0), Some(2));
@@ -479,6 +479,14 @@ mod tests {
         for error in [SourceError::Denied, SourceError::Reconnect] {
             assert_eq!(wait(error, None, 0), None, "{error:?}");
         }
+    }
+
+    #[test]
+    fn a_device_without_a_connection_says_so_at_once() {
+        let again = |error: SourceError| break_after(&error.into(), 0, false).is_some();
+        assert!(!again(SourceError::Offline));
+        // These came from Spotify, so there was a connection.
+        assert!(again(SourceError::Failed) && again(SourceError::Busy));
     }
 
     /// Without a device nothing really waits. The apps do, see their own test.
