@@ -114,6 +114,23 @@ pub enum Service {
     Bandcamp,
 }
 
+impl Service {
+    /// Spotify allows no games with its data, no matter which way a play took to get here.
+    pub fn allows_games(self) -> bool {
+        match self {
+            Self::Spotify => false,
+            Self::YoutubeMusic
+            | Self::AppleMusic
+            | Self::Deezer
+            | Self::Tidal
+            | Self::AmazonMusic
+            | Self::Soundcloud
+            | Self::Qobuz
+            | Self::Bandcamp => true,
+        }
+    }
+}
+
 /// One recorded play. Two plays of the same song are two entries.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Play {
@@ -282,5 +299,22 @@ mod tests {
         assert!(matches("ÜBER", &["Über den Dächern"]));
         assert!(matches("  ", &["anything"]));
         assert!(!matches("ufer nacht", &["Uferlicht", "Mira Vale"]));
+    }
+
+    #[test]
+    fn only_spotify_allows_no_games() {
+        use Service::*;
+        assert!(!Spotify.allows_games());
+        let others = [
+            YoutubeMusic,
+            AppleMusic,
+            Deezer,
+            Tidal,
+            AmazonMusic,
+            Soundcloud,
+            Qobuz,
+            Bandcamp,
+        ];
+        assert!(others.into_iter().all(Service::allows_games));
     }
 }

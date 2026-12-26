@@ -20,11 +20,12 @@ These need approval with the pull request that adds them.
 | `serde`, `serde_json` | Reading Spotify answers, saved preferences, rankings, plays and exports |
 | `gloo-net` | Requests from the browser |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
-| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files and marks the keys of scrobblers |
+| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files and marks the sessions, links and keys of the Song League |
+| `axum` | Answering requests in the server of the Song League. Approved on 26 December 2026 |
 | `qrcodegen` | QR code for invitations |
 | `reqwest` | Requests from the Linux and Android apps |
-| `tokio` | Waiting for the browser to come back in the apps |
-| `chrono`, `sys-locale`, `getrandom`, `dirs` | Local time, language, random numbers and the settings folder in the apps |
+| `tokio` | Waiting for the browser to come back in the apps, and the server of the Song League |
+| `chrono`, `sys-locale`, `getrandom`, `dirs` | Local time, language, random numbers and the settings folder in the apps. The server of the Song League uses the first and `getrandom` |
 | `webbrowser`, `arboard` | Opening the system browser and the clipboard on Linux |
 | `jni`, `ndk-context` | Clipboard, share menu and back button on Android |
 

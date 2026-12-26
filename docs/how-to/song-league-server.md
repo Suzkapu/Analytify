@@ -1,0 +1,44 @@
+# Run the server of the Song League
+
+It lets friends in by link and receives the plays of their scrobblers. [Architecture](../explanation/architecture.md#the-song-league-is-an-app-of-its-own) explains the rules. It is not online yet, and the app does not use it yet.
+
+## Settings
+
+| Variable | Meaning |
+| --- | --- |
+| `SONG_LEAGUE_DATA` | The file with all data. It is created if it is missing. |
+| `SONG_LEAGUE_LISTEN` | Where it listens, by default `127.0.0.1:8090`. |
+| `SONG_LEAGUE_ADDRESS` | The public address, only for `link`. |
+| `TZ` | The time zone of the league, such as `Europe/Vienna`. It decides which day a play belongs to. |
+
+## Try it
+
+```sh
+export SONG_LEAGUE_DATA=/tmp/song-league SONG_LEAGUE_ADDRESS=http://localhost:8090
+cargo run --package analytify-song-league-server -- link
+cargo run --package analytify-song-league-server
+```
+
+`link` prints an invitation for the owner. Run it while the server is stopped, because only one program may open the file. If the owner loses their device, the same command lets them in again.
+
+## Before it goes online
+
+- A web server in front of it has to speak HTTPS and pass requests on. Browsers only keep the session over HTTPS. Its logs must not contain the headers `Authorization` and `Cookie`.
+- Run it as a user of its own, with a data file that nobody else can read.
+- Back up the data file. It contains names and what people listened to. It is safe to copy while the server runs, a last line that was cut off is dropped.
+
+## Requests
+
+The app uses `/api/v1`. Changes need `Content-Type: application/json`, so that no other page can send them. A refusal has an `error` with a short name.
+
+| Request | Who | What it does |
+| --- | --- | --- |
+| `POST /invitations/look` | Anyone with a link | Says who invites |
+| `POST /join` | Anyone with a link | Joins and starts a session |
+| `GET /me`, `POST /sign-out` | Member | Own name and state of the scrobbler |
+| `GET /members` | Member | Names of all members |
+| `POST /scrobbler-key`, `DELETE /scrobbler-key` | Member | Makes a new key or removes it |
+| `DELETE /members/{id}` | Member for themselves, owner for others | Deletes a member with all plays |
+| `POST /invitations` | Owner | Makes a link, with `member` for a lost device |
+
+Scrobblers use `POST /1/submit-listens` and `GET /1/validate-token`, as at ListenBrainz. `GET /health` answers `ok`.

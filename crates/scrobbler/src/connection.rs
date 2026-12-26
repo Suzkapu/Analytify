@@ -1,42 +1,5 @@
 use crate::{Delivery, Refused};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
-use std::fmt;
-
-fn hex(bytes: impl AsRef<[u8]>) -> String {
-    let digits = bytes.as_ref().iter().map(|byte| format!("{byte:02x}"));
-    digits.collect()
-}
-
-/// What a scrobbler proves itself with. The secret is shown once and only its mark is saved, so a
-/// stolen database opens nothing.
-pub struct Key {
-    pub secret: String,
-    pub mark: String,
-}
-
-impl Key {
-    /// The bytes have to come from a safe source of chance. They are too long to guess, so the mark
-    /// needs no slow calculation as it would for a password.
-    pub fn new(random: [u8; 32]) -> Self {
-        let secret = hex(random);
-        Self {
-            mark: mark(&secret),
-            secret,
-        }
-    }
-}
-
-impl fmt::Debug for Key {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Key").finish_non_exhaustive()
-    }
-}
-
-/// What a secret is saved and looked up as.
-pub fn mark(secret: &str) -> String {
-    hex(Sha256::digest(secret))
-}
 
 /// The secret in the `Authorization` header.
 pub fn token(header: &str) -> Option<&str> {
