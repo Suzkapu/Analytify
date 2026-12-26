@@ -5,6 +5,8 @@
 .source .cover { width: 5rem; }
 .source .grow > * { display: block; }
 @media (max-width: 34rem) {
+  .sources { gap: 1.1rem; }
+  .source { min-height: 5rem; gap: .5rem; padding: .65rem .75rem; font-size: .9375em; }
   .source:has(.cover) { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-content: start; padding: 0 .75rem .75rem; overflow: hidden; }
   .source .cover { grid-column: 1/-1; width: calc(100% + 1.5rem); margin-inline: -.75rem; border-radius: 0; }
   .source:not(:has(.cover)) { flex-direction: column; align-items: flex-start; }

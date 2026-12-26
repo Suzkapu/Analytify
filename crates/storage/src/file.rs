@@ -2,7 +2,7 @@ use crate::{Change, Engine, StoreError, Task, memory};
 use sha2::{Digest, Sha256};
 use std::{
     cell::RefCell,
-    fs::{self, File, OpenOptions},
+    fs::{self, File, OpenOptions, TryLockError},
     future::ready,
     io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
@@ -111,6 +111,16 @@ fn sync_folder(path: &Path) {
     let _ = path;
 }
 
+/// Rust can't lock files on Android. There the app has one process with one window, and its folder is
+/// closed to all others.
+fn is_ours(lock: Result<(), TryLockError>, alone: bool) -> bool {
+    match lock {
+        Ok(()) => true,
+        Err(TryLockError::Error(error)) => alone && error.kind() == std::io::ErrorKind::Unsupported,
+        Err(TryLockError::WouldBlock) => false,
+    }
+}
+
 fn open_locked(path: &Path) -> Result<File, StoreError> {
     let file = OpenOptions::new()
         .read(true)
@@ -120,8 +130,11 @@ fn open_locked(path: &Path) -> Result<File, StoreError> {
         .open(path)
         .map_err(blocked)?;
     // A second window or process must not write in between.
-    file.try_lock().map_err(|_| StoreError::Blocked)?;
-    Ok(file)
+    if is_ours(file.try_lock(), cfg!(target_os = "android")) {
+        Ok(file)
+    } else {
+        Err(StoreError::Blocked)
+    }
 }
 
 impl FileEngine {
@@ -507,6 +520,16 @@ mod tests {
         let length = engine.0.borrow().length;
         now(engine.erase()).unwrap();
         assert_eq!(engine.0.borrow().length, length);
+    }
+
+    #[test]
+    fn only_an_app_that_is_alone_works_without_locks() {
+        use std::io::ErrorKind::{PermissionDenied, Unsupported};
+        let failed = |kind: std::io::ErrorKind| Err(TryLockError::Error(kind.into()));
+        assert!(is_ours(failed(Unsupported), true));
+        assert!(!is_ours(failed(Unsupported), false));
+        assert!(!is_ours(failed(PermissionDenied), true));
+        assert!(!is_ours(Err(TryLockError::WouldBlock), true));
     }
 
     #[test]

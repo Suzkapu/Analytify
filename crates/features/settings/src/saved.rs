@@ -1,6 +1,6 @@
 use crate::screen::Section;
 use analytify_platform::FileSaved;
-use analytify_ui::{Confirm, Language, use_ui};
+use analytify_ui::{Confirm, FileField, Language, use_ui};
 use dioxus::prelude::*;
 use std::pin::Pin;
 
@@ -119,37 +119,6 @@ fn imported(result: Result<Added, SavedProblem>, l: Language) -> String {
     }
 }
 
-#[component]
-fn ImportField(saved: SavedData, busy: Signal<bool>, ondone: EventHandler<()>) -> Element {
-    let ui = use_ui();
-    rsx! {
-        label { class: "stack",
-            {ui.language().t("Gesicherte Datei zurückholen", "Bring back an exported file")}
-            input {
-                r#type: "file",
-                accept: ".json,application/json",
-                disabled: busy(),
-                onchange: move |event| {
-                    let saved = saved.clone();
-                    busy.set(true);
-                    async move {
-                        if let Some(file) = event.files().into_iter().next() {
-                            let result = match file.read_string().await {
-                                Ok(text) => saved.import.call(text).await,
-                                // A file that is not text cannot be an export.
-                                Err(_) => Err(SavedProblem::Damaged),
-                            };
-                            ui.say(imported(result, ui.language()));
-                        }
-                        busy.set(false);
-                        ondone.call(());
-                    }
-                },
-            }
-        }
-    }
-}
-
 /// Take the saved music along, bring it back or delete it.
 #[component]
 pub fn SavedMusic(saved: SavedData) -> Element {
@@ -159,7 +128,7 @@ pub fn SavedMusic(saved: SavedData) -> Element {
     // One thing at a time, also if someone taps twice.
     let mut busy = use_signal(|| false);
     let mut round = use_signal(|| 0);
-    let (export, clearing) = (saved.export, saved.clone());
+    let (export, import, clear) = (saved.export, saved.import, saved.clear);
     rsx! {
         Section {
             title: l.t("Gespeicherte Musik", "Saved music"),
@@ -209,11 +178,26 @@ pub fn SavedMusic(saved: SavedData) -> Element {
             }
             // A browser stays silent if the same file is chosen again, so every import gets a new field.
             for number in [round()] {
-                ImportField {
+                FileField {
                     key: "{number}",
-                    saved: saved.clone(),
-                    busy,
-                    ondone: move |()| round += 1,
+                    id: "import-{number}",
+                    label: l.t("Gesicherte Datei zurückholen", "Bring back an exported file"),
+                    accept: ".json,application/json",
+                    disabled: busy(),
+                    onpick: move |text: Option<String>| {
+                        busy.set(true);
+                        // A file that is not text cannot be an export.
+                        let answer = text.map(|text| import.call(text));
+                        spawn(async move {
+                            let result = match answer {
+                                Some(answer) => answer.await,
+                                None => Err(SavedProblem::Damaged),
+                            };
+                            ui.say(imported(result, l));
+                            busy.set(false);
+                            round += 1;
+                        });
+                    },
                 }
             }
         }
@@ -227,7 +211,7 @@ pub fn SavedMusic(saved: SavedData) -> Element {
                 action: l.t("Löschen", "Delete"),
                 onclose: move |()| confirm.set(false),
                 onconfirm: move |()| {
-                    let answer = clearing.clear.call(());
+                    let answer = clear.call(());
                     busy.set(true);
                     spawn(async move {
                         ui.say(match answer.await {
