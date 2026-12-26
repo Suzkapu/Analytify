@@ -132,12 +132,17 @@ pub fn Wordmark() -> Element {
                 if *flight.peek() != Flight::Waiting {
                     return;
                 }
-                flight.set(match place {
+                match place {
                     Ok(place) if ready && place.width() > 0.0 => {
-                        Flight::To(target(place.min_x(), place.min_y(), place.width()))
+                        let to = target(place.min_x(), place.min_y(), place.width());
+                        flight.set(Flight::To(to));
                     }
-                    _ => Flight::Over,
-                });
+                    // Without a flight no animation ends, so nobody may wait for one.
+                    _ => {
+                        arrival.moving.set(false);
+                        flight.set(Flight::Over);
+                    }
+                }
             },
             dangerous_inner_html: svg,
         }

@@ -191,3 +191,21 @@ fn animations_are_only_reported_while_something_waits_for_one() {
     page.wait("!document.querySelector('.toast')");
     assert!(!hears_animations(&mut page), "after a message");
 }
+
+/// On a slow phone the start is over before the name could take over the A.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_start_without_a_flight_leaves_no_listener_behind() {
+    let mut page = sample(PHONE);
+    page.call("Page.enable", json!({}));
+    // A name without a place on the screen can't take over the A either.
+    page.call(
+        "Page.addScriptToEvaluateOnNewDocument",
+        json!({"source":"new MutationObserver((_,o)=>{if(!document.head) return; o.disconnect();
+            const style=document.createElement('style'); style.textContent='.wordmark{display:none!important}';
+            document.head.append(style)}).observe(document,{childList:true,subtree:true})"}),
+    );
+    page.reload();
+    page.wait("!!document.querySelector('.bottom') && !!document.querySelector('.wordmark') && !document.querySelector('.arriving, .flying')");
+    assert!(!hears_animations(&mut page));
+}
