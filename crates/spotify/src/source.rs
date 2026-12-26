@@ -4,9 +4,9 @@ use crate::{
     session::{self, access_token, may_save},
 };
 use analytify_core::{
-    Account, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, NewPlaylist,
-    Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError,
-    SourceId, Track, ready,
+    Account, Arrived, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource,
+    NewPlaylist, Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking,
+    SourceError, SourceId, Track, ready,
 };
 use analytify_platform as platform;
 use serde::{Deserialize, de::DeserializeOwned};
@@ -199,17 +199,27 @@ impl MusicSource for SpotifySource {
     }
 
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
+        self.playlist_songs_arriving(id, Rc::new(|_| ()))
+    }
+
+    fn playlist_songs_arriving(&self, id: &str, arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
         let url = if id == FAVOURITES {
             format!("{API}/tracks?limit=50")
         } else {
             format!("{}?limit=100", items_address(id))
         };
         Box::pin(async move {
-            let (items, _) = read_pages(url, usize::MAX, read).await?;
-            Ok(items
-                .into_iter()
-                .filter_map(convert::playlist_song)
-                .collect())
+            let mut songs = Vec::new();
+            read_pages(url, usize::MAX, async |url| {
+                let page: Page<convert::PlaylistItemJson> = read(url).await?;
+                let items = vec![(); page.items.len()];
+                songs.extend(page.items.into_iter().filter_map(convert::playlist_song));
+                arrived(&songs);
+                let Page { next, total, .. } = page;
+                Ok(Page { items, next, total })
+            })
+            .await?;
+            Ok(songs)
         })
     }
 

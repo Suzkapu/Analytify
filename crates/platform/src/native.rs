@@ -7,6 +7,7 @@ use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::Duration;
 
 #[cfg(target_os = "android")]
 #[path = "android.rs"]
@@ -139,6 +140,11 @@ pub fn local_moment(timestamp: &str) -> Option<Moment> {
 /// Runs to the end, whatever happens to the page that started it.
 pub fn detach(work: impl Future<Output = ()> + Send + 'static) {
     tokio::spawn(work);
+}
+
+/// Lets this much time pass.
+pub async fn pause(time: Duration) {
+    tokio::time::sleep(time).await;
 }
 
 pub fn millis() -> f64 {

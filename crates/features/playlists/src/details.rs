@@ -1,5 +1,7 @@
 use crate::{
-    Added, Analysis, PlaylistsState, albums, analyse, artists,
+    Added, Analysis, PlaylistsState, albums, analyse,
+    arriving::{Arriving, count, use_arriving},
+    artists,
     content::tracks,
     recently_added,
     state::{Order, STEP, Tab},
@@ -32,10 +34,7 @@ pub fn PlaylistScreen(
     use_hook(|| state.enter(Some(&id)));
     use_effect(move || state.enter(Some(&current())));
     let library = use_load(|| (), |source, ()| source.playlists());
-    let songs = use_load(
-        move || current.read().clone(),
-        |source, id| source.playlist_songs(id),
-    );
+    let Arriving { songs, beginning } = use_arriving(current);
     let can = ui.source.read().capabilities();
 
     let playlist = library
@@ -44,8 +43,9 @@ pub fn PlaylistScreen(
         .as_ref()
         .map(|all| all.iter().find(|p| p.id == id).cloned());
     let filtered = use_memo(move || {
-        let data = songs.data.read();
-        recently_added(data.as_deref().unwrap_or_default(), (state.added)())
+        let (data, beginning) = (songs.data.read(), beginning.read());
+        let songs = data.as_ref().or(beginning.of(&current.read()));
+        recently_added(songs.map_or(&[], Vec::as_slice), (state.added)())
     });
     let Some(playlist) = playlist else {
         return rsx! {
@@ -66,7 +66,10 @@ pub fn PlaylistScreen(
     };
 
     let name = l.playlist(&playlist);
-    let loaded = songs.data.read().as_ref().map(Vec::len);
+    let complete = songs.data.read().as_ref().map(Vec::len);
+    let begun = beginning.read().of(&playlist.id).map(Vec::len);
+    let loaded = complete.or(begun);
+    let count = count(complete, begun, playlist.count.map(|c| c as usize), l);
     let tab = (state.tab)();
     let mut tabs = vec![
         (Tab::Songs, "Songs".to_string()),
@@ -76,7 +79,7 @@ pub fn PlaylistScreen(
     if can.analysis {
         tabs.push((Tab::Analysis, l.t("Analyse", "Analysis").to_string()));
     }
-    let locked = (songs.status)() == Status::Failed(SourceError::Denied);
+    let locked = (songs.status)() == Status::Failed(SourceError::Denied) && loaded.is_none();
     let compared = playlist.clone();
     let shared = playlist.clone();
 
@@ -92,8 +95,8 @@ pub fn PlaylistScreen(
                 h1 { "{name}" }
                 small {
                     {l.owner(&playlist.owner)}
-                    if let Some(count) = loaded.or(playlist.count.map(|c| c as usize)) {
-                        " · {l.songs(count)}"
+                    if let Some(count) = count {
+                        " · {count}"
                     }
                 }
             }
@@ -113,7 +116,8 @@ pub fn PlaylistScreen(
                 SaveCopy {
                     name: name.clone(),
                     from: playlist.id.clone(),
-                    count: filtered.read().0.len(),
+                    // Half a list would look like the whole one in the copy.
+                    count: complete.map_or(0, |_| filtered.read().0.len()),
                     songs: move |()| tracks(&filtered.read().0),
                 }
                 ViewMenu { feature: Feature::Playlists, widths: true }

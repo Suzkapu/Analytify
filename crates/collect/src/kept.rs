@@ -1,6 +1,6 @@
 use crate::window::covered;
 use analytify_core::{
-    Account, Artist, Capabilities, CoverageResult, Date, Moment, MusicSource, NewPlaylist,
+    Account, Arrived, Artist, Capabilities, CoverageResult, Date, Moment, MusicSource, NewPlaylist,
     Obstacle, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, Track,
     is_verified, ready,
 };
@@ -354,6 +354,10 @@ impl MusicSource for KeptSource {
 
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
         self.0.live.playlist_songs(id)
+    }
+
+    fn playlist_songs_arriving(&self, id: &str, arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
+        self.0.live.playlist_songs_arriving(id, arrived)
     }
 
     fn obstacle(&self, song: &Track) -> Option<Obstacle> {

@@ -85,6 +85,9 @@ pub fn ready<T: 'static>(value: Result<T, SourceError>) -> Pending<T> {
     Box::pin(std::future::ready(value))
 }
 
+/// Hears everything that arrived so far, each time there is more.
+pub type Arrived = Rc<dyn Fn(&[PlaylistSong])>;
+
 /// The one boundary between the app and whoever provides the music data.
 pub trait MusicSource {
     fn capabilities(&self) -> Capabilities;
@@ -102,6 +105,11 @@ pub trait MusicSource {
     fn plays(&self) -> Pending<PlayLog>;
     fn playlists(&self) -> Pending<Vec<Playlist>>;
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>>;
+    /// Like `playlist_songs`, for a screen that already shows the beginning of a long list. A source
+    /// that answers all at once has nothing to tell before that.
+    fn playlist_songs_arriving(&self, id: &str, _arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
+        self.playlist_songs(id)
+    }
 
     /// Why this song cannot be put into a new playlist. `None` if it can.
     fn obstacle(&self, _song: &Track) -> Option<Obstacle> {
