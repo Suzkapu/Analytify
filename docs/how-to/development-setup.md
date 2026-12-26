@@ -52,6 +52,8 @@ After a change to the libraries, run `cargo run --package analytify-notices`. It
 | Window, back button, app icon and Android manifest | `apps/client/src/native.rs`, `apps/client/icons`, `apps/client/android` |
 | Requests to Spotify and its sign-in | `crates/spotify` |
 | Plays from a scrobbler | `crates/scrobbler` |
+| Members, invitation links and sessions of the Song League | `crates/members` |
+| Requests to the Song League | `apps/song-league-server`, see [how to run it](song-league-server.md) |
 | Invented data for the sample | `crates/sample` |
 | One page and its rules | `crates/features/<name>` |
 

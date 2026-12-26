@@ -8,5 +8,5 @@ mod delivery;
 mod service;
 mod song;
 
-pub use connection::{Key, answer, mark, token, validated};
+pub use connection::{answer, token, validated};
 pub use delivery::{Delivery, Refused, read};

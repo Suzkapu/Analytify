@@ -59,12 +59,12 @@ pub fn layer_of(folder: &str) -> Option<Layer> {
     }
     Some(match folder {
         "crates/core" => Layer::Core,
-        "crates/storage" | "crates/collect" | "crates/legacy" => Layer::Data,
+        "crates/storage" | "crates/collect" | "crates/legacy" | "crates/members" => Layer::Data,
         "crates/platform" => Layer::Device,
         "crates/spotify" | "crates/scrobbler" | "crates/sample" => Layer::Source,
         "crates/ui" => Layer::Interface,
         "apps/client" | "apps/song-league" => Layer::App,
-        "apps/server" => Layer::Server,
+        "apps/server" | "apps/song-league-server" => Layer::Server,
         _ => return None,
     })
 }
