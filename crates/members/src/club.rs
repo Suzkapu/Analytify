@@ -183,6 +183,11 @@ impl Club {
     /// Everyone in the league by name.
     pub async fn members(&self, session: &str, now: i64) -> Result<Vec<Member>, Problem> {
         self.member(session, now).await?;
+        self.everyone().await
+    }
+
+    /// The same for work that the server does on its own.
+    pub async fn everyone(&self) -> Result<Vec<Member>, Problem> {
         let mut members = Vec::new();
         for (id, _) in self.all::<MemberRecord>(MEMBERS).await? {
             members.extend(self.load(&id).await?);
@@ -381,12 +386,6 @@ impl Club {
         changes.push(Change::Remove(format!("{MEMBERS}{id}")));
         self.engine.commit(changes).await?;
         Ok(self.engine.erase().await?)
-    }
-
-    /// The IDs of everyone, for work that the server does on its own.
-    pub async fn ids(&self) -> Result<Vec<String>, Problem> {
-        let members: Vec<(String, MemberRecord)> = self.all(MEMBERS).await?;
-        Ok(members.into_iter().map(|(id, _)| id).collect())
     }
 
     /// Clears away what has run out. Call it when the server starts and once in a while.

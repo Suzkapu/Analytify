@@ -327,3 +327,49 @@ fn someone_can_check_that_it_runs() {
     let answer = Server::start().send("GET /health", &[], "");
     assert_eq!((answer.code, answer.body.as_str()), (200, "ok"));
 }
+
+#[test]
+fn the_league_travels_with_ranks_but_without_what_else_is_heard() {
+    let server = Server::start();
+    let mira = server.owner();
+    let jon = server.friend(&mira, "Jon");
+    let league = |cookie: &str| server.app("GET /api/v1/league", cookie, json!(null));
+    let pick = |cookie: &str, song: &str| {
+        server.app("POST /api/v1/league/picks", cookie, json!({ "song": song }))
+    };
+    for answer in [league(""), pick("", "mira vale/uferlicht")] {
+        assert_eq!(answer.error(), (401, "signed-out".into()));
+    }
+    server.scrobble(&server.key(&mira), &["Deezer"]);
+    let song = json!({
+        "id": "mira vale/uferlicht", "title": "Uferlicht",
+        "artists": [{ "id": "mira vale", "name": "Mira Vale" }], "album": "",
+    });
+
+    // Nobody else has a list yet, so nothing says whether they know the song.
+    let seen = league(&mira).json();
+    let problem = json!({ "without_ranking": 1 });
+    assert_eq!(seen["songs"], json!([{ "song": song, "problem": problem }]));
+    let refused = pick(&mira, "mira vale/uferlicht");
+    assert_eq!(refused.error(), (409, "not-possible".into()));
+    let unknown = pick(&mira, "made up");
+    assert_eq!(unknown.error(), (404, "unknown".into()));
+    assert_eq!(pick(&mira, "").code, 404);
+    let odd = server.app("POST /api/v1/league/picks", &mira, json!({ "title": 1 }));
+    assert_eq!(odd.error(), (400, "unreadable".into()));
+
+    let seen = league(&jon).json();
+    assert_eq!(seen["name"], "Song League");
+    assert!(seen["zone"].as_str().unwrap().starts_with("UTC"));
+    assert_eq!(seen["today"].as_str().unwrap().len(), 10);
+    assert_eq!((&seen["picks"], &seen["songs"]), (&json!([]), &json!([])));
+    let members = json!([
+        { "name": "Jon", "me": true, "owner": false, "points": 0 },
+        { "name": "Mira", "me": false, "owner": true, "points": 0 },
+    ]);
+    assert_eq!(seen["members"], members);
+    for list in seen["lists"].as_array().unwrap() {
+        assert_eq!((&list["member"], &list["size"]), (&json!(1), &json!(1)));
+        assert_eq!(list["ranks"], json!({}));
+    }
+}

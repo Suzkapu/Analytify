@@ -1,8 +1,10 @@
 use crate::{
-    House, Office,
+    Board, House, Office,
     office::{chance, now},
 };
+use analytify_core::{Moment, Track};
 use analytify_members::{Problem, Secret};
+use analytify_rounds::Rejection;
 use analytify_scrobbler::{token, validated};
 use axum::{
     Json, Router,
@@ -39,6 +41,8 @@ fn routes(office: Office) -> Router {
         .route("/members", get(members))
         .route("/members/{id}", delete(remove))
         .route("/scrobbler-key", post(new_key).delete(remove_key))
+        .route("/league", get(league))
+        .route("/league/picks", post(pick))
         .layer(middleware::from_fn(only_json));
     let scrobbler = Router::new()
         .route("/submit-listens", post(submit).options(preflight))
@@ -267,6 +271,103 @@ fn offset(utc_ms: i64) -> i16 {
     let at = Local.timestamp_millis_opt(utc_ms).single();
     let seconds = at.map_or(0, |at| at.offset().fix().local_minus_utc());
     (seconds / 60) as i16
+}
+
+/// The time on the clock of the server.
+fn here() -> Moment {
+    let now = now();
+    Moment::from_utc(now, offset(now))
+}
+
+fn song(track: &Track) -> Value {
+    let artists = track.artists.iter();
+    let artists = artists.map(|artist| json!({ "id": artist.id, "name": artist.name }));
+    json!({
+        "id": track.id,
+        "title": track.title,
+        "artists": artists.collect::<Vec<_>>(),
+        "album": track.album.title,
+    })
+}
+
+fn problem(rejection: Rejection) -> Value {
+    match rejection {
+        Rejection::TooHigh { rank } => json!({ "rank": rank }),
+        Rejection::TooKnown {
+            missing_from,
+            needed,
+        } => json!({ "missing_from": missing_from, "needed": needed }),
+        Rejection::Unproven { without_ranking } => json!({ "without_ranking": without_ranking }),
+    }
+}
+
+/// Members are named by their place in the list.
+fn describe(board: &Board, now: Moment) -> Value {
+    let Board { league, songs } = board;
+    let members = league.members.iter().map(|member| {
+        json!({
+            "name": member.name,
+            "me": member.is_me,
+            "owner": member.id == league.owner,
+            "points": member.earlier_points,
+        })
+    });
+    let picks = league.picks.iter().map(|pick| {
+        json!({
+            "member": pick.member,
+            "date": pick.date.to_string(),
+            "song": song(&pick.track),
+        })
+    });
+    let lists = league.lists.iter().map(|((member, date), list)| {
+        json!({
+            "member": member,
+            "date": date.to_string(),
+            "size": list.size,
+            "ranks": list.ranks,
+        })
+    });
+    let songs = songs.iter().map(
+        |(track, verdict)| json!({ "song": song(track), "problem": verdict.err().map(problem) }),
+    );
+    json!({
+        "name": league.name,
+        "zone": league.zone,
+        "today": now.date.to_string(),
+        "members": members.collect::<Vec<_>>(),
+        "picks": picks.collect::<Vec<_>>(),
+        "lists": lists.collect::<Vec<_>>(),
+        "songs": songs.collect::<Vec<_>>(),
+    })
+}
+
+async fn league(State(office): State<Office>, headers: HeaderMap) -> Answer {
+    let session = session(&headers);
+    let league = ask(&office, |house| async move {
+        let now = here();
+        Ok(describe(&house.league(&session, now).await?, now))
+    });
+    Ok(Json(league.await?).into_response())
+}
+
+#[derive(Deserialize)]
+struct Picked {
+    song: String,
+}
+
+async fn pick(State(office): State<Office>, headers: HeaderMap, body: Body<Picked>) -> Answer {
+    let Ok(Json(picked)) = body else {
+        return unreadable();
+    };
+    let session = session(&headers);
+    let allowed = ask(&office, |house| async move {
+        house.pick(&session, &picked.song, here()).await
+    });
+    if allowed.await? {
+        Ok(done().into_response())
+    } else {
+        Ok(error(StatusCode::CONFLICT, "not-possible"))
+    }
 }
 
 fn key(headers: &HeaderMap) -> String {

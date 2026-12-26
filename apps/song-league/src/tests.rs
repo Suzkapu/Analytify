@@ -3,11 +3,18 @@
 #[path = "../../client/src/tests/page.rs"]
 mod page;
 
+mod league;
 mod people;
 
-use crate::app::LOOK;
+use crate::{app::LOOK, server::Fault};
 use analytify_ui::Palette;
-use page::open_signed_out as open;
+use page::Node;
+
+/// Opens a page for someone the server does not know.
+fn open(path: &str) -> Node {
+    people::server(vec![("Get /league", Err(Fault::SignedOut))]);
+    page::open_signed_out(path)
+}
 
 #[test]
 fn the_league_opens_at_once_and_says_that_it_is_invented() {

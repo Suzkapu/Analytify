@@ -95,6 +95,7 @@ name = "analytify-league"
 version = "0.0.1"
 dependencies = [
  "analytify-core",
+ "analytify-rounds",
  "analytify-ui",
  "dioxus",
 ]
@@ -154,6 +155,13 @@ dependencies = [
  "analytify-core",
  "analytify-ui",
  "dioxus",
+]
+
+[[package]]
+name = "analytify-rounds"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
 ]
 
 [[package]]
@@ -223,6 +231,7 @@ version = "0.0.1"
 dependencies = [
  "analytify-core",
  "analytify-members",
+ "analytify-rounds",
  "analytify-scrobbler",
  "analytify-storage",
  "axum",

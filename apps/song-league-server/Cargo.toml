@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 analytify-core.workspace = true
 analytify-members.workspace = true
+analytify-rounds.workspace = true
 analytify-scrobbler.workspace = true
 analytify-storage.workspace = true
 axum.workspace = true
