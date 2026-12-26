@@ -58,15 +58,45 @@ async fn present_mark(id: &str) -> Result<Option<String>, SourceError> {
     Ok(read::<Version>(&address).await?.snapshot_id)
 }
 
-/// Spotify answers about at most 50 artists at once, and not at all if one ID is wrong.
-fn artist_addresses(ids: &[String]) -> Vec<String> {
+/// After so many refusals and no answer nobody else is asked for.
+const REFUSALS: usize = 3;
+const ARTISTS: &str = "https://api.spotify.com/v1/artists";
+
+/// Spotify answers about at most 50 artists at once, and not at all if one ID is wrong. It took this
+/// request away from small apps in February 2026 and gave it back in December. Where it is still
+/// refused, asking for one artist after the other has always worked.
+async fn find_artists(
+    ids: &[String],
+    mut group: impl AsyncFnMut(String) -> Result<Vec<Artist>, SourceError>,
+    mut single: impl AsyncFnMut(String) -> Result<Artist, SourceError>,
+) -> Result<Vec<Artist>, SourceError> {
     let real = |id: &&String| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric());
     let ids: Vec<_> = ids.iter().filter(real).map(String::as_str).collect();
-    let address = |ids: &[&str]| {
-        let ids = encode(&ids.join(","));
-        format!("https://api.spotify.com/v1/artists?ids={ids}")
-    };
-    ids.chunks(50).map(address).collect()
+    let mut found = Vec::new();
+    for ids in ids.chunks(50) {
+        match group(format!("{ARTISTS}?ids={}", encode(&ids.join(",")))).await {
+            Err(SourceError::Denied | SourceError::Failed | SourceError::Unreadable) => {}
+            answer => {
+                found.extend(answer?);
+                continue;
+            }
+        }
+        let (before, mut refused) = (found.len(), 0);
+        for id in ids {
+            match single(format!("{ARTISTS}/{id}")).await {
+                // This one is gone, or Spotify refuses all of them.
+                Err(SourceError::Denied) => refused += 1,
+                answer => found.push(answer?),
+            }
+            if found.len() == before && refused == REFUSALS {
+                break;
+            }
+        }
+        if found.len() == before {
+            return Err(SourceError::Denied);
+        }
+    }
+    Ok(found)
 }
 
 /// Spotify makes a playlist public unless it is told not to.
@@ -279,13 +309,11 @@ impl MusicSource for SpotifySource {
     }
 
     fn artists(&self, ids: &[String]) -> Pending<Vec<Artist>> {
-        let addresses = artist_addresses(ids);
+        let ids = ids.to_vec();
         Box::pin(async move {
-            let mut found = Vec::new();
-            for address in addresses {
-                found.extend(convert::artists(read(&address).await?));
-            }
-            Ok(found)
+            let group = async |url: String| read(&url).await.map(convert::artists);
+            let single = async |url: String| read(&url).await.map(convert::artist);
+            find_artists(&ids, group, single).await
         })
     }
 
@@ -453,17 +481,58 @@ mod tests {
         assert!(SpotifySource.capabilities().copies);
     }
 
+    /// Asks for these artists and lists the addresses. Some groups and artists are refused.
+    fn ask(ids: &[String], refuses: fn(&str) -> bool) -> (Vec<String>, Result<usize, SourceError>) {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let answer = |url: String| {
+            let refused = refuses(&url);
+            asked.borrow_mut().push(url);
+            let json = json!({"id": "a1", "name": "Mira Vale"});
+            let artist = convert::artist(serde_json::from_value(json).unwrap());
+            (!refused).then_some(artist).ok_or(SourceError::Denied)
+        };
+        let group = async |url| answer(url).map(|artist| vec![artist]);
+        let single = async |url| answer(url);
+        let found = {
+            let mut work = std::pin::pin!(find_artists(ids, group, single));
+            let mut context = Context::from_waker(Waker::noop());
+            match work.as_mut().poll(&mut context) {
+                Poll::Ready(answer) => answer.map(|found| found.len()),
+                Poll::Pending => panic!("nothing waits here"),
+            }
+        };
+        (asked.into_inner(), found)
+    }
+
     #[test]
     fn artists_are_asked_for_in_groups_and_only_with_real_ids() {
         let ids: Vec<_> = (0..120).map(|n| format!("a{n}")).collect();
-        let addresses = artist_addresses(&ids);
+        let (addresses, _) = ask(&ids, |_| false);
         let lengths = addresses.iter().map(|url| url.split("%2C").count());
         assert_eq!(lengths.collect::<Vec<_>>(), [50, 50, 20]);
         // One ID that Spotify does not know the form of would fail its whole group.
         let mixed = ["b1", "", "Mira Vale", "unverified-x", "b2"].map(String::from);
         let expected = "https://api.spotify.com/v1/artists?ids=b1%2Cb2";
-        assert_eq!(artist_addresses(&mixed), [expected]);
-        assert!(artist_addresses(&mixed[1..4]).is_empty());
+        assert_eq!(ask(&mixed, |_| false), (vec![expected.into()], Ok(1)));
+        assert_eq!(ask(&mixed[1..4], |_| false), (vec![], Ok(0)));
+    }
+
+    #[test]
+    fn artists_come_one_by_one_if_spotify_refuses_groups() {
+        let ids = ["b1", "b2", "b3"].map(String::from);
+        let (asked, found) = ask(&ids, |url| url.contains('?') || url.ends_with("b2"));
+        assert_eq!(found, Ok(2));
+        assert_eq!(asked.len(), 4);
+        assert_eq!(asked[1], "https://api.spotify.com/v1/artists/b1");
+        // Nothing at all is a refusal and not three unknown artists.
+        assert_eq!(ask(&ids, |_| true).1, Err(SourceError::Denied));
+        // Then it stops early, because every question counts.
+        let many: Vec<_> = (0..20).map(|n| format!("a{n}")).collect();
+        let (asked, found) = ask(&many, |_| true);
+        assert_eq!((asked.len(), found), (1 + 3, Err(SourceError::Denied)));
+        // Two unknown artists at the top say nothing about the others.
+        let late = |url: &str| url.contains('?') || url.ends_with("/a0") || url.ends_with("/a1");
+        assert_eq!(ask(&many, late).1, Ok(18));
     }
 
     #[test]
