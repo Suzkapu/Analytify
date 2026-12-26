@@ -117,8 +117,12 @@ fn Accept(link: String, offer: Offer) -> Element {
                         "The others see your name, your picks and how high a recommended song is on your list. They don’t see your other songs.",
                     )} }
                     li { {l.t(
-                        "Plays werden nach 100 Tagen gelöscht, und sofort, wenn du die Liga verlässt.",
-                        "Plays are deleted after 100 days, and at once when you leave the league.",
+                        "Will jemand einen Song empfehlen, der schon bekannt ist, sagt die App das. Sie sagt nicht, bei wem. In einer kleinen Liga lässt sich das manchmal erraten.",
+                        "If someone wants to recommend a song that is already known, the app says so. It doesn’t say by whom. In a small league that can sometimes be guessed.",
+                    )} }
+                    li { {l.t(
+                        "Plays werden nach 100 Tagen gelöscht, und sofort, wenn du die Liga verlässt. In einer Sicherungskopie noch bis zu 7 Tage später.",
+                        "Plays are deleted after 100 days, and at once when you leave the league. A backup copy keeps them for up to 7 more days.",
                     )} }
                 }
                 label { class: "field",

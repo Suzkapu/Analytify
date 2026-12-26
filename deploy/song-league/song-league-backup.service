@@ -1,0 +1,6 @@
+[Unit]
+Description=Copy of the Song League's data
+
+[Service]
+Type=oneshot
+ExecStart=/opt/song-league/backup.sh

@@ -161,7 +161,7 @@ fn one_song_a_week_and_only_one_that_the_others_do_not_know() {
         .map(|(track, verdict)| (track.title.as_str(), *verdict))
         .collect();
     // The song heard last comes first.
-    let known = Err(Rejection::TooHigh { rank: 1 });
+    let known = Err(Rejection::TooHigh);
     assert_eq!(
         songs,
         [

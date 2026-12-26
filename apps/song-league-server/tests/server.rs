@@ -106,8 +106,13 @@ impl Server {
     }
 
     fn scrobble(&self, key: &str, services: &[&str]) -> Answer {
+        self.scrobble_late(key, services, 0)
+    }
+
+    /// Delivers what someone heard days ago.
+    fn scrobble_late(&self, key: &str, services: &[&str], days: u64) -> Answer {
         let now = std::time::SystemTime::now();
-        let now = now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        let now = now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() - days * 86_400;
         let listens = services.iter().enumerate().map(|(index, service)| {
             json!({
                 "listened_at": now - 600 * (index as u64 + 1),
@@ -348,7 +353,7 @@ fn the_league_travels_with_ranks_but_without_what_else_is_heard() {
 
     // Nobody else has a list yet, so nothing says whether they know the song.
     let seen = league(&mira).json();
-    let problem = json!({ "without_ranking": 1 });
+    let problem = json!({ "reason": "unproven", "without_ranking": 1 });
     assert_eq!(seen["songs"], json!([{ "song": song, "problem": problem }]));
     let refused = pick(&mira, "mira vale/uferlicht");
     assert_eq!(refused.error(), (409, "not-possible".into()));
@@ -358,18 +363,26 @@ fn the_league_travels_with_ranks_but_without_what_else_is_heard() {
     let odd = server.app("POST /api/v1/league/picks", &mira, json!({ "title": 1 }));
     assert_eq!(odd.error(), (400, "unreadable".into()));
 
-    let seen = league(&jon).json();
+    // Jon knew it before this round. Mira learns that, but not on which rank it stands.
+    server.scrobble_late(&server.key(&jon), &["Deezer"], 8);
+    let seen = league(&mira).json();
+    assert_eq!(seen["songs"][0]["problem"], json!({ "reason": "too-high" }));
+
+    let lena = server.friend(&mira, "Lena");
+    let seen = league(&lena).json();
     assert_eq!(seen["name"], "Song League");
     assert!(seen["zone"].as_str().unwrap().starts_with("UTC"));
     assert_eq!(seen["today"].as_str().unwrap().len(), 10);
     assert_eq!((&seen["picks"], &seen["songs"]), (&json!([]), &json!([])));
     let members = json!([
-        { "name": "Jon", "me": true, "owner": false, "points": 0 },
+        { "name": "Jon", "me": false, "owner": false, "points": 0 },
+        { "name": "Lena", "me": true, "owner": false, "points": 0 },
         { "name": "Mira", "me": false, "owner": true, "points": 0 },
     ]);
     assert_eq!(seen["members"], members);
     for list in seen["lists"].as_array().unwrap() {
-        assert_eq!((&list["member"], &list["size"]), (&json!(1), &json!(1)));
+        assert_ne!(list["member"], json!(1));
+        assert_eq!(list["size"], json!(1));
         assert_eq!(list["ranks"], json!({}));
     }
 }

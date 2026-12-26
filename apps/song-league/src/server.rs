@@ -213,11 +213,10 @@ pub struct Said {
     pub problem: Option<Reason>,
 }
 
-/// Told apart by the fields.
 #[derive(Clone, PartialEq, Debug, Deserialize)]
-#[serde(untagged)]
+#[serde(tag = "reason", rename_all = "kebab-case")]
 pub enum Reason {
-    TooHigh { rank: usize },
+    TooHigh,
     TooKnown { missing_from: usize, needed: usize },
     Unproven { without_ranking: usize },
 }
