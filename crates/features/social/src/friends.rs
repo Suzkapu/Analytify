@@ -2,7 +2,7 @@ use crate::{Person, SocialState};
 use analytify_core::matches;
 use analytify_ui::{
     Collection, Confirm, Dialog, Feature, Icon, InviteLink, Language, Link, Notice, PageHead,
-    PanelHead, Popover, SearchField, Switch, Symbol, use_ui,
+    PanelHead, Popover, SearchField, Switch, Symbol, open_page, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -248,7 +248,7 @@ fn FriendActions(person: Person, onask: EventHandler<Asking>) -> Element {
                     r#type: "button",
                     onclick: move |_| {
                         state.share_with(&id);
-                        navigator().push(Feature::Sharing.path());
+                        open_page(Feature::Sharing.path());
                     },
                     {l.t("Etwas teilen", "Share something")}
                 }
@@ -327,7 +327,7 @@ fn Question(
                             label: l.t("Freigaben auch beenden", "Also end the shares"),
                             hint: l.t(
                                 "Sonst bleiben sie bestehen, bis du sie unter Freigaben beendest.",
-                                "Otherwise they stay until you end them in Private sharing.",
+                                "Otherwise they stay until you end them under Sharing.",
                             ),
                             checked: end_shares(),
                             onchange: move |on| end_shares.set(on),
@@ -368,7 +368,7 @@ fn Question(
                         onclick: move |_| {
                             onreport.call((person.name.clone(), text()));
                             onclose.call(());
-                            ui.say(l.t("Beispiel: Die Meldung liegt jetzt unter Admin-Einstellungen.", "Sample: the report is now in Administration."));
+                            ui.say(l.t("Beispiel: Die Meldung liegt jetzt unter Admin-Einstellungen.", "Sample: the report is now under Admin settings."));
                         },
                         {l.t("Melden", "Send report")}
                     }

@@ -373,10 +373,24 @@ pub fn Bell(feature: Feature) -> Element {
 
 /// Explains why there is nothing to see and what to do next.
 #[component]
-pub fn Notice(title: String, #[props(default)] text: String, children: Element) -> Element {
+pub fn Notice(
+    title: String,
+    #[props(default)] text: String,
+    /// Stands in place of a whole page and gives it its name.
+    #[props(default)]
+    page: bool,
+    children: Element,
+) -> Element {
     rsx! {
+        if page {
+            TabTitle { text: "{title} · Analytify" }
+        }
         div { class: "notice",
-            strong { "{title}" }
+            if page {
+                h1 { "{title}" }
+            } else {
+                strong { "{title}" }
+            }
             if !text.is_empty() {
                 p { "{text}" }
             }

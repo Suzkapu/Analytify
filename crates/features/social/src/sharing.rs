@@ -1,7 +1,7 @@
 use crate::{Direction, Item, Person, Share, SocialState, Status, Step, friends::Face};
 use analytify_core::{Date, Owner, Period, Playlist};
 use analytify_ui::{
-    Check, Confirm, Cover, Dialog, Feature, Icon, Language, Link, LoadState, Notice, PageHead,
+    Confirm, Cover, Dialog, Feature, Icon, Language, Link, LoadState, Notice, OneOf, PageHead,
     PanelHead, Segmented, Symbol, use_load, use_ui,
 };
 use dioxus::prelude::*;
@@ -166,7 +166,7 @@ pub fn SharingScreen() -> Element {
 
 fn item_name(item: &Item, l: Language) -> String {
     match item {
-        Item::Playlist { name, .. } => format!("Playlist „{name}“"),
+        Item::Playlist { name, .. } => format!("Playlist {}", l.quoted(name)),
         Item::Stats(period) => format!("Stats, {}", l.period(*period)),
     }
 }
@@ -248,8 +248,9 @@ fn PeopleChoice(chosen: Option<String>, onchoose: EventHandler<Person>) -> Eleme
         fieldset {
             legend { {l.t("Mit wem?", "With whom?")} }
             for person in friends {
-                Check {
+                OneOf {
                     key: "{person.id}",
+                    group: "person",
                     checked: chosen.as_ref() == Some(&person.id),
                     onclick: {
                         let person = person.clone();
@@ -320,7 +321,7 @@ fn ShareForm() -> Element {
             }
             fieldset {
                 legend { {l.t("Was?", "What?")} }
-                Check { checked: stats, onclick: move |()| choose(Item::Stats(Period::FourWeeks)),
+                OneOf { group: "item", checked: stats, onclick: move |()| choose(Item::Stats(Period::FourWeeks)),
                     {l.t("Meine Stats", "My stats")}
                     small { {l.t("Gespeicherte Rankings, nie der Verlauf", "Saved rankings, never the history")} }
                 }
@@ -340,8 +341,9 @@ fn ShareForm() -> Element {
                             name: l.playlist(&playlist),
                         };
                         rsx! {
-                            Check {
+                            OneOf {
                                 key: "{playlist.id}",
+                                group: "item",
                                 checked: draft.item.as_ref() == Some(&item),
                                 onclick: move |()| choose(item.clone()),
                                 {l.playlist(&playlist)}
@@ -438,5 +440,22 @@ fn RequestForm() -> Element {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shared_item_is_named_the_way_its_language_does() {
+        let playlist = Item::Playlist {
+            id: "night".into(),
+            name: "Night Drive".into(),
+        };
+        assert_eq!(item_name(&playlist, Language::De), "Playlist „Night Drive“");
+        assert_eq!(item_name(&playlist, Language::En), "Playlist “Night Drive”");
+        let stats = Item::Stats(Period::SixMonths);
+        assert_eq!(item_name(&stats, Language::En), "Stats, 6 months");
     }
 }

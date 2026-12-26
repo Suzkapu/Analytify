@@ -178,12 +178,12 @@ fn headline(
             Language::En => format!("Number {rank}"),
         },
         Some(Movement::Up { from, by }) => match l {
-            Language::De => format!("{by} Plätze hoch, von #{from} auf #{rank}"),
-            Language::En => format!("Up {by} places, from #{from} to #{rank}"),
+            Language::De => format!("{} hoch, von #{from} auf #{rank}", l.places(by)),
+            Language::En => format!("Up {}, from #{from} to #{rank}", l.places(by)),
         },
         Some(Movement::Down { from, by }) => match l {
-            Language::De => format!("{by} Plätze runter, von #{from} auf #{rank}"),
-            Language::En => format!("Down {by} places, from #{from} to #{rank}"),
+            Language::De => format!("{} runter, von #{from} auf #{rank}", l.places(by)),
+            Language::En => format!("Down {}, from #{from} to #{rank}", l.places(by)),
         },
         Some(Movement::Same) => match l {
             Language::De => format!("Unverändert auf #{rank}"),
@@ -228,11 +228,13 @@ mod tests {
         let now = list(&["up", "down", "same", "new"], Completeness::Complete);
         let before = list(&["down", "up", "same"], Completeness::Complete);
         let text = |rank| headline(Language::En, rank, &now, Some(&before));
-        assert_eq!(text(Some(1)), "Up 1 places, from #2 to #1");
-        assert_eq!(text(Some(2)), "Down 1 places, from #1 to #2");
+        assert_eq!(text(Some(1)), "Up 1 place, from #2 to #1");
+        assert_eq!(text(Some(2)), "Down 1 place, from #1 to #2");
         assert_eq!(text(Some(3)), "Unchanged at #3");
         assert_eq!(text(Some(4)), "New at #4");
         assert_eq!(text(None), "Not in this ranking");
+        let german = headline(Language::De, Some(1), &now, Some(&before));
+        assert_eq!(german, "1 Platz hoch, von #2 auf #1");
     }
 
     #[test]

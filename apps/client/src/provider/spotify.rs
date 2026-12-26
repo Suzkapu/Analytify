@@ -5,8 +5,8 @@ use analytify_platform as platform;
 use analytify_spotify::{self as spotify, Access, AuthError, SpotifySource};
 
 pub use spotify::{
-    draft, forget_connection, has_session, redirect_address, resume_sign_in, save_draft,
-    saved_client_id, sign_out, take_answer,
+    draft, forget_connection, has_session, is_client_id, redirect_address, resume_sign_in,
+    save_draft, saved_client_id, sign_out, take_answer,
 };
 
 pub const AVAILABLE: bool = true;
