@@ -55,15 +55,23 @@ mod device {
     }
 }
 
-/// Tests can say that every place is damaged. Deleting one repairs them.
+/// Tests can say that every place is damaged, closed or never answers. Deleting one repairs damage.
 #[cfg(not(any(feature = "native", target_arch = "wasm32")))]
 mod device {
     use super::*;
     use analytify_platform::{self as platform, Store};
 
     pub const DAMAGED: &str = "damaged";
+    pub const CLOSED: &str = "closed";
+    pub const SILENT: &str = "silent";
 
     pub async fn open(_: Place) -> Result<Rc<dyn Engine>, StoreError> {
+        if platform::read(Store::Tab, SILENT).is_some() {
+            std::future::pending::<()>().await;
+        }
+        if platform::read(Store::Tab, CLOSED).is_some() {
+            return Err(StoreError::Blocked);
+        }
         match platform::read(Store::Tab, DAMAGED) {
             Some(line) => Err(StoreError::Damaged(line)),
             None => Ok(Rc::<analytify_storage::MemoryEngine>::default()),

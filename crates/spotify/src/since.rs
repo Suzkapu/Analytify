@@ -77,13 +77,22 @@ pub async fn liked(
     }
 }
 
-/// A playlist with another mark. Most of the time someone added songs at its end. A song that only
-/// moved to another place at the same time is noticed after a week at the latest.
+/// The mark tells whether anything changed. `present` asks for it if nobody knows it yet.
+/// Most of the time someone added songs at the end. A song that only moved to another place at the
+/// same time is noticed after a week at the latest.
 pub async fn playlist(
     known: &Content,
     mark: Option<String>,
+    present: impl AsyncFnOnce() -> Result<Option<String>, SourceError>,
     mut read: impl AsyncFnMut(usize) -> Result<Part, SourceError>,
 ) -> Result<Since, SourceError> {
+    let mark = match mark {
+        Some(mark) => Some(mark),
+        None => present().await?,
+    };
+    if mark.is_some() && mark == known.mark {
+        return Ok(Since::Same);
+    }
     let known = &known.songs;
     if known.is_empty() {
         return Ok(Since::Changed(mark));
@@ -95,8 +104,9 @@ pub async fn playlist(
         let Some(count) = part.count().filter(|count| *count > known.len()) else {
             return Ok(Since::Changed(mark));
         };
+        let nothing_more = part.songs.is_empty();
         end.extend(part.songs);
-        if !begins_with(&end, &known[start..]) {
+        if nothing_more || !begins_with(&end, &known[start..]) {
             return Ok(Since::Changed(mark));
         }
         if start + end.len() >= count {
@@ -202,7 +212,9 @@ mod tests {
             let mut asked = 0;
             let mark = Some("v2".to_string());
             let before = known(before);
-            let since = playlist(&before, mark.clone(), pages(now.clone(), 10, &mut asked));
+            let nobody = async || panic!("the mark is known");
+            let pages = pages(now.clone(), 10, &mut asked);
+            let since = playlist(&before, mark.clone(), nobody, pages);
             let since = at_once(since).unwrap();
             let all = songs(now);
             let state = match &since {
@@ -223,6 +235,9 @@ mod tests {
             read((101..200).chain([1, 2]).collect(), before()),
             ("changed", 1)
         );
+        // Only two in the middle changed places.
+        let moved = [101, 100].into_iter().chain(102..200).collect();
+        assert_eq!(read(moved, before()), ("changed", 1));
         // At the front instead of at the end.
         assert_eq!(
             read([1].into_iter().chain(100..200).collect(), before()),
@@ -246,10 +261,35 @@ mod tests {
         };
         let since = at_once(liked(&known([1, 2]), gaps(Some(2)))).unwrap();
         assert_eq!(since, Since::Changed(None));
-        let since = at_once(playlist(&known([1]), None, gaps(Some(2)))).unwrap();
+        let since = at_once(playlist(
+            &known([1]),
+            None,
+            async || Ok(None),
+            gaps(Some(2)),
+        ))
+        .unwrap();
         assert_eq!(since, Since::Changed(None));
         // Without a number nobody knows whether something is missing.
         let since = at_once(liked(&known([1, 2]), gaps(None))).unwrap();
         assert_eq!(since, Since::Changed(None));
+    }
+
+    #[test]
+    fn an_unknown_mark_is_asked_for_and_none_at_all_proves_nothing() {
+        let ask = |known_mark: Option<&str>, present: Option<&str>| {
+            let mut asked = 0;
+            let known = Content {
+                mark: known_mark.map(String::from),
+                ..known([1])
+            };
+            let present = async || Ok(present.map(String::from));
+            let since = playlist(&known, None, present, pages(vec![1, 2], 10, &mut asked));
+            (at_once(since).unwrap(), asked)
+        };
+        let grown = |mark: Option<&str>| (Since::Grown(mark.map(String::from), songs([1, 2])), 1);
+        assert_eq!(ask(Some("v1"), Some("v1")), (Since::Same, 0));
+        assert_eq!(ask(Some("v1"), Some("v2")), grown(Some("v2")));
+        assert_eq!(ask(None, Some("v2")), grown(Some("v2")));
+        assert_eq!(ask(None, None), grown(None));
     }
 }

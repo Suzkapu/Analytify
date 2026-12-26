@@ -278,7 +278,9 @@ impl Session {
         let cache = self.cache.peek().clone();
         cache.leave();
         // The page with the button is gone before this is done.
-        dioxus::dioxus_core::spawn_forever(async move { cache.finish_leaving().await });
+        dioxus::dioxus_core::spawn_forever(async move {
+            cache.finish_leaving().await;
+        });
     }
 
     /// Ends a sign-in that Spotify no longer accepts. The address stays, so signing in again leads

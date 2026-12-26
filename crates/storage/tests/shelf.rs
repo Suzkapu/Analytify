@@ -176,6 +176,10 @@ fn every_answer_comes_back_as_it_was() {
     ];
     let new = answers.iter().cloned().map(|(q, a)| (q, 1.8e12, a));
     now(open(&place, "me").put(new.collect()));
+    // Thousands of songs would otherwise repeat the same few albums.
+    let texts = now(place.scan("spotify/me/content/".into())).unwrap();
+    assert_eq!(texts[0].1.matches("\"title\":\"Ufer\"").count(), 1);
+    assert_eq!(texts[0].1.matches("\"title\":\"Nacht\"").count(), 1);
 
     let shelf = open(&place, "me");
     let mut questions: Vec<_> = answers.iter().map(|(q, _)| q.clone()).collect();

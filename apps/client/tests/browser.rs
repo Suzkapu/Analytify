@@ -274,7 +274,8 @@ fn two_lists_at_once_renew_the_sign_in_only_once() {
     page.simulate_spotify();
     page.fixtures.denied.clear();
     connect(&mut page, false);
-    page.expect_page("/stats", "Stats");
+    // Nothing may be on its way any more, or that asks for a new key as well.
+    page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
     // An hour later. Spotify takes each key for renewing only once.
     age_sign_in(&mut page);
     page.visit("/playlists/mix");

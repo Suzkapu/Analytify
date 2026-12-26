@@ -241,7 +241,6 @@ fn describe(answer: &Answer) -> AnswerRecord {
 fn play_record(play: &Play) -> PlayRecord {
     PlayRecord {
         at: play.at.into(),
-        song: play.track.id.clone(),
         time: record::time_name(play.time).into(),
         heard_ms: play.heard_ms,
         service: play.service.map(|s| record::service_name(s).into()),

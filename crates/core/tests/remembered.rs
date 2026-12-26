@@ -1,9 +1,9 @@
 //! What was loaded once shows again at once, and only what changed is loaded.
 
 use analytify_core::{
-    Album, Answer, Arrived, Art, Artist, Capabilities, Content, Date, Finding, MusicSource, Owner,
-    Pending, Period, PlayLog, Playlist, PlaylistSong, Putting, Question, Ranking, RecentSource,
-    Shelf, Since, Source, SourceError, Track, ready,
+    Album, Answer, Arrived, Art, Artist, Basis, Capabilities, Completeness, Content, Date, Finding,
+    Moment, MusicSource, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Putting,
+    Question, Ranking, RecentSource, Shelf, Since, Source, SourceError, SourceId, Track, ready,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -47,6 +47,17 @@ fn song(id: &str) -> PlaylistSong {
     }
 }
 
+fn ranking<T>(period: Period, date: Date) -> Ranking<T> {
+    Ranking {
+        period,
+        captured: Moment::new(date, 8, 0),
+        source: SourceId::Sample,
+        completeness: Completeness::Complete,
+        basis: Basis::Reported,
+        entries: vec![],
+    }
+}
+
 /// A source with playlists that the test changes. It writes down what it is asked.
 #[derive(Clone, Default)]
 struct Live {
@@ -83,7 +94,10 @@ impl Live {
 
 impl MusicSource for Live {
     fn capabilities(&self) -> Capabilities {
-        Capabilities::default()
+        Capabilities {
+            playlists: true,
+            ..Default::default()
+        }
     }
     fn today(&self) -> Date {
         Date::new(2026, 5, 14)
@@ -91,16 +105,16 @@ impl MusicSource for Live {
     fn ranking_dates(&self, _: Period) -> Vec<Date> {
         vec![self.today()]
     }
-    fn top_songs(&self, _: Period, _: Date) -> Pending<Ranking<Track>> {
-        ready(Err(SourceError::Unsupported))
+    fn top_songs(&self, period: Period, date: Date) -> Pending<Ranking<Track>> {
+        self.hear(format!("songs of {date}"), ranking(period, date))
     }
-    fn top_artists(&self, _: Period, _: Date) -> Pending<Ranking<Artist>> {
-        ready(Err(SourceError::Unsupported))
+    fn top_artists(&self, period: Period, date: Date) -> Pending<Ranking<Artist>> {
+        self.hear(format!("artists of {date}"), ranking(period, date))
     }
     fn plays(&self) -> Pending<PlayLog> {
         self.hear(
             "plays".into(),
-            PlayLog::new(vec![], vec![], analytify_core::Moment::from_utc(0, 0)),
+            PlayLog::new(vec![], vec![], Moment::from_utc(0, 0)),
         )
     }
     fn playlists(&self) -> Pending<Vec<Playlist>> {
@@ -135,6 +149,17 @@ impl MusicSource for Live {
             Since::Changed(Some(now))
         };
         self.hear(format!("news of {id}"), since)
+    }
+    /// Nobody knows any artist but "a".
+    fn artists(&self, ids: &[String]) -> Pending<Vec<Artist>> {
+        let known = ids.iter().filter(|id| *id == "a").map(|id| Artist {
+            id: id.clone(),
+            name: id.clone(),
+            genres: None,
+            art: Art::default(),
+            url: None,
+        });
+        self.hear(format!("artists {}", ids.join("+")), known.collect())
     }
     fn add_to_playlist(&self, _: &str, _: &[Rc<Track>]) -> Pending<()> {
         self.hear("add".into(), ())
@@ -371,4 +396,55 @@ fn a_playlist_that_is_no_longer_allowed_is_forgotten() {
     assert!(wait(source.playlist_songs("mix")).is_err());
     let known = source.remembered().unwrap();
     assert!(wait(known.playlist_songs("mix")).is_err());
+}
+
+/// The source may have refused only for the moment.
+#[test]
+fn an_unknown_artist_is_asked_for_again_after_a_refresh_or_a_restart() {
+    let (live, device, source) = start();
+    let ids = ["a", "b"].map(String::from);
+    assert_eq!(wait(source.artists(&ids)).unwrap().len(), 1);
+    assert_eq!(live.heard(), "artists a+b");
+    wait(source.artists(&ids)).unwrap();
+    assert_eq!(live.heard(), "");
+    source.refresh();
+    wait(source.artists(&ids)).unwrap();
+    assert_eq!(live.heard(), "artists b");
+    let source = open(&live, &device);
+    assert_eq!(wait(source.artists(&ids)).unwrap().len(), 1);
+    assert_eq!(live.heard(), "artists b");
+}
+
+#[test]
+fn only_the_ranking_of_today_is_remembered() {
+    let (live, _, source) = start();
+    let (today, year) = (source.today(), Period::OneYear);
+    let earlier = today.plus(-1);
+    for _ in 0..2 {
+        for day in [today, earlier] {
+            assert_eq!(wait(source.top_songs(year, day)), Ok(ranking(year, day)));
+            assert_eq!(wait(source.top_artists(year, day)), Ok(ranking(year, day)));
+        }
+    }
+    let asked = live.heard();
+    for (what, times) in [
+        ("songs of 2026-05-14", 1),
+        ("artists of 2026-05-14", 1),
+        ("songs of 2026-05-13", 2),
+        ("artists of 2026-05-13", 2),
+    ] {
+        assert_eq!(asked.matches(what).count(), times, "{what} in {asked}");
+    }
+    let known = source.remembered().unwrap();
+    assert_eq!(wait(known.top_songs(year, today)), Ok(ranking(year, today)));
+    assert_eq!(
+        wait(known.top_artists(year, today)),
+        Ok(ranking(year, today))
+    );
+    assert!(wait(known.top_songs(year, earlier)).is_err());
+    assert!(wait(known.top_artists(year, earlier)).is_err());
+    assert_eq!(live.heard(), "");
+    // Screens that ask it see the same pages and days.
+    assert_eq!(known.capabilities(), live.capabilities());
+    assert_eq!(known.ranking_dates(year), [today]);
 }

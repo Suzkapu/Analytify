@@ -35,14 +35,17 @@ fn items_address(id: &str) -> String {
     format!("https://api.spotify.com/v1/playlists/{}/items", encode(id))
 }
 
+/// The beginning has the same address as when the whole list is read.
+fn part_address(list: &str, limit: usize, from: usize) -> String {
+    match from {
+        0 => format!("{list}?limit={limit}"),
+        from => format!("{list}?limit={limit}&offset={from}"),
+    }
+}
+
 /// A page of a list from this place on, to compare it with what is known.
-async fn part(first: &str, limit: usize, from: usize) -> Result<Part, SourceError> {
-    let address = if from == 0 {
-        format!("{first}?limit={limit}")
-    } else {
-        format!("{first}?limit={limit}&offset={from}")
-    };
-    let page: Page<convert::PlaylistItemJson> = read(&address).await?;
+async fn part(list: &str, limit: usize, from: usize) -> Result<Part, SourceError> {
+    let page: Page<convert::PlaylistItemJson> = read(&part_address(list, limit, from)).await?;
     let songs = page.items.into_iter().filter_map(convert::playlist_song);
     Ok(Part::new(songs.collect(), page.total, from, limit))
 }
@@ -296,15 +299,10 @@ impl MusicSource for SpotifySource {
                 let first = format!("{API}/tracks");
                 return since::liked(&known, async |from| part(&first, 50, from).await).await;
             }
-            let mark = match mark {
-                Some(mark) => Some(mark),
-                None => present_mark(&id).await?,
-            };
-            if mark.is_some() && mark == known.mark {
-                return Ok(Since::Same);
-            }
             let first = items_address(&id);
-            since::playlist(&known, mark, async |from| part(&first, 100, from).await).await
+            let present = async || present_mark(&id).await;
+            let part = async |from| part(&first, 100, from).await;
+            since::playlist(&known, mark, present, part).await
         })
     }
 
@@ -550,5 +548,34 @@ mod tests {
         assert!(can.history);
         assert_eq!(can.storage, analytify_core::StorageRules::default());
         assert_eq!(can.storage.plays, analytify_core::Retention::Denied);
+    }
+
+    #[test]
+    fn a_part_of_a_list_begins_where_the_known_one_ends() {
+        assert_eq!(part_address("a", 50, 0), "a?limit=50");
+        assert_eq!(part_address("a", 100, 95), "a?limit=100&offset=95");
+    }
+
+    /// Liked songs have no mark, so only a playlist can be the same without a question.
+    #[test]
+    fn a_mark_that_is_known_saves_every_question() {
+        let _alone = session::alone();
+        let known = Content {
+            mark: Some("v1".into()),
+            read: 0.0,
+            songs: vec![],
+        };
+        let ask = |id: &str, mark: Option<&str>| {
+            let mut since = SpotifySource.playlist_since(id, &known, mark.map(String::from));
+            match since.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+                Poll::Ready(since) => since,
+                Poll::Pending => panic!("nothing waits here"),
+            }
+        };
+        // Nobody is signed in, so every real question fails.
+        let asked = || Err(SourceError::Reconnect);
+        assert_eq!(ask("mix", Some("v1")), Ok(Since::Same));
+        assert_eq!(ask("mix", None), asked());
+        assert_eq!(ask(FAVOURITES, Some("v1")), asked());
     }
 }

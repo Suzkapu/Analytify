@@ -103,8 +103,10 @@ impl Memory {
         }
         if let Some(shelf) = &self.shelf {
             let at = self.now();
-            let new = new.into_iter().map(|(q, a)| (q, at, a)).collect();
-            shelf.put(new).await;
+            // Someone who is unknown now may only be so for the moment.
+            let known = |(_, answer): &(_, Answer)| *answer != Answer::Artist(None);
+            let new = new.into_iter().filter(known);
+            shelf.put(new.map(|(q, a)| (q, at, a)).collect()).await;
         }
     }
 
@@ -278,9 +280,9 @@ impl MusicSource for RecentSource {
         memory.round.set(memory.round.get() + 1);
         memory.refreshed.set(memory.now());
         memory.arriving.borrow_mut().clear();
-        for (question, (at, _)) in memory.answers.borrow_mut().iter_mut() {
+        for (at, answer) in memory.answers.borrow_mut().values_mut() {
             // Sources count every artist, and pictures hardly ever change.
-            if !matches!(question, Question::Artist(_)) {
+            if !matches!(answer, Answer::Artist(Some(_))) {
                 *at = OUTDATED;
             }
         }
