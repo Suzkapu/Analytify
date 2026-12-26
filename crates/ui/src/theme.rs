@@ -473,6 +473,12 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_brightest_version_keeps_the_tone() {
+        assert_eq!(Rgb::hex(0x1ed760).brightest().css(), "#24ff72");
+        assert_eq!(Rgb::hex(0xffa276).brightest().css(), "#ffa276");
+    }
+
     /// Pale accents looked washed out: white mixed into the green on Ash, grey into the rest on
     /// Light.
     #[test]
