@@ -1,8 +1,8 @@
 use crate::{Person, SocialState};
 use analytify_core::matches;
 use analytify_ui::{
-    Collection, Confirm, Dialog, Feature, Icon, InviteLink, Language, Notice, PageHead, PanelHead,
-    Popover, SearchField, Switch, Symbol, use_ui,
+    Collection, Confirm, Dialog, Feature, Icon, InviteLink, Language, Link, Notice, PageHead,
+    PanelHead, Popover, SearchField, Switch, Symbol, use_ui,
 };
 use dioxus::prelude::*;
 

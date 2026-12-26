@@ -2,10 +2,10 @@
 use crate::support::Browser;
 use serde_json::json;
 
-const PHONE: (u32, u32) = (402, 874);
+pub const PHONE: (u32, u32) = (402, 874);
 const DESKTOP: (u32, u32) = (1320, 944);
 
-fn sample((width, height): (u32, u32)) -> Browser {
+pub fn sample((width, height): (u32, u32)) -> Browser {
     let mut page = Browser::open();
     page.resize(width, height);
     page.click("Try it with sample data");
@@ -13,7 +13,7 @@ fn sample((width, height): (u32, u32)) -> Browser {
     page
 }
 
-fn style(page: &mut Browser, selector: &str, property: &str) -> String {
+pub fn style(page: &mut Browser, selector: &str, property: &str) -> String {
     let value = page.js(&format!(
         "getComputedStyle(document.querySelector({selector:?})).getPropertyValue({property:?})"
     ));
@@ -21,7 +21,7 @@ fn style(page: &mut Browser, selector: &str, property: &str) -> String {
 }
 
 /// Left, top, width and height.
-fn place(page: &mut Browser, selector: &str) -> [f64; 4] {
+pub fn place(page: &mut Browser, selector: &str) -> [f64; 4] {
     let place = page.js(&format!(
         "(r=>[r.x,r.y,r.width,r.height])(document.querySelector({selector:?}).getBoundingClientRect())"
     ));

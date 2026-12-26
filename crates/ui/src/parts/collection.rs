@@ -1,8 +1,10 @@
-use super::{Icon, Symbol};
+use super::{
+    Icon, Symbol,
+    layers::{focus, use_way_back},
+};
 use crate::{Density, Feature, Width, use_lang, use_ui};
 use analytify_core::{Art, Movement};
 use dioxus::prelude::*;
-use std::rc::Rc;
 
 /// The picture of a song, artist or playlist.
 ///
@@ -186,15 +188,13 @@ pub fn Row(
     onclick: EventHandler<()>,
     children: Element,
 ) -> Element {
-    let mut element = use_signal(|| None::<Rc<MountedData>>);
+    let (element, way_back) = use_way_back(active);
     let mut was_active = use_signal(|| active);
     use_effect(use_reactive!(|(active, any_open)| {
         let closed = *was_active.peek() && !active && !any_open;
         was_active.set(active);
-        if closed && let Some(element) = element.peek().clone() {
-            spawn(async move {
-                let _ = element.set_focus(true).await;
-            });
+        if closed {
+            focus(element);
         }
     }));
     rsx! {
@@ -202,8 +202,8 @@ pub fn Row(
             class: "entry",
             r#type: "button",
             "aria-expanded": active,
-            onmounted: move |event| element.set(Some(event.data())),
             onclick: move |_| onclick.call(()),
+            ..way_back,
             {children}
         }
     }

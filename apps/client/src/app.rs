@@ -92,6 +92,7 @@ pub fn App() -> Element {
             class: "app {text} {glass} {motion}",
             lang: ui.language().code(),
             style: theme.css(),
+            ..arrival.listener(),
             Connection {}
             Features {}
             ToastArea {}

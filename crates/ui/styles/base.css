@@ -35,6 +35,10 @@ a { color: var(--accent); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a, select, summary { cursor: pointer; }
 button:disabled { cursor: default; }
+/* No box of the browser over a touched control, it gives way instead. Its name is not text to select,
+   and two quick touches are two touches and not a wish to zoom. */
+.app { -webkit-tap-highlight-color: transparent; }
+button, .button, .destination, summary { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .layer:focus-visible, main:focus-visible { outline: none; }
 .icon { width: 1.35em; height: 1.35em; flex: none; display: block; }

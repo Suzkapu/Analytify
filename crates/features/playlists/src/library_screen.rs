@@ -1,8 +1,8 @@
 use crate::{Arrangement, Ownership, PlaylistsState, Sort, arrange};
 use analytify_core::Playlist;
 use analytify_ui::{
-    Check, Chip, Choice, Collection, Cover, Feature, Icon, Language, LoadState, Notice, PageHead,
-    Popover, RefreshButton, SearchField, Steps, Symbol, shift, use_load, use_ui,
+    Check, Chip, Choice, Collection, Cover, Feature, Icon, Language, Link, LoadState, Notice,
+    PageHead, Popover, RefreshButton, SearchField, Steps, Symbol, shift, use_load, use_ui,
 };
 use dioxus::prelude::*;
 

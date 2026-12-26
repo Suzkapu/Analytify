@@ -4,7 +4,7 @@ use crate::{
     screen::Section,
 };
 use analytify_platform as platform;
-use analytify_ui::{Confirm, Glass, Preferences, Segmented, Switch, TextSize, use_ui};
+use analytify_ui::{Confirm, Glass, Link, Preferences, Segmented, Switch, TextSize, use_ui};
 use dioxus::prelude::*;
 
 #[component]
