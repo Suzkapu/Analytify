@@ -421,6 +421,23 @@ mod tests {
         }
     }
 
+    /// Without a device nothing really waits. The apps do, see their own test.
+    #[cfg(not(feature = "native"))]
+    #[test]
+    fn asking_again_ends_after_three_times() {
+        use std::task::{Context, Poll, Waker};
+        let asked = std::cell::Cell::new(0);
+        let mut work = std::pin::pin!(patiently(async || {
+            asked.set(asked.get() + 1);
+            // Without an end this would go on forever.
+            assert!(asked.get() <= 4, "asked too often");
+            Err::<(), _>(Refusal::from(SourceError::Busy))
+        }));
+        let answer = work.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+        assert_eq!(answer, Poll::Ready(Err(SourceError::Busy)));
+        assert_eq!(asked.get(), 4);
+    }
+
     #[test]
     fn status_codes_lead_to_the_right_next_step() {
         assert_eq!(error_for(401, ""), SourceError::Reconnect);

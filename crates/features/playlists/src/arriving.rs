@@ -79,6 +79,8 @@ mod tests {
         assert_eq!(count(None, None, Some(220)), "220 songs");
         assert_eq!(count(None, Some(50), Some(1220)), "50 of 1,220 songs");
         assert_eq!(count(None, Some(50), None), "50 songs");
+        assert_eq!(count(None, Some(220), Some(220)), "220 songs");
+        assert_eq!(count(None, Some(221), Some(220)), "221 songs");
         // What really arrived counts more than what was announced.
         assert_eq!(count(Some(219), Some(219), Some(220)), "219 songs");
     }
@@ -88,6 +90,7 @@ mod tests {
         let song = || song("x", &["Mira Vale"], "Ufer", 2024, None);
         let beginning = Beginning("a".into(), vec![song(), song()]);
         assert!(!beginning.is_behind("a", 1));
+        assert!(!beginning.is_behind("a", 2));
         assert!(beginning.is_behind("a", 3));
         // Another playlist starts from nothing.
         assert!(beginning.is_behind("b", 1));
