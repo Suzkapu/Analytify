@@ -8,6 +8,7 @@ mod file;
 mod icon;
 mod invite;
 mod layers;
+mod link;
 mod page;
 mod turn;
 
@@ -21,6 +22,7 @@ pub use file::FileField;
 pub use icon::{Icon, Symbol};
 pub use invite::InviteLink;
 pub use layers::{Confirm, Dialog, Popover, ToastArea};
+pub use link::Link;
 pub use page::{
     Arrival, Bell, LoadState, NoSettings, Notice, PageHead, PanelHead, RefreshButton, SettingsLink,
     TabTitle, ViewMenu, Wordmark, highlight_label, per_row_label,

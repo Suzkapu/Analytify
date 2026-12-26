@@ -477,8 +477,9 @@ fn a_page_opens_without_a_question_for_every_entry_and_menu() {
     assert!(entries >= 20, "only {entries} entries");
     assert_eq!(stats.listeners("button.entry", "onclick"), entries);
     for path in ["/stats", "/history", "/playlists", "/friends", "/settings"] {
-        let asking = page::open(path).listeners("main *", "onmounted");
-        assert_eq!(asking, 0, "{path}");
+        // Only the name at the top asks for its place, once at the start.
+        let asking = page::open(path).listeners("*", "onmounted");
+        assert_eq!(asking, 1, "{path}");
     }
 }
 

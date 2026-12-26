@@ -1,8 +1,8 @@
 use crate::{Direction, Item, Person, Share, SocialState, Status, Step, friends::Face};
 use analytify_core::{Date, Owner, Period, Playlist};
 use analytify_ui::{
-    Check, Confirm, Cover, Dialog, Feature, Icon, Language, LoadState, Notice, PageHead, PanelHead,
-    Segmented, Symbol, use_load, use_ui,
+    Check, Confirm, Cover, Dialog, Feature, Icon, Language, Link, LoadState, Notice, PageHead,
+    PanelHead, Segmented, Symbol, use_load, use_ui,
 };
 use dioxus::prelude::*;
 

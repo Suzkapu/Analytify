@@ -1,7 +1,7 @@
 use crate::agreement::{accept, is_accepted};
 use analytify_platform as platform;
 use analytify_settings::AppearancePanel;
-use analytify_ui::{Dialog, Icon, Language, Symbol, TabTitle, Wordmark, use_ui};
+use analytify_ui::{Dialog, Icon, Language, Link, Symbol, TabTitle, Wordmark, use_ui};
 use dioxus::prelude::*;
 
 /// Why the last attempt to sign in did not work.
