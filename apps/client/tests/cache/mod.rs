@@ -31,7 +31,7 @@ fn open() -> Browser {
     page
 }
 
-const SETTLED: &str = "!!document.querySelector('.playlist-head') && !document.querySelector('main [role=status].note, main .notice')";
+pub const SETTLED: &str = "!!document.querySelector('.playlist-head') && !document.querySelector('main [role=status].note, main .notice')";
 
 fn head(text: &str) -> String {
     format!("document.querySelector('.playlist-head')?.innerText.includes('{text}')")

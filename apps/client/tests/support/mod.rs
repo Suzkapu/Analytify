@@ -155,17 +155,17 @@ impl Browser {
             "Runtime.evaluate",
             json!({"expression":expr,"returnByValue":true,"awaitPromise":true}),
         )?;
-        assert!(
-            result["exceptionDetails"].is_null(),
-            "DOM probe failed: {expr}"
-        );
+        if !result["exceptionDetails"].is_null() {
+            return Err(result["exceptionDetails"]["exception"]["description"].take());
+        }
         Ok(result["result"]["value"].take())
     }
 
     pub fn wait(&mut self, expr: &str) {
         let start = Instant::now();
         loop {
-            // Chrome drops a question when another page takes over. The new page gets it again.
+            // Chrome drops a question when another page takes over, and right after that the new page
+            // may still lack the element in question. It gets the question again.
             let answer = self.look(expr);
             if answer == Ok(Value::Bool(true)) {
                 return;
