@@ -58,7 +58,7 @@ install -m 0755 "$here/link.sh" "$here/backup.sh" "$home/"
 mkdir -p "$root/etc/systemd/system"
 install -m 0644 "$here"/song-league*.service "$here"/song-league*.timer "$root/etc/systemd/system/"
 systemctl daemon-reload
-systemctl enable song-league.service song-league-backup.timer
+systemctl enable --quiet song-league.service song-league-backup.timer
 systemctl start song-league-backup.timer
 
 answers() {
@@ -77,7 +77,11 @@ if ! answers; then
     systemctl restart song-league.service
     echo "The new version does not answer. The one before is back." >&2
   else
-    echo "The server does not answer. Look at: journalctl -u song-league" >&2
+    # Otherwise systemd would try again every few seconds.
+    systemctl disable --quiet --now song-league.service song-league-backup.timer
+    # What never worked is no version to go back to.
+    rm -f "$home/server"
+    echo "The server does not answer and is switched off again. Look at: journalctl -u song-league" >&2
   fi
   exit 1
 fi
@@ -87,11 +91,11 @@ enabled=$root/etc/nginx/sites-enabled/song-league
 if [[ ! -e "$site" ]]; then
   sed "s/ADDRESS/$address/; s/LISTEN/$listen/" "$here/nginx.conf" > "$site"
   ln -sfn ../sites-available/song-league "$enabled"
-  if ! nginx -t; then
+  if ! nginx -t 2>/dev/null; then
     rm -f "$enabled" "$site"
     echo "nginx does not accept the new address. Its other websites stay as they were." >&2
     exit 1
   fi
   systemctl reload nginx
 fi
-echo "The Song League runs. Next: HTTPS for $address, then $home/link.sh for your invitation."
+echo "The Song League runs on this server."
