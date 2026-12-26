@@ -4,6 +4,7 @@ mod collection;
 mod controls;
 mod copy;
 mod dots;
+mod file;
 mod icon;
 mod invite;
 mod layers;
@@ -16,6 +17,7 @@ pub use collection::{Collection, Cover, Flame, MovementBadge, Row, SearchField, 
 pub use controls::{Check, Chip, Choice, Segmented, Steps, Switch};
 pub use copy::{CopyArea, SaveCopy};
 pub use dots::Dots;
+pub use file::FileField;
 pub use icon::{Icon, Symbol};
 pub use invite::InviteLink;
 pub use layers::{Confirm, Dialog, Popover, ToastArea};
