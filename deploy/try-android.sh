@@ -142,28 +142,31 @@ More|Song League"
 }
 # A page starts at its top, wherever the one before was left, and Back finds that place again.
 pages_keep_their_places() {
-  local before after
+  local before after heading
   for _ in 1 2 3; do adb shell input swipe 540 1700 540 700 300; done
   sleep 2
+  before=$(place_of "Uferlicht")
   adb shell input tap $(find_text "History")
-  find_text "Listening history"
+  heading=$(find_text "Listening history" | cut -d' ' -f2)
   sleep 2
   picture top
-  # The heading stands in the upper part of the screen, below the bar.
-  after=$(find_text "Listening history" | cut -d' ' -f2)
-  [ "$after" -gt 200 ]
-  [ "$after" -lt 900 ]
   adb shell input keyevent BACK
-  # Nothing of the start of the page is in sight.
   for _ in $(seq 10); do
     sleep 1
-    before=$(place_of "Leave the sample")
-    [ "$before" -le 100 ] && break
+    after=$(place_of "Uferlicht")
+    [ "$after" = "$before" ] && break
   done
   picture back
-  [ "$before" -le 100 ]
+  echo "The heading stands at $heading, the song at $before before and at $after after going back."
+  # Between the bar at the top and the one at the bottom.
+  [ "$heading" -gt 200 ]
+  [ "$heading" -lt 900 ]
+  [ "$before" -gt 300 ]
+  [ "$before" -lt 2000 ]
+  [ $((after - before)) -ge -8 ]
+  [ $((after - before)) -le 8 ]
 }
-# How far down a text stands. Texts above the screen are missing or have no height.
+# How far down a text stands, or 0 if it is missing.
 place_of() {
   adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true
   adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9-]+,[0-9-]+\]\[[0-9-]+,[0-9-]+\]' \
