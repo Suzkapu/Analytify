@@ -56,3 +56,20 @@ fn liked_songs_show_while_the_rest_still_loads() {
     let copy = "[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Save a copy')).disabled";
     assert_eq!(page.js(copy), true);
 }
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn favourites_carry_a_heart_and_artists_their_picture() {
+    let mut page = open(220, |_| {});
+    page.wait("!!document.querySelector('.playlist-head .cover .heart svg')");
+    page.wait(&head("220 songs"));
+    page.click("Artists");
+    let picture = "document.querySelector('.contents a.cover.round[href=\"https://open.spotify.com/artist/a1\"] img')?.src";
+    page.wait(&format!("{picture} === 'https://i.scdn.co/image/invented'"));
+    // Going back and forth does not cost another question.
+    page.click("Albums");
+    page.wait("document.querySelector('main').innerText.includes('Ufer')");
+    page.click("Artists");
+    page.wait(&format!("{picture} === 'https://i.scdn.co/image/invented'"));
+    assert_eq!(page.fixtures.artists_asked, ["a1"]);
+}

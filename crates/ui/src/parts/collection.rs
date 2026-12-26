@@ -13,12 +13,18 @@ pub fn Cover(
     name: String,
     url: Option<String>,
     #[props(default)] round: bool,
+    /// The favourites. Sources have no picture for them.
+    #[props(default)]
+    heart: bool,
 ) -> Element {
     let l = use_lang();
     let class = if round { "cover round" } else { "cover" };
     let picture = match &art.image {
         Some(image) => rsx! {
             img { src: "{image}", alt: "", loading: "lazy", decoding: "async" }
+        },
+        None if heart => rsx! {
+            span { class: "heart", Symbol { icon: Icon::Heart } }
         },
         None => placeholder(art.seed),
     };
