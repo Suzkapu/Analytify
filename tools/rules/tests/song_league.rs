@@ -19,6 +19,9 @@ case "$(basename "$0")" in
   id) exit 1 ;;
   systemctl) [[ "$1" != is-active || -z "${STOPPED:-}" ]] ;;
   nginx) [[ -z "${BAD_NGINX:-}" ]] ;;
+  certbot) [[ -z "${NO_CERTIFICATE:-}" ]] && echo "ssl_certificate x;" >> "$ROOT/etc/nginx/sites-available/song-league" ;;
+  uname) echo aarch64 ;;
+  sudo) [[ "$1" == -n ]] && "${@:2}" ;;
   curl) ! grep -q "${BROKEN:-nothing}" "$ROOT/opt/song-league/server" ;;
 esac
 "#;
@@ -41,6 +44,9 @@ impl Computer {
             "curl",
             "sleep",
             "runuser",
+            "certbot",
+            "uname",
+            "sudo",
         ] {
             let tool = folder.join("bin").join(tool);
             fs::write(&tool, CALLED).unwrap();
@@ -102,7 +108,7 @@ fn the_first_installation_sets_everything_up() {
     let called = computer.read("called");
     for line in [
         "useradd --system",
-        "systemctl enable song-league.service song-league-backup.timer",
+        "systemctl enable --quiet song-league.service song-league-backup.timer",
         "systemctl restart song-league.service",
         "systemctl reload nginx",
     ] {
@@ -253,4 +259,47 @@ fn a_copy_of_the_data_lasts_a_week() {
         let mode = fs::metadata(&copies[0]).unwrap().permissions().mode();
         assert_eq!(mode & 0o077, 0);
     }
+}
+
+#[test]
+fn https_is_added_once() {
+    let computer = Computer::new("https");
+    let script = Path::new(FILES).join("https.sh");
+    assert!(computer.install("one", FINE).status.success());
+    for _ in 0..2 {
+        let output = computer.run(&script, &[ADDRESS], FINE);
+        assert!(output.status.success(), "{output:?}");
+    }
+    let called = computer.read("called");
+    let asked: Vec<_> = called
+        .lines()
+        .filter(|line| line.starts_with("certbot"))
+        .collect();
+    assert_eq!(asked.len(), 1, "{asked:?}");
+    assert!(asked[0].contains("--domain league.example"), "{asked:?}");
+}
+
+#[test]
+fn a_missing_certificate_is_a_problem() {
+    let computer = Computer::new("no-https");
+    assert!(computer.install("one", FINE).status.success());
+    let script = Path::new(FILES).join("https.sh");
+    let output = computer.run(&script, &[ADDRESS], ("NO_CERTIFICATE", "yes"));
+    assert!(!output.status.success(), "{output:?}");
+    assert!(!output.stderr.is_empty());
+}
+
+/// The logs on GitHub are public.
+#[test]
+fn an_installation_through_github_takes_the_right_program_and_cleans_up() {
+    let computer = Computer::new("github");
+    let package = computer.package("one");
+    fs::remove_file(package.join("server")).unwrap();
+    fs::write(package.join("server-x86_64"), "wrong").unwrap();
+    fs::write(package.join("server-aarch64"), "right").unwrap();
+    let output = computer.run(&package.join("on-server.sh"), &[ADDRESS], FINE);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(computer.read("opt/song-league/server"), "right");
+    assert!(computer.read("called").contains("certbot"));
+    assert!(!package.exists());
 }

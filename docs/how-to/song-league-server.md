@@ -25,12 +25,18 @@ Then start the app with `dx serve --web --package analytify-song-league`. It pas
 
 ## Before it goes online
 
-`deploy/pack-song-league.sh` builds the server and the app into `target/song-league.tar.gz`. The package installs both on a Linux server that runs systemd and nginx, next to its other websites:
+The workflow **Song League** installs the server and the app next to the website, or updates them. It has not run yet.
+
+1. Point the new address at the server of the website.
+2. Start the workflow on `main` with the address. It adds HTTPS with the Certbot of the server. If the address leads elsewhere, nothing changes. If a new version does not answer, the one before comes back.
+3. Run `sudo /opt/song-league/link.sh` on the server and open the invitation it prints. It is for the owner. The workflow does not show it, because its logs are public.
+
+To install it on another server, `deploy/pack-song-league.sh` builds the server and the app into `target/song-league.tar.gz`. The package installs both on a Linux server that runs systemd and nginx, next to its other websites:
 
 1. Point the new address at the server.
 2. Build the package on a system that is not newer than the server and has the same kind of processor. Copy it over and unpack it.
 3. Run `sudo ./install.sh league.example` with the new address in the unpacked folder. For an update run the same command again. If the new version does not answer, the one before comes back.
-4. Add HTTPS for the address the same way as for the other websites, for example with Certbot. The app only works over HTTPS.
+4. Run `sudo ./https.sh league.example`, or add HTTPS for the address in another way. The app only works over HTTPS.
 5. Run `sudo /opt/song-league/link.sh` and open the invitation it prints. It is for the owner.
 
 The settings are in `/etc/song-league.env`. Whoever changes `SONG_LEAGUE_LISTEN` later also has to change it in `/etc/nginx/sites-available/song-league`. A copy of the data is made every day in `/var/backups/song-league` and replaced after a week. It is on the same server, so it does not help if the server is lost. To go back to a copy, stop `song-league.service`, copy the file to `/var/lib/song-league/data`, give it to the user `song-league` and start the service.
