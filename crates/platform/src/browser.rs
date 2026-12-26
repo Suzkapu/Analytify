@@ -277,6 +277,28 @@ pub fn keep_app() {
     }
 }
 
+/// The element that has the keyboard.
+pub struct Focus(Option<web_sys::HtmlElement>);
+
+pub fn focused() -> Focus {
+    let element = window().document().and_then(|page| page.active_element());
+    Focus(element.and_then(|element| element.dyn_into().ok()))
+}
+
+impl Focus {
+    /// Hands the keyboard back once the page is drawn, unless something else has it by then.
+    pub fn restore(self) {
+        detach(async move {
+            pause(Duration::ZERO).await;
+            let now = window().document().and_then(|page| page.active_element());
+            if let (Some(element), true) = (self.0, now.is_none_or(|now| now.tag_name() == "BODY"))
+            {
+                let _ = element.focus();
+            }
+        });
+    }
+}
+
 pub fn is_online() -> bool {
     window().navigator().on_line()
 }
