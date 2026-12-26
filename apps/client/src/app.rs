@@ -39,9 +39,14 @@ pub fn App() -> Element {
     use_hook(|| {
         let mut dark = ui.system_dark;
         platform::on_dark_change(move |now| dark.set(now));
+        let mut returned = ui.returned;
+        platform::on_return(move || returned += 1);
     });
     #[cfg(feature = "native")]
-    crate::native::use_system_dark(ui.system_dark);
+    {
+        crate::native::use_system_dark(ui.system_dark);
+        crate::native::use_return(ui.returned);
+    }
     #[cfg(all(feature = "native", not(feature = "mobile")))]
     crate::native::use_fitting_window();
     #[cfg(feature = "mobile")]

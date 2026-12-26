@@ -14,6 +14,10 @@ pub enum SourceError {
     Denied,
     /// Too many requests. Trying again right away makes it worse.
     Busy,
+    /// The source gives nothing more for a while, often for hours. Trying again does not help.
+    UsedUp,
+    /// The source itself had a problem.
+    Failed,
     /// The person has not allowed this yet. The provider can ask them.
     Permission,
     /// The source does not offer this at all.
@@ -35,6 +39,8 @@ pub struct Account {
 pub enum SourceId {
     Sample,
     Spotify,
+    /// A program that notes what other players play and sends it on.
+    Scrobbler,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -87,6 +93,8 @@ pub trait MusicSource {
         ready(Err(SourceError::Unsupported))
     }
     fn today(&self) -> Date;
+    /// The person asked for the latest data, so nothing may be answered from memory.
+    fn refresh(&self) {}
     /// Days with a complete ranking for this period, oldest first.
     fn ranking_dates(&self, period: Period) -> Vec<Date>;
     fn top_songs(&self, period: Period, date: Date) -> Pending<Ranking<Track>>;

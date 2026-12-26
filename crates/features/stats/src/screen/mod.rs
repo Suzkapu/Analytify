@@ -77,6 +77,8 @@ pub fn StatsScreen(selected: Option<String>, onselect: EventHandler<Option<Strin
     let mut state = use_context::<StatsState>();
     let can = ui.source.read().capabilities();
     let period = (state.period)();
+    // The day may have changed since the last look.
+    let _ = ((ui.returned)(), (state.refresh)());
     let saved = ui.source.read().ranking_dates(period);
     let latest = saved.last().copied();
     let wanted = (state.date)().or(latest);
@@ -127,7 +129,12 @@ pub fn StatsScreen(selected: Option<String>, onselect: EventHandler<Option<Strin
 
     rsx! {
         PageHead { feature: Feature::Stats, note,
-            RefreshButton { onclick: move |()| state.refresh += 1 }
+            RefreshButton {
+                onclick: move |()| {
+                    ui.source.peek().refresh();
+                    state.refresh += 1;
+                },
+            }
         }
         Segmented {
             label: l.t("Kategorie", "Category"),

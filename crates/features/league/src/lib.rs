@@ -10,7 +10,7 @@ mod state;
 mod table;
 
 pub use league::{JoinProblem, League, Member, Pick, Standing};
-pub use listening::{Heard, Listening, Service};
+pub use listening::Listening;
 pub use rules::{
     DayList, Point, Rejection, Score, check, last_scoring_day, places, points, round_start, score,
 };

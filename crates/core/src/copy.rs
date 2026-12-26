@@ -78,7 +78,9 @@ impl PlaylistCopy {
             None => {
                 let answer = source.create_playlist(&self.name).await;
                 let playlist = answer.map_err(|error| match error {
-                    SourceError::Offline | SourceError::Unreadable => CopyProblem::Unclear,
+                    SourceError::Offline | SourceError::Unreadable | SourceError::Failed => {
+                        CopyProblem::Unclear
+                    }
                     error => CopyProblem::Source(error),
                 })?;
                 self.created = Some(playlist.clone());

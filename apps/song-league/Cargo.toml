@@ -19,3 +19,8 @@ dioxus = { workspace = true, features = ["launch"] }
 [features]
 # Chosen by `dx build --web`. Without it `cargo test` runs the logic on any computer.
 web = ["dioxus/web"]
+
+[dev-dependencies]
+analytify-scrobbler.workspace = true
+analytify-storage.workspace = true
+serde_json.workspace = true

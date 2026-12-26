@@ -40,12 +40,14 @@ fn play(track: &Rc<Track>, at: Moment) -> Play {
         at,
         time: PlayTime::Unknown,
         heard_ms: None,
+        service: None,
     }
 }
 
 fn heard(track: &Rc<Track>, at: Moment, ms: u32) -> Play {
     Play {
         heard_ms: Some(ms),
+        service: None,
         ..play(track, at)
     }
 }

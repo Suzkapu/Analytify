@@ -88,6 +88,7 @@ mod tests {
             }),
             time: PlayTime::Unknown,
             heard_ms: None,
+            service: None,
         }
     }
     fn log() -> PlayLog {

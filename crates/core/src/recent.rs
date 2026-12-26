@@ -1,0 +1,151 @@
+//! Answers a few minutes old are good enough for going back and forth between pages. They only live
+//! in memory, as long as the source does.
+
+use crate::{
+    Account, Artist, Capabilities, Date, MusicSource, NewPlaylist, Obstacle, Pending, Period,
+    PlayLog, Playlist, PlaylistSong, Ranking, Source, Track, ready,
+};
+use std::{cell::RefCell, collections::HashMap, hash::Hash, rc::Rc};
+
+/// How long an answer counts as recent, in milliseconds.
+const RECENT: f64 = 5.0 * 60_000.0;
+
+struct Answers<K, T>(Rc<RefCell<Held<K, T>>>);
+
+struct Held<K, T> {
+    answers: HashMap<K, (f64, T)>,
+    /// Goes up when everything is forgotten, so that a late answer does not come back.
+    round: u32,
+}
+
+impl<K, T> Default for Answers<K, T> {
+    fn default() -> Self {
+        let (answers, round) = (HashMap::new(), 0);
+        Self(Rc::new(RefCell::new(Held { answers, round })))
+    }
+}
+
+impl<K: Eq + Hash + 'static, T: Clone + 'static> Answers<K, T> {
+    fn get(&self, clock: fn() -> f64, key: K, load: impl FnOnce() -> Pending<T>) -> Pending<T> {
+        let round = {
+            let held = self.0.borrow();
+            if let Some((at, answer)) = held.answers.get(&key)
+                // A clock that was set back says nothing about the age.
+                && (0.0..RECENT).contains(&(clock() - at))
+            {
+                return ready(Ok(answer.clone()));
+            }
+            held.round
+        };
+        let (held, pending) = (self.0.clone(), load());
+        Box::pin(async move {
+            let answer = pending.await?;
+            let mut held = held.borrow_mut();
+            if held.round == round {
+                held.answers.insert(key, (clock(), answer.clone()));
+            }
+            Ok(answer)
+        })
+    }
+
+    fn forget(&self) {
+        let mut held = self.0.borrow_mut();
+        held.answers.clear();
+        held.round += 1;
+    }
+}
+
+/// Repeats recent answers of another source instead of asking again.
+pub struct RecentSource {
+    live: Source,
+    clock: fn() -> f64,
+    songs: Answers<(Period, Date), Ranking<Track>>,
+    artists: Answers<(Period, Date), Ranking<Artist>>,
+    plays: Answers<(), PlayLog>,
+    playlists: Answers<(), Vec<Playlist>>,
+    contents: Answers<String, Vec<PlaylistSong>>,
+}
+
+impl RecentSource {
+    /// `clock` tells the milliseconds since some fixed moment.
+    pub fn new(live: Source, clock: fn() -> f64) -> Self {
+        Self {
+            live,
+            clock,
+            songs: Answers::default(),
+            artists: Answers::default(),
+            plays: Answers::default(),
+            playlists: Answers::default(),
+            contents: Answers::default(),
+        }
+    }
+}
+
+impl MusicSource for RecentSource {
+    fn capabilities(&self) -> Capabilities {
+        self.live.capabilities()
+    }
+
+    fn account(&self) -> Pending<Account> {
+        self.live.account()
+    }
+
+    fn today(&self) -> Date {
+        self.live.today()
+    }
+
+    fn refresh(&self) {
+        self.live.refresh();
+        self.songs.forget();
+        self.artists.forget();
+        self.plays.forget();
+        self.playlists.forget();
+        self.contents.forget();
+    }
+
+    fn ranking_dates(&self, period: Period) -> Vec<Date> {
+        self.live.ranking_dates(period)
+    }
+
+    fn top_songs(&self, period: Period, date: Date) -> Pending<Ranking<Track>> {
+        let load = || self.live.top_songs(period, date);
+        self.songs.get(self.clock, (period, date), load)
+    }
+
+    fn top_artists(&self, period: Period, date: Date) -> Pending<Ranking<Artist>> {
+        let load = || self.live.top_artists(period, date);
+        self.artists.get(self.clock, (period, date), load)
+    }
+
+    fn plays(&self) -> Pending<PlayLog> {
+        self.plays.get(self.clock, (), || self.live.plays())
+    }
+
+    fn playlists(&self) -> Pending<Vec<Playlist>> {
+        self.playlists.get(self.clock, (), || self.live.playlists())
+    }
+
+    fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
+        let load = || self.live.playlist_songs(id);
+        self.contents.get(self.clock, id.into(), load)
+    }
+
+    fn obstacle(&self, song: &Track) -> Option<Obstacle> {
+        self.live.obstacle(song)
+    }
+
+    fn create_playlist(&self, name: &str) -> Pending<NewPlaylist> {
+        self.playlists.forget();
+        self.live.create_playlist(name)
+    }
+
+    fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
+        self.playlists.forget();
+        self.contents.forget();
+        self.live.add_to_playlist(id, songs)
+    }
+
+    fn playlist_length(&self, id: &str) -> Pending<usize> {
+        self.live.playlist_length(id)
+    }
+}

@@ -163,6 +163,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-scrobbler"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+]
+
+[[package]]
 name = "analytify-settings"
 version = "0.0.1"
 dependencies = [
@@ -189,8 +199,11 @@ dependencies = [
  "analytify-league",
  "analytify-platform",
  "analytify-sample",
+ "analytify-scrobbler",
+ "analytify-storage",
  "analytify-ui",
  "dioxus",
+ "serde_json",
 ]
 
 [[package]]

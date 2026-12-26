@@ -3,7 +3,7 @@
 
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Date, NewPlaylist, Obstacle, Owner, Play, PlayLog, PlayTime,
-    Playlist, PlaylistSong, SourceId, Track, UNVERIFIED, is_verified, isrc,
+    Playlist, PlaylistSong, Service, SourceId, Track, UNVERIFIED, is_verified, isrc,
 };
 use serde::{Deserialize, Deserializer};
 use std::rc::Rc;
@@ -102,7 +102,7 @@ pub struct TrackJson {
 
 #[derive(Deserialize)]
 pub struct PlayJson {
-    track: TrackJson,
+    track: Option<TrackJson>,
     played_at: String,
 }
 
@@ -280,7 +280,7 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
         .enumerate()
         .filter_map(|(index, json)| {
             let id = format!("{batch}-{index}");
-            let mut song = track(json.track);
+            let mut song = track(json.track?);
             if !is_verified(&song.id) {
                 // A title alone cannot identify a recording across deliveries.
                 song.id = format!("{UNVERIFIED}{id}");
@@ -292,6 +292,7 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
                 id,
                 time: PlayTime::Unknown,
                 heard_ms: None,
+                service: Some(Service::Spotify),
             })
         })
         .collect();

@@ -8,9 +8,10 @@ use crate::{
     source::ranked,
 };
 use analytify_core::{
-    Coverage, CoverageResult, Date, Moment, Period, Play, PlayTime, SourceId, Track,
+    Coverage, CoverageResult, Date, Moment, Period, Play, PlayLog, PlayTime, Service, SourceId,
+    Track,
 };
-use analytify_league::{Heard, League, Listening, Service};
+use analytify_league::{League, Listening};
 use std::rc::Rc;
 
 /// The days that the league looks at, and four weeks before them.
@@ -33,7 +34,7 @@ fn service(member: usize, n: u32) -> Option<Service> {
 }
 
 /// Everything someone heard, with the gap in the recording if there is one.
-fn heard(sample: &SampleSource, member: usize) -> (Vec<Heard>, Option<Coverage>) {
+fn heard(sample: &SampleSource, member: usize) -> (Vec<Play>, Option<Coverage>) {
     let at = |back: i32| Moment::new(sample.today.plus(-back), 0, 0);
     let gap = Coverage {
         source: SourceId::Sample,
@@ -54,9 +55,9 @@ fn heard(sample: &SampleSource, member: usize) -> (Vec<Heard>, Option<Coverage>)
             let seed = back as u32 * 100 + n;
             // Favourites come up more often.
             let place = noise(seed, salt + 92).powf(1.8) * f64::from(known);
-            heard.push(Heard {
-                play: play(&songs[place as usize], date, n),
+            heard.push(Play {
                 service: service(member, seed),
+                ..play(&songs[place as usize], date, n)
             });
         }
     }
@@ -66,7 +67,10 @@ fn heard(sample: &SampleSource, member: usize) -> (Vec<Heard>, Option<Coverage>)
 fn listening(sample: &SampleSource, member: usize) -> Listening {
     let (heard, gap) = heard(sample, member);
     let now = Moment::new(sample.today, 12, 24);
-    Listening::new(SourceId::Sample, heard, gap.into_iter().collect(), now)
+    Listening::new(
+        SourceId::Sample,
+        PlayLog::new(heard, gap.into_iter().collect(), now),
+    )
 }
 
 /// Every day begins at seven with one song after the other.
@@ -79,6 +83,7 @@ fn play(track: &Rc<Track>, date: Date, n: u32) -> Play {
         at: Moment::new(date, 7 + minute / 60, minute % 60),
         time: PlayTime::Started,
         heard_ms: None,
+        service: None,
     }
 }
 
@@ -159,7 +164,7 @@ mod tests {
             let (heard, gap) = heard(&sample, member);
             assert_eq!(gap.is_some(), member == GAP);
             for one in &heard {
-                assert!((7 * 60..9 * 60).contains(&one.play.at.minute));
+                assert!((7 * 60..9 * 60).contains(&one.at.minute));
             }
             let mut services: Vec<_> = heard.iter().filter_map(|h| h.service).collect();
             let unknown = heard.len() - services.len();
@@ -181,7 +186,7 @@ mod tests {
         let sample = SampleSource::default();
         let prints = [0, 1, 2, 3, 4].map(|member| {
             let (heard, gap) = heard(&sample, member);
-            let short = |h: &Heard| (h.play.track.id.clone(), h.play.at, h.service);
+            let short = |h: &Play| (h.track.id.clone(), h.at, h.service);
             let all: Vec<_> = heard.iter().map(short).collect();
             Art::from_text(&format!("{all:?} {gap:?}")).seed
         });

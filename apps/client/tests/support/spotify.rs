@@ -14,6 +14,13 @@ pub struct Fixtures {
     /// Everything the app wrote, with the last part of the address.
     pub written: Vec<(String, Value)>,
     may_save: bool,
+    /// How often the app asked for the list of playlists.
+    pub library: usize,
+    /// How often the app asked for a new token without the sign-in page.
+    pub renewed: usize,
+    /// The next renewal waits here until `let_renewal_go`.
+    pub hold_renewal: bool,
+    pub held: Option<Value>,
     /// Spotify no longer accepts the running sign-in.
     ended: bool,
     token: Value,
@@ -65,6 +72,12 @@ impl Browser {
         );
     }
 
+    pub fn let_renewal_go(&mut self) {
+        self.fixtures.hold_renewal = false;
+        let event = self.fixtures.held.take().expect("nobody renews");
+        self.answer(&event);
+    }
+
     /// Spotify refuses everything until the next sign-in.
     pub fn end_spotify_sign_in(&mut self) {
         self.fixtures.ended = true;
@@ -114,6 +127,17 @@ impl Browser {
             let lost = json!({"requestId":id,"errorReason":"ConnectionReset"});
             self.send("Fetch.failRequest", lost);
             return;
+        }
+        if method == "GET" && bare == "https://api.spotify.com/v1/me/playlists" {
+            self.fixtures.library += 1;
+        }
+        let renews = |body: &str| body.contains("grant_type=refresh_token");
+        if request["postData"].as_str().is_some_and(renews) {
+            if self.fixtures.hold_renewal {
+                self.fixtures.held = Some(event.clone());
+                return;
+            }
+            self.fixtures.renewed += 1;
         }
         let fixtures = &self.fixtures;
         let body = match (method, bare) {

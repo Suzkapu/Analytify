@@ -1,5 +1,6 @@
 use analytify_auth::Problem;
-use analytify_core::{Source, SourceError};
+use analytify_core::{RecentSource, Source, SourceError};
+use analytify_platform as platform;
 use analytify_spotify::{self as spotify, Access, AuthError, SpotifySource};
 
 pub use spotify::{
@@ -10,7 +11,8 @@ pub use spotify::{
 pub const AVAILABLE: bool = true;
 
 pub fn source() -> Option<Source> {
-    Some(Source::new(SpotifySource))
+    let live = Source::new(SpotifySource);
+    Some(Source::new(RecentSource::new(live, platform::millis)))
 }
 
 pub async fn sign_in(client: &str) -> Result<Option<String>, Problem> {
@@ -34,7 +36,8 @@ fn problem(error: AuthError) -> Problem {
         AuthError::Storage => Problem::Storage,
         AuthError::Cancelled => Problem::Cancelled,
         AuthError::Source(SourceError::Reconnect) => Problem::Expired,
-        AuthError::Source(SourceError::Busy) => Problem::Busy,
+        AuthError::Source(SourceError::Busy | SourceError::UsedUp) => Problem::Busy,
+        AuthError::Source(SourceError::Failed) => Problem::Failed,
         AuthError::Source(
             SourceError::Denied | SourceError::Permission | SourceError::Unsupported,
         ) => Problem::Denied,

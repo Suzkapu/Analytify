@@ -81,6 +81,7 @@ mod tests {
             at: at(hour),
             time: Default::default(),
             heard_ms: None,
+            service: None,
         };
         PlayLog::new(vec![play], vec![], at(12))
     }
