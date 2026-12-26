@@ -1,7 +1,7 @@
 //! Opening the liked songs, with simulated answers from Spotify.
 
 use crate::support::Browser;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn open(count: usize, prepare: impl FnOnce(&mut Browser)) -> Browser {
     let mut page = Browser::open();
@@ -9,6 +9,14 @@ fn open(count: usize, prepare: impl FnOnce(&mut Browser)) -> Browser {
     page.like_songs(count);
     page.fixtures.denied.clear();
     prepare(&mut page);
+    // Nobody wants to wait for the real time limits here.
+    page.call("Page.enable", json!({}));
+    let hurry =
+        "(wait=>{window.setTimeout=(work,time)=>wait(work,time/20)})(setTimeout.bind(window))";
+    page.call(
+        "Page.addScriptToEvaluateOnNewDocument",
+        json!({ "source": hurry }),
+    );
     crate::connect(&mut page, false);
     page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
     page.click("Playlists");
@@ -55,4 +63,42 @@ fn liked_songs_show_while_the_rest_still_loads() {
     // A copy of half a list would look like the whole one.
     let copy = "[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Save a copy')).disabled";
     assert_eq!(page.js(copy), true);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn coming_back_goes_on_where_the_liked_songs_stopped() {
+    let mut page = open(220, |page| page.fixtures.stuck_at = Some(100));
+    page.wait(&head("100 of 220 songs"));
+    page.click("Settings");
+    page.expect_page("/settings", "Settings");
+    page.js("history.back()");
+    // What had arrived is there again before the next answer.
+    page.wait(&head("100 of 220 songs"));
+    page.let_liked_go();
+    page.click("Artists");
+    page.wait("document.querySelector('.contents')?.innerText.includes('220 songs')");
+    assert_eq!(page.fixtures.liked_asked.len(), 5);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn one_lost_connection_does_not_lose_the_liked_songs() {
+    let mut page = open(220, |page| page.fixtures.dropped = vec![3]);
+    page.click("Artists");
+    page.wait("document.querySelector('.contents')?.innerText.includes('220 songs')");
+    assert_eq!(
+        page.js("document.querySelector('[role=alert]')"),
+        Value::Null
+    );
+    assert_eq!(page.fixtures.liked_asked.len(), 6);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn an_answer_that_never_comes_does_not_load_forever() {
+    let mut page = open(220, |page| page.fixtures.stuck_at = Some(100));
+    page.wait(&head("100 of 220 songs"));
+    page.wait("!!document.querySelector('[role=alert]')");
+    page.wait("document.querySelector('main').innerText.includes('Liked 0')");
 }

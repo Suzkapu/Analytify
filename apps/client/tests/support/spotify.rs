@@ -3,6 +3,9 @@ use super::Browser;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
+/// A picture that Spotify no longer has.
+const GONE: &str = "https://i.scdn.co/image/gone";
+
 #[derive(Default)]
 pub struct Fixtures {
     attempts: usize,
@@ -28,8 +31,11 @@ pub struct Fixtures {
     pub liked_asked: Vec<String>,
     /// Spotify wants a short break before it answers these requests for liked songs.
     pub busy: Vec<usize>,
-    /// The page of liked songs that starts here gets no answer at all.
+    /// The connection drops during these requests for liked songs.
+    pub dropped: Vec<usize>,
+    /// The page of liked songs that starts here gets no answer until `let_liked_go`.
     pub stuck_at: Option<usize>,
+    stuck: Option<Value>,
     /// Spotify no longer accepts the running sign-in.
     ended: bool,
     token: Value,
@@ -71,7 +77,8 @@ impl Browser {
             ),
             profile: encode(json!({"id":"invented-profile","account_id":"acc1"})),
             songs: encode(
-                json!({"items":[{"id":"test-song","name":"Invented Orbit"}],"next":null,"total":1}),
+                json!({"items":[{"id":"test-song","name":"Invented Orbit","album":{"id":"gone","name":"Invented Album",
+                    "images":[{"url":GONE,"width":300}]}}],"next":null,"total":1}),
             ),
             ..Default::default()
         };
@@ -123,6 +130,14 @@ impl Browser {
         self.answer(&event);
     }
 
+    /// The answer that a page of liked songs was waiting for.
+    pub fn let_liked_go(&mut self) {
+        self.fixtures.stuck_at = None;
+        let event = self.fixtures.stuck.take().expect("nobody waits");
+        self.fixtures.liked_asked.pop();
+        self.answer(&event);
+    }
+
     /// Spotify refuses everything until the next sign-in.
     pub fn end_spotify_sign_in(&mut self) {
         self.fixtures.ended = true;
@@ -155,6 +170,11 @@ impl Browser {
             return;
         }
 
+        if url == GONE {
+            let gone = json!({"requestId":id,"responseCode":404});
+            self.send("Fetch.fulfillRequest", gone);
+            return;
+        }
         let method = request["method"].as_str().unwrap();
         let bare = url.split('?').next().unwrap();
         if method == "POST" && bare.starts_with("https://api.spotify.com/") {
@@ -186,6 +206,13 @@ impl Browser {
                 .contains(&self.fixtures.liked_asked.len());
             let stuck = self.fixtures.stuck_at;
             if stuck.is_some_and(|at| url.contains(&format!("offset={at}&"))) {
+                self.fixtures.stuck = Some(event.clone());
+                return;
+            }
+            let count = self.fixtures.liked_asked.len();
+            if self.fixtures.dropped.contains(&count) {
+                let lost = json!({"requestId":id,"errorReason":"ConnectionReset"});
+                self.send("Fetch.failRequest", lost);
                 return;
             }
         }
