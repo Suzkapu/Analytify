@@ -442,3 +442,20 @@ fn RequestForm() -> Element {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shared_item_is_named_the_way_its_language_does() {
+        let playlist = Item::Playlist {
+            id: "night".into(),
+            name: "Night Drive".into(),
+        };
+        assert_eq!(item_name(&playlist, Language::De), "Playlist „Night Drive“");
+        assert_eq!(item_name(&playlist, Language::En), "Playlist “Night Drive”");
+        let stats = Item::Stats(Period::SixMonths);
+        assert_eq!(item_name(&stats, Language::En), "Stats, 6 months");
+    }
+}
