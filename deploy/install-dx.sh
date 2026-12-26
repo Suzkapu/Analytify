@@ -6,6 +6,9 @@ if [ "${RUNNER_OS:-Linux}" = Windows ]; then
   folder=$(cygpath -u "$folder")
   file=dx-x86_64-pc-windows-msvc.zip
   checksum=$DX_SHA256_WINDOWS
+elif [ "$(uname -m)" = aarch64 ]; then
+  file=dx-aarch64-unknown-linux-gnu.tar.gz
+  checksum=$DX_SHA256_ARM64
 else
   file=dx-x86_64-unknown-linux-gnu.tar.gz
   checksum=$DX_SHA256
