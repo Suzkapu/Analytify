@@ -29,6 +29,9 @@ pub struct Fixtures {
     /// The IDs in every question about artists. Spotify counts each ID, so none may repeat.
     pub artists_asked: Vec<String>,
     artist: Value,
+    artists: Value,
+    /// Spotify refuses questions about artists: only those about several at once, or all of them.
+    pub no_artists: Option<bool>,
     /// Spotify wants a short break before it answers these requests for liked songs.
     pub busy: Vec<usize>,
     /// The page of liked songs that starts here gets no answer at all.
@@ -83,10 +86,12 @@ impl Browser {
             json!({"patterns":[{"urlPattern":"https://*"}]}),
         );
         self.like_songs(1);
-        let artist = json!({"artists":[{"id":"a1","name":"Mira Vale","type":"artist","uri":"spotify:artist:a1",
+        let artist = json!({"id":"a1","name":"Mira Vale","type":"artist","uri":"spotify:artist:a1",
             "href":"https://api.spotify.com/v1/artists/a1",
             "external_urls":{"spotify":"https://open.spotify.com/artist/a1"},
-            "images":[{"url":"https://i.scdn.co/image/invented","height":320,"width":320}]}]});
+            "images":[{"url":"https://i.scdn.co/image/invented","height":320,"width":320}]});
+        let artists = json!({ "artists": [artist] });
+        self.fixtures.artists = self.js(&format!("btoa({})", json!(artists.to_string())));
         self.fixtures.artist = self.js(&format!("btoa({})", json!(artist.to_string())));
     }
 
@@ -201,6 +206,10 @@ impl Browser {
             let ids = url.split_once("ids=").unwrap().1;
             self.fixtures.artists_asked.push(ids.into());
         }
+        let no_artists = match self.fixtures.no_artists {
+            Some(all) => bare.ends_with("/v1/artists") || all && bare.contains("/v1/artists/"),
+            None => false,
+        };
         let renews = |body: &str| body.contains("grant_type=refresh_token");
         if request["postData"].as_str().is_some_and(renews) {
             if self.fixtures.hold_renewal {
@@ -224,7 +233,8 @@ impl Browser {
                 .unwrap_or_else(|| panic!("{url} is no page of the liked songs"))
                 .clone(),
             ("GET", "https://api.spotify.com/v1/playlists/mix/items") => fixtures.content.clone(),
-            ("GET", "https://api.spotify.com/v1/artists") => fixtures.artist.clone(),
+            ("GET", "https://api.spotify.com/v1/artists") => fixtures.artists.clone(),
+            ("GET", "https://api.spotify.com/v1/artists/a1") => fixtures.artist.clone(),
             ("GET", "https://api.spotify.com/v1/me") => self.fixtures.profile.clone(),
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
             _ => panic!("Unexpected external request in simulated sign-in"),
@@ -233,6 +243,7 @@ impl Browser {
         let code = match (refused, busy) {
             (true, _) => 401,
             (_, true) => 429,
+            _ if no_artists && method == "GET" => 403,
             _ => 200,
         };
         self.send(

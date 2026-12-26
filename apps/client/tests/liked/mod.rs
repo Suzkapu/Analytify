@@ -18,6 +18,8 @@ fn open(count: usize, prepare: impl FnOnce(&mut Browser)) -> Browser {
     page
 }
 
+const ARTIST_PICTURE: &str = "document.querySelector('.contents a.cover.round[href=\"https://open.spotify.com/artist/a1\"] img')?.src === 'https://i.scdn.co/image/invented'";
+
 fn head(text: &str) -> String {
     format!("document.querySelector('.playlist-head')?.innerText.includes('{text}')")
 }
@@ -64,12 +66,41 @@ fn favourites_carry_a_heart_and_artists_their_picture() {
     page.wait("!!document.querySelector('.playlist-head .cover .heart svg')");
     page.wait(&head("220 songs"));
     page.click("Artists");
-    let picture = "document.querySelector('.contents a.cover.round[href=\"https://open.spotify.com/artist/a1\"] img')?.src";
-    page.wait(&format!("{picture} === 'https://i.scdn.co/image/invented'"));
+    page.wait(ARTIST_PICTURE);
     // Going back and forth does not cost another question.
     page.click("Albums");
     page.wait("document.querySelector('main').innerText.includes('Ufer')");
     page.click("Artists");
-    page.wait(&format!("{picture} === 'https://i.scdn.co/image/invented'"));
+    page.wait(ARTIST_PICTURE);
     assert_eq!(page.fixtures.artists_asked, ["a1"]);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn artist_pictures_do_not_wait_for_the_last_song() {
+    let mut page = open(220, |page| page.fixtures.stuck_at = Some(100));
+    page.wait(&head("100 of 220 songs"));
+    page.click("Artists");
+    page.wait(ARTIST_PICTURE);
+    assert_eq!(page.fixtures.artists_asked, ["a1"]);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn artist_pictures_come_one_by_one_if_groups_are_refused() {
+    let mut page = open(3, |page| page.fixtures.no_artists = Some(false));
+    page.click("Artists");
+    page.wait(ARTIST_PICTURE);
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn missing_artist_pictures_are_explained_and_can_be_asked_for_again() {
+    let mut page = open(3, |page| page.fixtures.no_artists = Some(true));
+    page.click("Artists");
+    page.wait("document.querySelector('.picture-trouble')?.innerText.includes('No access')");
+    page.fixtures.no_artists = None;
+    page.click("Try again");
+    page.wait(ARTIST_PICTURE);
+    page.wait("!document.querySelector('.picture-trouble')");
 }

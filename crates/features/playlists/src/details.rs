@@ -188,7 +188,7 @@ pub fn PlaylistScreen(
                         Songs { filtered }
                     },
                     Tab::Artists => rsx! {
-                        Artists { filtered, settled: (songs.status)() != Status::Loading }
+                        Artists { filtered }
                     },
                     Tab::Albums => rsx! {
                         Albums { filtered }

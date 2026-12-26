@@ -394,7 +394,8 @@ pub fn LoadState<T: 'static>(of: Loaded<T>) -> Element {
     }
 }
 
-pub(super) fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
+/// What went wrong in a few words, and what helps.
+pub fn explain(error: SourceError, l: Language) -> (&'static str, &'static str) {
     match error {
         SourceError::Offline => (
             l.t("Keine Verbindung", "No connection"),
