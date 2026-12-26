@@ -33,24 +33,25 @@ fn a_control_answers_while_the_finger_is_still_down() {
         "Emulation.setTouchEmulationEnabled",
         json!({"enabled":true}),
     );
-    // The browser itself only reacts after the finger has rested or left, which feels slow.
-    page.js(
-        "window.waited=new Promise(done=>addEventListener('pointerdown',e=>{
-        const target=e.target.closest('a,button'), from=performance.now();
-        (function look(){
-            const scale=getComputedStyle(target).scale;
-            if(scale!=='none' && scale!=='1') done(performance.now()-from);
-            else if(performance.now()-from>1000) done(1000);
-            else requestAnimationFrame(look);
-        })();
-    },{capture:true,once:true})); 0",
-    );
+    // The browser itself only reacts after the finger has rested or left, which feels slow. Whether the
+    // control is marked within the touch itself does not depend on the speed of the computer.
+    page.js("window.marked=null; addEventListener('pointerdown',e=>{
+            window.marked=e.target.closest('a,button').hasAttribute('data-pressed');
+        },{capture:true,once:true}); 0");
     let tab = ".bottom .destination:nth-child(2)";
     let at = middle(&mut page, tab);
     touch(&mut page, "touchStart", Some(at));
-    let waited = page.js("window.waited").as_f64().unwrap();
-    assert!(waited < 90.0, "the tab gave way after {waited} ms");
+    page.wait("window.marked!==null");
+    assert_eq!(page.js("window.marked"), true, "marked by the touch itself");
+    page.wait(&gives_way(tab));
+    // The way there is short as well.
+    let time = style(&mut page, tab, "transition-duration");
+    let time = time.trim_end_matches('s').parse::<f64>().unwrap() * 1000.0;
+    assert!(time <= 80.0, "the tab takes {time} ms to give way");
     assert_eq!(page.js("location.pathname"), "/stats", "before it opens");
+    // A slow computer can turn the touch above into a long one, so another one opens the page.
+    touch(&mut page, "touchCancel", None);
+    touch(&mut page, "touchStart", Some(at));
     touch(&mut page, "touchEnd", None);
     page.expect_page("/history", "Listening history");
     page.wait(&format!("!({})", gives_way(tab)));
@@ -65,12 +66,25 @@ fn scrolling_over_a_card_does_not_press_it() {
         json!({"enabled":true}),
     );
     let card = ".ranking .item:nth-child(2) .entry";
+    // The test decides when the moment is over that a finger gets to move first. On a busy computer it
+    // would otherwise be over before the finger has moved.
+    page.js("window.moments=new Map(); {
+            const [start,stop]=[window.setTimeout,window.clearTimeout];
+            let last=0;
+            window.setTimeout=(then,time,...given)=>{
+                if(time!==60) return start(then,time,...given);
+                moments.set(--last,()=>then(...given));
+                return last;
+            };
+            window.clearTimeout=id=>{ moments.delete(id) || stop(id) };
+        }
+        window.pass=()=>{ const due=[...moments.values()]; moments.clear(); due.forEach(then=>then()) };
+        window.scrolls=false; addEventListener('pointercancel',()=>{window.scrolls=true},true); 0");
+    let pressed = format!("document.querySelector({card:?}).hasAttribute('data-pressed')");
     page.js("window.scrollTo(0, 200)");
     let (x, y) = middle(&mut page, card);
-    page.js(&format!(
-        "window.pressed=false; new MutationObserver(()=>{{window.pressed=true}}).observe(document.querySelector({card:?}),{{attributes:true}})"
-    ));
     touch(&mut page, "touchStart", Some((x, y)));
+    page.wait("window.moments.size===1");
     for step in 1..=6 {
         touch(
             &mut page,
@@ -78,15 +92,20 @@ fn scrolling_over_a_card_does_not_press_it() {
             Some((x, y - 25.0 * f64::from(step))),
         );
     }
-    std::thread::sleep(std::time::Duration::from_millis(200));
-    assert_eq!(page.js("window.pressed"), false, "while scrolling");
+    page.wait("window.scrolls");
+    page.js("window.pass()");
+    assert_eq!(page.js(&pressed), false, "while scrolling");
     touch(&mut page, "touchEnd", None);
 
-    // A finger that rests presses it.
+    // A finger that rests presses it, but not before.
     page.js("window.scrollTo(0, 200)");
     page.settle();
     let at = middle(&mut page, card);
     touch(&mut page, "touchStart", Some(at));
+    page.wait("window.moments.size===1");
+    assert_eq!(page.js(&pressed), false, "before the finger has rested");
+    page.js("window.pass()");
+    assert_eq!(page.js(&pressed), true, "once it has rested");
     page.wait(&gives_way(card));
     touch(&mut page, "touchCancel", None);
     page.wait(&format!("!({})", gives_way(card)));
