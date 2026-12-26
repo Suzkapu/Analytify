@@ -215,6 +215,137 @@ fn the_highlight_stretches_on_its_way_to_the_next_tab() {
     assert!(widest > first * 1.3, "stays {widest} wide");
 }
 
+fn touch(page: &mut Browser, event: &str, at: Option<(f64, f64)>) {
+    let points: Vec<_> = at.iter().map(|(x, y)| json!({"x":x,"y":y})).collect();
+    page.call(
+        "Input.dispatchTouchEvent",
+        json!({"type":event,"touchPoints":points}),
+    );
+}
+
+fn middle(page: &mut Browser, selector: &str) -> (f64, f64) {
+    let [left, top, width, height] = place(page, selector);
+    (left + width / 2.0, top + height / 2.0)
+}
+
+/// Whether an element gives way right now.
+fn gives_way(selector: &str) -> String {
+    format!(
+        "(s=>s!=='none' && parseFloat(s)<.995)(getComputedStyle(document.querySelector({selector:?})).scale)"
+    )
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_control_answers_while_the_finger_is_still_down() {
+    let mut page = sample(PHONE);
+    page.call(
+        "Emulation.setTouchEmulationEnabled",
+        json!({"enabled":true}),
+    );
+    // The browser itself only reacts after the finger has rested or left, which feels slow.
+    page.js(
+        "window.waited=new Promise(done=>addEventListener('pointerdown',e=>{
+        const target=e.target.closest('a,button'), from=performance.now();
+        (function look(){
+            const scale=getComputedStyle(target).scale;
+            if(scale!=='none' && scale!=='1') done(performance.now()-from);
+            else if(performance.now()-from>1000) done(1000);
+            else requestAnimationFrame(look);
+        })();
+    },{capture:true,once:true})); 0",
+    );
+    let tab = ".bottom .destination:nth-child(2)";
+    let at = middle(&mut page, tab);
+    touch(&mut page, "touchStart", Some(at));
+    let waited = page.js("window.waited").as_f64().unwrap();
+    assert!(waited < 90.0, "the tab gave way after {waited} ms");
+    assert_eq!(page.js("location.pathname"), "/stats", "before it opens");
+    touch(&mut page, "touchEnd", None);
+    page.expect_page("/history", "Listening history");
+    page.wait(&format!("!({})", gives_way(tab)));
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn scrolling_over_a_card_does_not_press_it() {
+    let mut page = sample(PHONE);
+    page.call(
+        "Emulation.setTouchEmulationEnabled",
+        json!({"enabled":true}),
+    );
+    let card = ".ranking .item:nth-child(2) .entry";
+    page.js("window.scrollTo(0, 200)");
+    let (x, y) = middle(&mut page, card);
+    page.js(&format!(
+        "window.pressed=false; new MutationObserver(()=>{{window.pressed=true}}).observe(document.querySelector({card:?}),{{attributes:true}})"
+    ));
+    touch(&mut page, "touchStart", Some((x, y)));
+    for step in 1..=6 {
+        touch(
+            &mut page,
+            "touchMove",
+            Some((x, y - 25.0 * f64::from(step))),
+        );
+    }
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert_eq!(page.js("window.pressed"), false, "while scrolling");
+    touch(&mut page, "touchEnd", None);
+
+    // A finger that rests presses it.
+    page.js("window.scrollTo(0, 200)");
+    page.settle();
+    let at = middle(&mut page, card);
+    touch(&mut page, "touchStart", Some(at));
+    page.wait(&gives_way(card));
+    touch(&mut page, "touchCancel", None);
+    page.wait(&format!("!({})", gives_way(card)));
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn no_box_flashes_over_a_control_that_is_touched() {
+    let mut page = sample(PHONE);
+    for control in [
+        ".bottom .destination",
+        ".entry",
+        ".top .home",
+        ".search input",
+    ] {
+        let color = style(&mut page, control, "-webkit-tap-highlight-color");
+        assert_eq!(color, "rgba(0, 0, 0, 0)", "{control}");
+    }
+    // A finger that rests on a button must not mark its name like text either.
+    assert_eq!(
+        style(&mut page, ".bottom .destination", "user-select"),
+        "none"
+    );
+    assert_ne!(style(&mut page, ".search input", "user-select"), "none");
+}
+
+/// Milliseconds until the animation of an element is over.
+fn lasts(page: &mut Browser, selector: &str) -> f64 {
+    let time = style(page, selector, "animation-duration");
+    time.trim_end_matches('s').parse::<f64>().unwrap() * 1000.0
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn pages_and_menus_are_there_quickly() {
+    let mut page = sample(PHONE);
+    let time = lasts(&mut page, ".page > *");
+    assert!(time <= 180.0, "a page takes {time} ms");
+    page.click("View");
+    page.wait("!!document.querySelector('.popover')");
+    let time = lasts(&mut page, ".popover");
+    assert!(time <= 320.0, "a sheet takes {time} ms");
+    page.click("Close");
+    page.click("Open menu");
+    page.wait("!!document.querySelector('.menu .dialog')");
+    let time = lasts(&mut page, ".menu .dialog");
+    assert!(time <= 320.0, "the menu takes {time} ms");
+}
+
 const NEAR: &str = "new DOMMatrix(getComputedStyle(document.querySelector('.dots .near')).translate.replace(/^(\\S+).*/,'translate($1)')).e";
 
 #[test]

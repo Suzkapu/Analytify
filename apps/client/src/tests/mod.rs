@@ -451,7 +451,32 @@ fn installed_apps_start_in_the_chosen_colours() {
     assert!(page.find(&look).unwrap() > page.find("--start-page:#1c1c1c").unwrap());
     assert!(look.contains("#f4f4f2"));
     // The apps have no such file, and the page would wait for it.
-    assert!(!page.contains("<script"));
+    assert!(!page.contains("<script src"));
+}
+
+/// The way to the app and back is too long for this, so the page itself answers a finger.
+#[test]
+fn installed_apps_answer_a_touch_in_the_page() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("public/assets");
+    let file = std::fs::read_dir(folder).unwrap().flatten().next().unwrap();
+    let script = std::fs::read_to_string(file.path()).unwrap();
+    assert!(script.contains("pointerdown"));
+    for on_android in [true, false] {
+        let page = crate::installed::page(&Preferences::default(), on_android);
+        let (head, _) = page.split_once("<body>").unwrap();
+        assert!(head.contains(&format!("<script>{script}</script>")));
+    }
+}
+
+/// In the installed apps every element that reports its arrival stops the page for a question to the
+/// app. One for each song made opening a list slow.
+#[test]
+fn a_long_list_opens_without_a_question_for_every_entry() {
+    let page = page::open("/stats");
+    let entries = page.all("button.entry").len();
+    assert!(entries >= 20, "only {entries} entries");
+    assert_eq!(page.listeners("button.entry", "onclick"), entries);
+    assert_eq!(page.listeners("button.entry", "onmounted"), 0);
 }
 
 /// Browsers keep a file from `assets` for good, so other content needs another name.

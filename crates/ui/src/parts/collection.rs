@@ -2,7 +2,7 @@ use super::{Icon, Symbol};
 use crate::{Density, Feature, Width, use_lang, use_ui};
 use analytify_core::{Art, Movement};
 use dioxus::prelude::*;
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 /// The picture of a song, artist or playlist.
 ///
@@ -173,6 +173,15 @@ pub fn Row(
 ) -> Element {
     let mut element = use_signal(|| None::<Rc<MountedData>>);
     let mut was_active = use_signal(|| active);
+    // Only an entry that was opened has to find itself again. In the installed apps this question stops
+    // the page for a moment, and a list has a hundred entries.
+    let was_open = use_hook(|| Rc::new(Cell::new(false)));
+    was_open.set(was_open.get() || active);
+    let find = was_open.get().then(|| {
+        dioxus_elements::events::onmounted(move |event: MountedEvent| {
+            element.set(Some(event.data()));
+        })
+    });
     use_effect(use_reactive!(|(active, any_open)| {
         let closed = *was_active.peek() && !active && !any_open;
         was_active.set(active);
@@ -187,8 +196,8 @@ pub fn Row(
             class: "entry",
             r#type: "button",
             "aria-expanded": active,
-            onmounted: move |event| element.set(Some(event.data())),
             onclick: move |_| onclick.call(()),
+            ..find.into_iter().collect::<Vec<_>>(),
             {children}
         }
     }
