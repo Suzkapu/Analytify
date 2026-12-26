@@ -4,7 +4,7 @@
 mod page;
 mod privacy;
 
-use analytify_ui::{Density, NoSettings, Preferences, SettingsLink};
+use analytify_ui::{Density, NoSettings, PerRow, Preferences, SettingsLink};
 use dioxus::prelude::*;
 use page::{open, open_signed_out, open_with};
 
@@ -178,6 +178,36 @@ fn compact_playlists_are_rows_in_one_panel() {
     let page = open_with("/playlists", compact);
     assert_eq!(page.all(".collection.rows").len(), 1);
     assert_eq!(page.all(".collection.rows .item").len(), 9);
+}
+
+#[test]
+fn the_first_place_stands_out_only_when_it_should() {
+    for density in [Density::Normal, Density::Compact] {
+        for highlight in [true, false] {
+            let page = open_with("/stats", |prefs| {
+                prefs.density = density;
+                prefs.highlight_first = highlight;
+            });
+            let first = page.all(".ranking .item.first").len();
+            assert_eq!(first, usize::from(highlight), "{density:?}");
+            assert!(page.one(".ranking").text().contains("Aurora, Slowly"));
+        }
+    }
+}
+
+#[test]
+fn appearance_offers_cards_in_a_row_and_the_first_place() {
+    let page = open_with("/settings/appearance", |prefs| {
+        prefs.per_row = PerRow::Four;
+    });
+    let group = page.all(".segmented");
+    let group = group
+        .iter()
+        .find(|g| g.get("aria-label") == "Karten pro Zeile am Handy")
+        .expect("a choice of cards in a row");
+    assert_eq!(group.texts("button"), ["Auto", "2", "3", "4", "5"]);
+    let switches = page.texts("button.switch-row");
+    assert!(switches.contains(&"Platz 1 hervorheben Stats".to_string()));
 }
 
 // 05 Friends

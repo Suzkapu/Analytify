@@ -23,6 +23,6 @@ pub use invite::InviteLink;
 pub use layers::{Confirm, Dialog, Popover, ToastArea};
 pub use page::{
     Arrival, Bell, LoadState, NoSettings, Notice, PageHead, PanelHead, RefreshButton, SettingsLink,
-    TabTitle, ViewMenu, Wordmark,
+    TabTitle, ViewMenu, Wordmark, highlight_label, per_row_label,
 };
 pub use turn::use_turn;

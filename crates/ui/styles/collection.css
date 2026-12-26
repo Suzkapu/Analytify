@@ -42,7 +42,17 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 @media (max-width: 34rem) {
   .tiles { --inset: .55rem; gap: 1.4rem; grid-template-columns: repeat(auto-fill, minmax(min(7.75rem, 100%), 1fr)); }
   .tiles .item { font-size: .9375em; }
+  /* The chosen number of cards, or fewer when larger text needs the room. */
+  .tiles.per-row { --space: calc(2.8rem / var(--per-row)); gap: var(--space); grid-template-columns: repeat(auto-fill, minmax(min(max(3.5em, (100% - (var(--per-row) - 1) * var(--space)) / var(--per-row) - .1px), 100%), 1fr)); }
+  .tiles.small-cards { --inset: calc(1.5rem / var(--per-row)); }
+  .tiles.small-cards .item:not(.first) { font-size: max(.75em, 1em - .0625em * var(--per-row)); border-radius: .9rem; }
+  .tiles.small-cards .item:not(.first) small { font-size: .9em; }
+  .tiles.small-cards .item:not(.first) > .cover:not(.round) { border-radius: calc(.9rem - 1px) calc(.9rem - 1px) .2rem .2rem; }
+  .tiles.small-cards .item > .entry, .tiles.small-cards .aside { padding-inline: 0; }
+  /* Long names end after two lines. The open song shows them in full. */
+  .tiles.small-cards .item:not(.first):not(.active) > .entry > :is(strong, small) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
+@media (min-width: 34.01rem) { .phone-only { display: none; } }
 
 .rows { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 .rows .item { display: flex; align-items: center; gap: .85rem; padding: .55rem 0; margin-inline: 1rem; border-bottom: 1px solid var(--divider); }

@@ -1,5 +1,7 @@
 use super::{Icon, Popover, Segmented, Switch, Symbol};
-use crate::{Density, Feature, Language, Layout, Loaded, Status, Width, events, use_lang, use_ui};
+use crate::{
+    Density, Feature, Language, Layout, Loaded, PerRow, Status, Width, events, use_lang, use_ui,
+};
 use analytify_core::SourceError;
 use dioxus::prelude::*;
 use std::pin::Pin;
@@ -222,6 +224,9 @@ fn LayoutChoice(feature: Feature, widths: bool) -> Element {
     let l = ui.language();
     let layout = ui.prefs.read().layout(feature);
     let fallback = density_name(ui.prefs.read().density, l);
+    let row_fallback = ui.prefs.read().per_row.name();
+    let cards = ui.prefs.read().density_of(feature) == Density::Normal;
+    let highlight = ui.prefs.read().highlight_first;
     let mut prefs = ui.prefs;
     let mut save = move |layout: Layout| {
         prefs.write().layouts.insert(feature, layout);
@@ -237,6 +242,26 @@ fn LayoutChoice(feature: Feature, widths: bool) -> Element {
             value: layout.density,
             onchange: move |density| save(Layout { density, ..layout }),
         }
+        if cards {
+            div { class: "stack tight phone-only",
+                h3 { "aria-hidden": "true", {per_row_label(l)} }
+                Segmented {
+                    label: per_row_label(l),
+                    options: std::iter::once((None, format!("{} ({row_fallback})", l.t("Standard", "Default"))))
+                        .chain(PerRow::ALL.into_iter().filter(|n| n.count().is_some()).map(|n| (Some(n), n.name())))
+                        .collect::<Vec<_>>(),
+                    value: layout.per_row,
+                    onchange: move |per_row| save(Layout { per_row, ..layout }),
+                }
+            }
+        }
+        if feature == Feature::Stats {
+            Switch {
+                label: highlight_label(l),
+                checked: highlight,
+                onchange: move |on| prefs.write().highlight_first = on,
+            }
+        }
         if widths {
             Segmented {
                 label: l.t("Breite", "Width"),
@@ -251,6 +276,14 @@ fn LayoutChoice(feature: Feature, widths: bool) -> Element {
             }
         }
     }
+}
+
+pub fn per_row_label(l: Language) -> &'static str {
+    l.t("Karten pro Zeile am Handy", "Cards per row on a phone")
+}
+
+pub fn highlight_label(l: Language) -> &'static str {
+    l.t("Platz 1 hervorheben", "Highlight first place")
 }
 
 fn density_name(density: Density, l: Language) -> &'static str {

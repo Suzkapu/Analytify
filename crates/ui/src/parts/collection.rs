@@ -144,11 +144,19 @@ pub fn Collection(
     let prefs = use_ui().prefs;
     let compact = rows || prefs.read().density_of(feature) == Density::Compact;
     let columns = prefs.read().layout(feature).width == Width::TwoColumns;
+    let per_row = prefs
+        .read()
+        .per_row_of(feature)
+        .count()
+        .filter(|_| !compact);
     rsx! {
         ul {
             class: "collection {class}",
             class: if compact { "rows" } else { "tiles" },
             class: if columns { "columns" },
+            class: if per_row.is_some() { "per-row" },
+            class: if per_row > Some(2) { "small-cards" },
+            style: per_row.map(|count| format!("--per-row:{count}")),
             {children}
         }
     }
