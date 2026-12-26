@@ -25,10 +25,22 @@ Then start the app with `dx serve --web --package analytify-song-league`. It pas
 
 ## Before it goes online
 
+`deploy/pack-song-league.sh` builds the server and the app into `target/song-league.tar.gz`. The package installs both on a Linux server that runs systemd and nginx, next to its other websites:
+
+1. Point the new address at the server.
+2. Build the package on a system that is not newer than the server and has the same kind of processor. Copy it over and unpack it.
+3. Run `sudo ./install.sh league.example` with the new address in the unpacked folder. For an update run the same command again. If the new version does not answer, the one before comes back.
+4. Add HTTPS for the address the same way as for the other websites, for example with Certbot. The app only works over HTTPS.
+5. Run `sudo /opt/song-league/link.sh` and open the invitation it prints. It is for the owner.
+
+The settings are in `/etc/song-league.env`. A copy of the data is made every day in `/var/backups/song-league` and replaced after a week. It is on the same server, so it does not help if the server is lost. To go back to a copy, stop `song-league.service`, copy the file to `/var/lib/song-league/data`, give it to the user `song-league` and start the service.
+
+What the package takes care of:
+
 - A web server in front of it has to speak HTTPS, serve the app and pass `/api/` and `/1/` on. Every other address has to lead to the `index.html` of the app. Browsers only keep the session over HTTPS. Its logs must not contain the headers `Authorization` and `Cookie`.
-- The web server should limit how often one address may ask, because the server itself does not.
+- The web server has to limit how often one address may ask, because the server itself does not.
 - Run it as a user of its own, with a data file that nobody else can read.
-- Back up the data file. It contains names and what people listened to. It is safe to copy while the server runs, a last line that was cut off is dropped.
+- Back up the data file. It contains names and what people listened to. It is safe to copy while the server runs, a last line that was cut off is dropped. Older copies must not be kept, because the page for joining promises that.
 
 ## Requests
 

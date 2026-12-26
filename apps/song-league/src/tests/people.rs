@@ -67,6 +67,10 @@ fn an_invitation_says_who_sent_it_and_what_others_will_see() {
     assert!(text.contains("Die anderen sehen deinen Namen"), "{text}");
     assert!(text.contains("nicht, bei wem"), "{text}");
     assert!(text.contains("nach 100 Tagen"), "{text}");
+    assert!(
+        text.contains("Sicherungskopie noch bis zu 7 Tage"),
+        "{text}"
+    );
     // The league underneath is invented, so it does not belong on this page.
     assert!(page.all(".picks").is_empty() && page.all(".sample-note").is_empty());
     assert_eq!(

@@ -1,0 +1,32 @@
+[Unit]
+Description=Song League
+After=network.target
+
+[Service]
+User=song-league
+EnvironmentFile=/etc/song-league.env
+ExecStart=/opt/song-league/server
+Restart=on-failure
+RestartSec=5
+StateDirectory=song-league
+StateDirectoryMode=0700
+UMask=0077
+# It only talks to nginx on this computer and only writes its own data.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
