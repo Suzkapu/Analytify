@@ -10,6 +10,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use platform::Store;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
+use std::sync::{Arc, Mutex};
 
 const TOKEN: &str = "https://accounts.spotify.com/api/token";
 const SCOPES: &str =
@@ -320,16 +321,30 @@ pub fn forget_connection() {
 /// A token that stays valid for at least another minute.
 pub async fn access_token() -> Result<String, SourceError> {
     static RENEWING: Queue = Queue::new();
-    let mut session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    let session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
     if session.lasts(platform::millis()) {
         return Ok(session.access);
     }
-    let _turn = RENEWING.turn().await;
+    let turn = RENEWING.turn().await;
     // The request before this one may have done it.
-    session = load(SESSION).ok_or(SourceError::Reconnect)?;
+    let session: Session = load(SESSION).ok_or(SourceError::Reconnect)?;
     if session.lasts(platform::millis()) {
         return Ok(session.access);
     }
+    // The old key is void once Spotify answers. So this goes on even if the page that asked is left.
+    let answer = Arc::new(Mutex::new(None));
+    let result = answer.clone();
+    platform::detach(async move {
+        let renewed = renew(session).await;
+        *result.lock().unwrap_or_else(|broken| broken.into_inner()) = Some(renewed);
+        drop(turn);
+    });
+    drop(RENEWING.turn().await);
+    let answer = answer.lock().ok().and_then(|mut answer| answer.take());
+    answer.unwrap_or(Err(SourceError::Offline))
+}
+
+async fn renew(session: Session) -> Result<String, SourceError> {
     let answer = post_form::<TokenAnswer>(
         TOKEN,
         form(&[
@@ -344,8 +359,7 @@ pub async fn access_token() -> Result<String, SourceError> {
     if latest != session {
         return Ok(latest.access);
     }
-    let answer = answer?;
-    let renewed = session.renewed(answer, platform::millis());
+    let renewed = session.renewed(answer?, platform::millis());
     save(SESSION, &renewed).map_err(|_| SourceError::Reconnect)?;
     Ok(renewed.access)
 }
@@ -486,6 +500,21 @@ mod tests {
         assert_eq!(at_once(access_token()), Ok("a".into()));
         platform::remove(Store::Tab, SESSION);
         assert_eq!(at_once(account()), Err(SourceError::Reconnect));
+    }
+
+    /// Without a device nothing answers, like without a connection. With `native` this would really
+    /// ask Spotify.
+    #[cfg(not(feature = "native"))]
+    #[test]
+    fn a_failed_renewal_keeps_the_session_and_can_be_repeated() {
+        let _alone = alone();
+        let old = r#"{"client": "c", "access": "a", "refresh": "r", "expires": 0.0}"#;
+        platform::write(Store::Tab, SESSION, old).unwrap();
+        for _ in 0..2 {
+            assert_eq!(at_once(access_token()), Err(SourceError::Offline));
+            assert!(has_session());
+        }
+        platform::remove(Store::Tab, SESSION);
     }
 
     #[test]

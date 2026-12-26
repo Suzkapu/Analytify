@@ -555,6 +555,31 @@ fn the_cover_of_a_playlist_has_one_size() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
+fn two_buttons_of_a_toolbar_share_a_line_on_a_phone() {
+    let mut page = Browser::open();
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({language:'De'}))");
+    page.js("sessionStorage.setItem('analytify.sample','1')");
+    // Chrome keeps some of that for its scrollbar, unlike a phone.
+    page.resize(PHONE.0, PHONE.1);
+    for (path, buttons) in [
+        ("/playlists", "Playlists|Eigene"),
+        ("/playlists/night", "Hinzugefügt|Wie in der Playlist"),
+    ] {
+        page.visit(path);
+        page.wait("document.querySelectorAll('.toolbar button').length > 1");
+        // Chrome for Linux brings this font along. It is as wide as Arial and wider than Roboto.
+        // The system font of a computer that runs the tests may be wider than that of any phone.
+        page.js("document.querySelector('.app').style.fontFamily = 'Liberation Sans'");
+        let lines = format!(
+            "(names=>{{const at=names.map(n=>[...document.querySelectorAll('.toolbar button')].find(b=>b.innerText.trim().endsWith(n))?.getBoundingClientRect().top);return at[0]>0&&at[0]===at[1]}})({}.split('|'))",
+            json!(buttons)
+        );
+        page.wait(&lines);
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
 fn the_start_of_an_installed_app_never_comes_back() {
     let mut page = Browser::open();
     as_installed(&mut page);

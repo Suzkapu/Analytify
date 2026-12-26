@@ -18,6 +18,9 @@ pub struct Fixtures {
     pub library: usize,
     /// How often the app asked for a new token without the sign-in page.
     pub renewed: usize,
+    /// The next renewal waits here until `let_renewal_go`.
+    pub hold_renewal: bool,
+    pub held: Option<Value>,
     /// Spotify no longer accepts the running sign-in.
     ended: bool,
     token: Value,
@@ -67,6 +70,12 @@ impl Browser {
             "Fetch.enable",
             json!({"patterns":[{"urlPattern":"https://*"}]}),
         );
+    }
+
+    pub fn let_renewal_go(&mut self) {
+        self.fixtures.hold_renewal = false;
+        let event = self.fixtures.held.take().expect("nobody renews");
+        self.answer(&event);
     }
 
     /// Spotify refuses everything until the next sign-in.
@@ -124,6 +133,10 @@ impl Browser {
         }
         let renews = |body: &str| body.contains("grant_type=refresh_token");
         if request["postData"].as_str().is_some_and(renews) {
+            if self.fixtures.hold_renewal {
+                self.fixtures.held = Some(event.clone());
+                return;
+            }
             self.fixtures.renewed += 1;
         }
         let fixtures = &self.fixtures;

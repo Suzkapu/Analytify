@@ -47,10 +47,11 @@ impl MusicSource for Echo {
     }
     fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
         self.asked.borrow_mut().push(id.into());
-        let (slow, gone) = (self.slow.clone(), id == "gone");
+        let (slow, gone, busy) = (self.slow.clone(), id == "gone", id == "busy");
         Box::pin(std::future::poll_fn(move |_| match (slow.get(), gone) {
             (true, _) => Poll::Pending,
             (_, true) => Poll::Ready(Err(SourceError::Denied)),
+            _ if busy => Poll::Ready(Err(SourceError::Busy)),
             _ => Poll::Ready(Ok(vec![])),
         }))
     }
@@ -60,6 +61,7 @@ impl MusicSource for Echo {
 #[derive(Clone, Copy)]
 struct Inside {
     source: Signal<Source>,
+    returned: Signal<u32>,
     id: Signal<String>,
     songs: Loaded<Vec<PlaylistSong>>,
 }
@@ -85,7 +87,13 @@ fn app(start: Start) -> Element {
         start.first.set(Some(*songs.status.peek()));
     }
     let source = ui.source;
-    start.inside.set(Some(Inside { source, id, songs }));
+    let returned = ui.returned;
+    start.inside.set(Some(Inside {
+        source,
+        returned,
+        id,
+        songs,
+    }));
     rsx! {}
 }
 
@@ -169,4 +177,20 @@ fn another_selection_another_source_and_a_retry_ask_again() {
     let other = Echo::default();
     page.change(|mut inside| inside.source.set(Source::new(other.clone())));
     assert_eq!((heard(&source), heard(&other)), (String::new(), "b".into()));
+}
+
+#[test]
+fn coming_back_asks_again_unless_the_source_wants_to_be_left_alone() {
+    let source = Echo::default();
+    for (id, asked) in [("a", "a a"), ("gone", "gone gone"), ("busy", "busy")] {
+        let mut page = Page::open(&source, id);
+        page.change(|mut inside| inside.returned += 1);
+        assert_eq!(heard(&source), asked);
+    }
+    let mut page = Page::open(&source, "busy");
+    page.change(|mut inside| inside.returned += 1);
+    page.change(|inside| inside.songs.retry());
+    page.change(|mut inside| inside.id.set("a".into()));
+    page.change(|mut inside| inside.returned += 1);
+    assert_eq!(heard(&source), "busy refresh busy a a");
 }
