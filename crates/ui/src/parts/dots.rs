@@ -1,5 +1,6 @@
 use super::use_turn;
 use dioxus::prelude::*;
+use std::fmt::Write;
 
 /// How many places lie side by side: Login, seven features and Settings.
 const PLACES: usize = 9;
@@ -37,13 +38,23 @@ const TRAIL_FROM: f32 = 4.5;
 const COLUMNS: f32 = 3.0;
 const ROWS: usize = 5;
 
-/// The same number between 0 and 1 for the same cell on every start.
-fn scatter(cell: usize, salt: usize) -> f32 {
-    let mut n =
-        (cell as u32 + 1).wrapping_mul(0x9e37_79b9) ^ (salt as u32).wrapping_mul(0x85eb_ca6b);
-    n = (n ^ (n >> 15)).wrapping_mul(0x2c1b_3c6d);
-    n = (n ^ (n >> 12)).wrapping_mul(0x297a_2d39);
-    (n ^ (n >> 15)) as f32 / u32::MAX as f32
+/// Places tried for every dot. The one with the most room around it wins.
+const TRIES: usize = 12;
+
+/// Points a layer passes on its way around while someone reads.
+const STOPS: usize = 5;
+
+/// Numbers between 0 and 1 that follow from the seed. The seed is chosen anew on every start.
+struct Chance(u64);
+
+impl Chance {
+    fn next(&mut self) -> f32 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut n = self.0;
+        n = (n ^ (n >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        n = (n ^ (n >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((n ^ (n >> 31)) >> 40) as f32 / (1u64 << 24) as f32
+    }
 }
 
 /// Position in screens from the left and in parts of the height.
@@ -60,25 +71,70 @@ impl Layer {
         1.0 + self.reach * (PLACES - 1) as f32
     }
 
-    /// One dot per cell of a grid, moved inside its cell so that no pattern shows.
-    fn dots(&self) -> Vec<Dot> {
+    /// Every layer has its own numbers.
+    fn chance(&self, seed: u64) -> Chance {
+        Chance(seed ^ self.reach.to_bits() as u64)
+    }
+
+    /// One dot per cell of a grid, so that no part of the screen stays empty. Inside its cell it
+    /// keeps away from the dots around it, so that chance does not bunch them up.
+    fn dots(&self, seed: u64) -> Vec<Dot> {
+        let mut chance = self.chance(seed);
+        let first = chance.next();
         let columns = (self.screens() * COLUMNS).ceil() as usize;
-        let mut dots = Vec::new();
-        for column in 0..columns {
-            for row in 0..ROWS {
-                let chance = |salt| scatter(column * ROWS + row, salt + self.name.len());
-                dots.push(Dot {
-                    x: (column as f32 + chance(1)) / COLUMNS,
-                    y: (row as f32 + chance(2)) / ROWS as f32,
-                    size: 2.0 + (self.size - 2.0) * chance(3),
-                });
-            }
+        let mut dots: Vec<Dot> = Vec::with_capacity(columns * ROWS);
+        for cell in 0..columns * ROWS {
+            let (column, row) = (cell / ROWS, cell % ROWS);
+            // Steps of the golden ratio spread the sizes, so large dots don't meet in one place.
+            let share = (first + cell as f32 * 0.618_034).fract();
+            // Only the column before and this one are near enough to matter.
+            let near = &dots[cell.saturating_sub(2 * ROWS)..];
+            let (dot, _) = (0..TRIES)
+                .map(|_| {
+                    let dot = Dot {
+                        x: (column as f32 + chance.next()) / COLUMNS,
+                        y: (row as f32 + chance.next()) / ROWS as f32,
+                        size: 2.0 + (self.size - 2.0) * share,
+                    };
+                    let room = near.iter().map(|n| apart(&dot, n)).fold(1.0, f32::min);
+                    (dot, room)
+                })
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .expect("there is at least one try");
+            dots.push(dot);
         }
         dots
     }
+
+    /// The way of the layer in rem, as a closed round of stops. They lie on a star around the
+    /// middle, so that every part is about equally long and none leads straight back.
+    fn way(&self, seed: u64) -> [[f32; 2]; STOPS] {
+        let mut chance = self.chance(!seed);
+        let turn = chance.next();
+        std::array::from_fn(|stop| {
+            let angle = (turn + (stop * 2) as f32 / STOPS as f32 + chance.next() * 0.08)
+                * std::f32::consts::TAU;
+            let far = 0.85 + 0.3 * chance.next();
+            [angle.cos() * far, angle.sin() * far]
+        })
+    }
+
+    fn style(&self, seed: u64) -> String {
+        let mut out = format!("--reach:{};width:{}%", self.reach, self.screens() * 100.0);
+        for (stop, [x, y]) in self.way(seed).into_iter().enumerate() {
+            let _ = write!(out, ";--stop-{stop}:{x:.2}rem,{y:.2}rem");
+        }
+        out
+    }
 }
 
-/// Small accent dots behind all pages. Every page has its own place in the same field.
+/// How far two dots are apart, in cells.
+fn apart(a: &Dot, b: &Dot) -> f32 {
+    ((a.x - b.x) * COLUMNS).hypot((a.y - b.y) * ROWS as f32)
+}
+
+/// Small dots behind all pages. Every page has its own place in the same field, and every start has
+/// another field.
 #[component]
 pub fn Dots(
     /// Place from left to right, beginning with Login.
@@ -97,33 +153,37 @@ pub fn Dots(
     }
 }
 
-/// Never changes, so moving to another page does not touch a single dot.
+/// Never changes until the next start, so moving to another page does not touch a single dot.
 #[component]
 fn Field() -> Element {
+    let seed = use_hook(|| {
+        let [a, b, c, d, e, f, g, h, ..] = analytify_platform::random_bytes();
+        u64::from_le_bytes([a, b, c, d, e, f, g, h])
+    });
     rsx! {
         for layer in LAYERS {
             div {
                 class: "{layer.name}",
-                style: "--reach:{layer.reach};width:{layer.screens() * 100.0}%",
-                for dot in layer.dots() {
+                style: layer.style(seed),
+                for dot in layer.dots(seed) {
                     i { style: "left:{dot.x / layer.screens() * 100.0:.2}%;top:{dot.y * 100.0:.1}%;--size:{dot.size:.1}px" }
                 }
             }
         }
         // The trails of the near dots light up all at once while these rush.
-        Trails {}
+        Trails { seed }
     }
 }
 
 /// One surface for all trails. Stretching every dot by itself would need one for each.
 #[component]
-fn Trails() -> Element {
+fn Trails(seed: u64) -> Element {
     let near = &LAYERS[LAYERS.len() - 1];
     rsx! {
         div {
             class: "trails",
-            style: "--reach:{near.reach};width:{near.screens() * 100.0}%",
-            for dot in near.dots().into_iter().filter(|d| d.size > TRAIL_FROM) {
+            style: near.style(seed),
+            for dot in near.dots(seed).into_iter().filter(|d| d.size > TRAIL_FROM) {
                 i { style: "left:{dot.x / near.screens() * 100.0:.2}%;top:{dot.y * 100.0:.1}%;--size:{dot.size:.1}px" }
             }
         }
@@ -134,20 +194,59 @@ fn Trails() -> Element {
 mod tests {
     use super::*;
 
+    /// Enough starts to find a rule that only holds by luck.
+    const STARTS: std::ops::Range<u64> = 0..200;
+
+    #[test]
+    fn every_start_has_its_own_field_and_its_own_ways() {
+        for layer in &LAYERS {
+            assert_eq!(layer.dots(1), layer.dots(1));
+            let (one, other) = (layer.dots(1), layer.dots(2));
+            let moved = one.iter().zip(&other).filter(|(a, b)| a != b).count();
+            assert!(moved > one.len() * 9 / 10, "{}: {moved}", layer.name);
+            assert_eq!(layer.way(1), layer.way(1));
+            assert_ne!(layer.way(1), layer.way(2));
+        }
+    }
+
+    #[test]
+    fn layers_do_not_repeat_each_other() {
+        let [far, middle, near] = LAYERS.each_ref().map(|l| (l.dots(1), l.way(1)));
+        assert!(far.0[0] != middle.0[0] && middle.0[0] != near.0[0]);
+        assert!(far.1 != middle.1 && middle.1 != near.1 && far.1 != near.1);
+    }
+
+    #[test]
+    fn dots_never_bunch_up() {
+        for seed in STARTS {
+            for layer in &LAYERS {
+                let dots = layer.dots(seed);
+                for (i, a) in dots.iter().enumerate() {
+                    for b in &dots[..i] {
+                        let gap = apart(a, b);
+                        assert!(gap > 0.35, "{} {seed}: {gap} of a cell", layer.name);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_place_shows_dots_all_over_the_screen() {
-        for layer in &LAYERS {
-            let dots = layer.dots();
-            for place in 0..PLACES {
-                let left = place as f32 * layer.reach;
-                let shown: Vec<_> = dots
-                    .iter()
-                    .filter(|d| (left..left + 1.0).contains(&d.x))
-                    .collect();
-                assert!((10..=20).contains(&shown.len()), "{} {place}", layer.name);
-                for (from, to) in [(0.0, 0.5), (0.5, 1.0)] {
-                    let part = shown.iter().filter(|d| (from..to).contains(&d.y)).count();
-                    assert!(part >= 2, "{} {place} has {part}", layer.name);
+        for seed in STARTS {
+            for layer in &LAYERS {
+                let dots = layer.dots(seed);
+                for place in 0..PLACES {
+                    let left = place as f32 * layer.reach;
+                    let shown: Vec<_> = dots
+                        .iter()
+                        .filter(|d| (left..left + 1.0).contains(&d.x))
+                        .collect();
+                    assert!((10..=20).contains(&shown.len()), "{} {place}", layer.name);
+                    for (from, to) in [(0.0, 0.5), (0.5, 1.0)] {
+                        let part = shown.iter().filter(|d| (from..to).contains(&d.y)).count();
+                        assert!(part >= 2, "{} {place} has {part}", layer.name);
+                    }
                 }
             }
         }
@@ -155,10 +254,12 @@ mod tests {
 
     #[test]
     fn dots_differ_in_size_and_never_get_large() {
-        for layer in &LAYERS {
-            let sizes: Vec<_> = layer.dots().iter().map(|d| d.size).collect();
-            assert!(sizes.iter().all(|s| (2.0..=layer.size).contains(s)));
-            assert!(sizes.iter().any(|s| *s < layer.size * 0.75));
+        for seed in STARTS {
+            for layer in &LAYERS {
+                let sizes: Vec<_> = layer.dots(seed).iter().map(|d| d.size).collect();
+                assert!(sizes.iter().all(|s| (2.0..=layer.size).contains(s)));
+                assert!(sizes.iter().any(|s| *s < layer.size * 0.75));
+            }
         }
     }
 
@@ -170,16 +271,18 @@ mod tests {
 
     #[test]
     fn every_place_has_some_trails_but_not_from_every_dot() {
-        let near = LAYERS[2].dots();
-        for place in 0..PLACES {
-            let left = place as f32 * LAYERS[2].reach;
-            let shown = near.iter().filter(|d| (left..left + 1.0).contains(&d.x));
-            let (long, short): (Vec<_>, Vec<_>) = shown.partition(|d| d.size > TRAIL_FROM);
-            assert!(
-                long.len() >= 3 && short.len() >= 3,
-                "{place}: {}",
-                long.len()
-            );
+        for seed in STARTS {
+            let near = LAYERS[2].dots(seed);
+            for place in 0..PLACES {
+                let left = place as f32 * LAYERS[2].reach;
+                let shown = near.iter().filter(|d| (left..left + 1.0).contains(&d.x));
+                let (long, short): (Vec<_>, Vec<_>) = shown.partition(|d| d.size > TRAIL_FROM);
+                assert!(
+                    long.len() >= 3 && short.len() >= 3,
+                    "{seed} {place}: {}",
+                    long.len()
+                );
+            }
         }
     }
 
@@ -187,5 +290,21 @@ mod tests {
     fn near_dots_cross_most_of_the_screen() {
         assert!(LAYERS[2].reach > 0.75);
         assert!(LAYERS.windows(2).all(|l| l[0].reach < l[1].reach));
+    }
+
+    /// The style sheet moves a layer from one stop to the next in 40 steps. A step of more than a
+    /// pixel would look like a jump, and a layer that stands still would look broken.
+    #[test]
+    fn every_way_keeps_moving_in_steps_of_a_pixel() {
+        for seed in STARTS {
+            for layer in &LAYERS {
+                let way = layer.way(seed);
+                for (i, [x, y]) in way.iter().enumerate() {
+                    let [to_x, to_y] = way[(i + 1) % way.len()];
+                    let pixels = (to_x - x).hypot(to_y - y) * 16.0;
+                    assert!((12.0..=40.0).contains(&pixels), "{seed}: {pixels}");
+                }
+            }
+        }
     }
 }
