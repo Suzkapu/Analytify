@@ -34,6 +34,7 @@
 .genre-artists .cover { width: 2.4rem; }
 @media (max-width: 34rem) {
   .tiles .item.first { gap: .85rem; }
+  .tiles.small-cards .item:not(.first) .rank { top: .3rem; inset-inline-start: .3rem; min-width: 1.6rem; padding: .25rem .35rem; }
   .tiles .item.first > .cover, .tiles .item.first > .cover:not(.round) { width: 4.75rem; }
   .choices > * { flex: 1 1 6.6rem; min-width: 0; }
   .choices > .anchor { flex-basis: 5.8rem; }

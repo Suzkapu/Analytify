@@ -38,6 +38,7 @@ pub fn RankingView(
     );
     // Earlier days are only loaded once the details or the search need them.
     let open = selected.is_some();
+    let highlight = ui.prefs.read().highlight_first;
     let past_key = use_memo(use_reactive!(|(artists, period, open)| {
         (artists, period, open || (state.search_past)())
     }));
@@ -131,7 +132,7 @@ pub fn RankingView(
                             li {
                                 key: "{entry.key}",
                                 class: "item",
-                                class: if index == 0 { "first" },
+                                class: if index == 0 && highlight { "first" },
                                 class: if selected.as_deref() == Some(entry.key()) { "active" },
                                 span { class: "rank numbers",
                                     span { class: "sr", {l.t("Platz", "Rank")} }

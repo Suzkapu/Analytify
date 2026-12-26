@@ -659,3 +659,96 @@ fn cards_on_a_phone_are_small_with_room_around_them() {
     assert_eq!(style(&mut page, ".tiles", "column-gap"), "16px");
     assert_eq!(style(&mut page, tile, "font-size"), "16px");
 }
+
+/// How many cards share the first full line below the first place.
+const IN_A_ROW: &str = "(all=>all.filter(r=>Math.abs(r.top-all[0].top)<1).length)([...document.querySelectorAll('.tiles .item:not(.first)')].map(e=>e.getBoundingClientRect()))";
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_phone_shows_as_many_cards_in_a_row_as_chosen() {
+    let mut page = sample(PHONE);
+    // Phones draw their scroll bar over the page.
+    page.call("Emulation.setScrollbarsHidden", json!({"hidden":true}));
+    for (choice, count) in [("Two", 2), ("Three", 3), ("Four", 4), ("Five", 5)] {
+        page.js(&format!(
+            "localStorage.setItem('analytify.preferences',JSON.stringify({{per_row:{choice:?}}}))"
+        ));
+        for (path, ready) in [
+            ("/stats", ".ranking .entry strong"),
+            ("/history", ".tiles.plays .entry"),
+            ("/playlists", ".tiles .entry"),
+            ("/playlists/night", ".tiles.contents .entry"),
+        ] {
+            for width in [360, PHONE.0] {
+                page.resize(width, PHONE.1);
+                page.js("window.before = true");
+                page.visit(path);
+                page.wait(&format!(
+                    "!window.before && !!document.querySelector({ready:?})"
+                ));
+                let at = format!("{path} at {width} with {count}");
+                assert_eq!(page.js(IN_A_ROW), count, "{at}");
+                assert_eq!(
+                    page.js("document.documentElement.scrollWidth"),
+                    width,
+                    "{at}"
+                );
+                let small = page.js("[...document.querySelectorAll('.tiles .item > .entry')].filter(e=>e.offsetWidth<44||e.offsetHeight<44).length");
+                assert_eq!(small, 0, "too small to hit, {at}");
+                let covers = page.js("[...document.querySelectorAll('.tiles .cover')].every(e=>Math.abs(e.offsetWidth-e.offsetHeight)<=1)");
+                assert_eq!(covers, true, "cuts a cover, {at}");
+            }
+        }
+    }
+
+    // Cards inside a panel follow the choice too.
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({per_row:'Three'}))");
+    for path in ["/friends", "/league"] {
+        page.js("window.before = true");
+        page.visit(path);
+        page.wait("!window.before && !!document.querySelector('.tiles .entry')");
+        assert_eq!(page.js(IN_A_ROW), 3, "{path}");
+    }
+
+    // With large text fewer cards fit, so that their names stay readable.
+    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({per_row:'Five',text_size:'Larger'}))");
+    page.js("window.before = true");
+    page.visit("/stats");
+    page.wait("!window.before && !!document.querySelector('.ranking .entry strong')");
+    let fit = page.js(IN_A_ROW).as_u64().unwrap();
+    assert!((2..5).contains(&fit), "{fit} cards with large text");
+
+    // A computer has its own number.
+    page.resize(DESKTOP.0, DESKTOP.1);
+    let fit = page.js(IN_A_ROW).as_u64().unwrap();
+    assert!(fit > 5, "{fit} cards on a computer");
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_view_menu_changes_cards_in_a_row_and_the_first_place() {
+    let mut page = sample(PHONE);
+    assert_eq!(page.js(IN_A_ROW), 2);
+    page.click("View");
+    page.click("3");
+    page.wait(&format!("{IN_A_ROW}===3"));
+    page.click("Highlight first place");
+    page.wait("!document.querySelector('.ranking .first')");
+    page.wait(&format!("{IN_A_ROW}===3"));
+    // Rows have no cards beside each other.
+    page.click("Compact");
+    page.wait("![...document.querySelectorAll('.popover [role=group]')].some(g=>g.ariaLabel.startsWith('Cards'))");
+    page.click("Normal");
+    page.click("Close");
+    page.reload();
+    page.wait("!!document.querySelector('.ranking .entry strong')");
+    page.wait(&format!("{IN_A_ROW}===3"));
+    assert_eq!(
+        page.js("!!document.querySelector('.ranking .first')"),
+        false
+    );
+    // The choice belongs to Stats alone.
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    assert_eq!(page.js(IN_A_ROW), 2);
+}

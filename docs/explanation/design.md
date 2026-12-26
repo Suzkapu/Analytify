@@ -121,6 +121,8 @@ Use one device preference in **Settings → Appearance**. Normal shows large til
 
 Under **Appearance → Layout by feature**, choose **Use default**, **Normal** or **Compact** per feature. The View control beside the bell opens these same choices on mobile and desktop. Show the effective value, e.g. “Compact · device default”. A local choice updates the feature override only. Reset returns to the current global value.
 
+On a phone, Normal shows as many cards per row as fit. People can choose two to five instead, for all lists or per feature. Larger text can reduce the number so that names stay readable. Names in small cards end after two lines, and the open item shows them in full.
+
 Keep width independent of density. Offer **Auto**, **Centred**, **Full width** and **Two columns** where the content supports them. Auto uses the whole useful area for collections and centres short forms. Split ordered lists in reading order with visible ranks or dates. Collapse when either column becomes unreadable, keep the preference and restore it when space returns. A detail view temporarily takes priority. Never duplicate a list or reserve a column for missing content.
 
 Group related settings by task. On wide screens, align neighbouring headings and give the tile groups below them the same total height. Let the tallest content set the height for each band. Two tiles can fill the height of four in the next group. Start the next heading below both groups.
