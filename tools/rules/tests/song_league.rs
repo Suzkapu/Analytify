@@ -175,6 +175,29 @@ fn settings_without_a_port_mean_the_usual_one() {
     );
 }
 
+/// Otherwise systemd would start it again every few seconds.
+#[test]
+fn a_first_installation_that_fails_leaves_nothing_running() {
+    let off = "systemctl disable --quiet --now song-league.service song-league-backup.timer";
+    let computer = Computer::new("off");
+    let output = computer.install("one", ("BROKEN", "one"));
+    assert!(!output.status.success(), "{output:?}");
+    assert_eq!(computer.read("called").lines().last(), Some(off));
+    // A program that never worked is no version to go back to.
+    assert!(!computer.install("two", ("BROKEN", "two")).status.success());
+    assert_eq!(computer.read("called").lines().last(), Some(off));
+    assert!(computer.install("three", FINE).status.success());
+    // An update that fails keeps the version that worked.
+    assert!(
+        !computer
+            .install("four", ("BROKEN", "four"))
+            .status
+            .success()
+    );
+    assert_eq!(computer.read("opt/song-league/server"), "three");
+    assert_ne!(computer.read("called").lines().last(), Some(off));
+}
+
 #[test]
 fn an_answer_from_another_program_does_not_count() {
     let computer = Computer::new("other");
