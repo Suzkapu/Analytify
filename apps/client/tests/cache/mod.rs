@@ -54,8 +54,8 @@ fn a_restart_loads_only_the_new_liked_songs() {
     page.like_more(2, 220);
     restart_later(&mut page);
     page.wait(&head("222 songs"));
-    page.wait("document.querySelector('main').innerText.includes('Newly liked 1')");
-    page.wait("document.querySelector('main').innerText.includes('Liked 0')");
+    page.wait("document.querySelector('main')?.innerText.includes('Newly liked 1')");
+    page.wait("document.querySelector('main')?.innerText.includes('Liked 0')");
     page.wait(SETTLED);
     // One page instead of five.
     assert_eq!(page.fixtures.liked_asked.len(), 6);
@@ -67,7 +67,7 @@ fn a_restart_without_an_answer_shows_the_last_state() {
     let mut page = open();
     page.fixtures.dropped = (6..20).collect();
     restart_later(&mut page);
-    page.wait("document.querySelector('main').innerText.includes('Liked 0')");
+    page.wait("document.querySelector('main')?.innerText.includes('Liked 0')");
     page.wait("document.querySelector('[role=alert]')?.innerText.includes('You are seeing the last loaded result')");
     assert_eq!(page.js(&head("220 songs")), true);
 }
@@ -81,15 +81,15 @@ fn a_playlist_with_the_same_mark_is_not_loaded_again() {
     page.wait(&format!("!!{mix}"));
     page.js(&format!("{mix}.click()"));
     page.wait(&head("Invented Mix"));
-    page.wait("document.querySelector('main').innerText.includes('Invented 0')");
+    page.wait("document.querySelector('main')?.innerText.includes('Invented 0')");
     page.wait(SETTLED);
     assert_eq!(page.fixtures.content_asked, 1);
     restart_later(&mut page);
-    page.wait("document.querySelector('main').innerText.includes('Invented 0')");
+    page.wait("document.querySelector('main')?.innerText.includes('Invented 0')");
     page.click("Playlists");
     page.wait(&format!("!!{mix}"));
     page.js(&format!("{mix}.click()"));
-    page.wait("document.querySelector('main').innerText.includes('Invented 0')");
+    page.wait("document.querySelector('main')?.innerText.includes('Invented 0')");
     page.wait(SETTLED);
     assert_eq!(page.fixtures.content_asked, 1);
 }
