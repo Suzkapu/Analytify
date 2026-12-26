@@ -1,6 +1,6 @@
 # Roadmap
 
-Analytify is in planning. The website and previews for Android and Linux are published. They work with sample data and show current Stats, History and Playlists from Spotify. Saving rankings and plays is built and tested, but not switched on. There is no server yet, and no step below is complete. The first public version should answer one question. Who or what have I been listening to lately?
+The website and previews for Android, Windows and Linux are published. They work with sample data and show current Stats, History and Playlists from Spotify. Saving rankings and plays is built and tested, but not switched on. There is no server yet, and no step below is complete. The first public version should answer one question. Who or what have I been listening to lately?
 
 During 0.x, each patch adds a usable part of the current feature or fixes a problem. The next minor release closes that feature. Patch numbers count up with every release and preview, starting from the published 0.0.28. They do not say which step is finished. A minor version such as 0.1.0 appears only when its milestone is complete. Every public patch needs the [checks for its stage](docs/how-to/build.md#required-results-by-release-stage).
 

@@ -1,6 +1,6 @@
 # Contributing to Analytify
 
-Analytify is in planning. These are the intended working agreements. Check the actual rulesets and installed checks before relying on enforcement. Start with the [project plan](docs/explanation/project-plan.md).
+Analytify is published as an early preview. These are the intended working agreements. Check the actual rulesets and installed checks before relying on enforcement. Start with the [project plan](docs/explanation/project-plan.md).
 
 ## From an issue to a release
 

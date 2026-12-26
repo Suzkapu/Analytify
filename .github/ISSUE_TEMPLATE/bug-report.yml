@@ -1,9 +1,10 @@
 name: Bug report
-description: Report a reproducible problem or regression.
+description: Something in Analytify doesn't work.
+labels: [bug]
 body:
 - type: markdown
   attributes:
-    value: Use synthetic examples. Omit personal data, credentials and database dumps. Report security issues privately.
+    value: This is public. Leave out passwords, your client ID and your own listening data. The sample in the app shows the same pages with invented music.
 - type: dropdown
   id: area
   attributes:
@@ -46,35 +47,35 @@ body:
 - type: textarea
   id: version
   attributes:
-    label: Environment
-    description: Version or revision, OS, connectivity and whether sync or collection was enabled.
+    label: Version and device
+    description: Your device, and the name of the file you installed or the browser you use.
   validations:
     required: true
 - type: textarea
   id: steps
   attributes:
-    label: Reproduction
-    description: Starting state, steps, frequency and whether a retry changes the result.
+    label: What did you do?
+    description: The steps up to the problem, and whether it happens every time.
   validations:
     required: true
 - type: textarea
   id: result
   attributes:
-    label: Expected and actual result
-    description: Include impact, what still works and any risk of duplicate or missing data.
+    label: What happened, and what did you expect?
+    description: Copy the message if there was one.
   validations:
     required: true
 - type: textarea
   id: cases
   attributes:
-    label: Acceptance cases
-    description: Give a starting state, action and observable outcome. Include a failure or recovery case if relevant.
+    label: How can we check it? (optional)
+    description: What do you do, and what should happen then?
   validations:
     required: false
 - type: textarea
   id: links
   attributes:
-    label: Related work
-    description: Link parent, prerequisites, blocked issues, screen IDs or versioned review evidence.
+    label: Related issues (optional)
+    description: Links to other issues that belong to this one.
   validations:
     required: false
