@@ -1,7 +1,8 @@
 //! The window of the desktop and Android apps.
 
-use analytify_ui::Theme;
+use analytify_ui::{Move, Theme};
 use dioxus::prelude::*;
+use std::{cell::Cell, rc::Rc};
 
 #[cfg(not(feature = "mobile"))]
 use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
@@ -95,6 +96,22 @@ pub fn use_return(mut returned: Signal<u32>) {
     });
 }
 
+/// Shows a page at its top, or where it was left when Back leads to it. A browser does that on its own,
+/// but the history of an installed app knows no places. See `openPage` in the script of the start.
+pub fn use_places(path: String, moved: Option<Move>) {
+    let latest = use_hook(|| Rc::new(Cell::new(None)));
+    if moved.is_some() {
+        latest.set(moved);
+    }
+    // Only now the page shows the new content.
+    use_effect(use_reactive!(|path| {
+        let _ = path;
+        if let Some(Move { from, to, back }) = latest.take() {
+            document::eval(&format!("openPage({from}, {to}, {back})"));
+        }
+    }));
+}
+
 /// Lets Android show its menu to paste, copy and select when a finger is held on the page. The
 /// window library stops that menu in every finished app, because on a desktop it would also offer
 /// to reload the page. Its listener sits on the document, so this one on the window comes first.
@@ -123,9 +140,8 @@ pub fn use_back_button() {
             await new Promise(() => {});",
         );
         while page.recv::<bool>().await.is_ok() {
-            let navigator = navigator();
-            if navigator.can_go_back() {
-                navigator.go_back();
+            if navigator().can_go_back() {
+                analytify_ui::go_back();
             } else {
                 analytify_platform::leave_app();
             }

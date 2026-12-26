@@ -18,7 +18,7 @@ setInterval(() => {
 </script>"#;
 
 /// Answers a touch in the page itself. The rest of the file finds no colours to apply in an app.
-const TOUCH: &str = include_str!("../public/assets/start-91e2c3a8.js");
+const TOUCH: &str = include_str!("../public/assets/start-410eb562.js");
 
 /// The same page as the website. An installed app is ready within a moment, so the page is marked to
 /// play the lightning strike to its end. It also gets the chosen colours right here, where the website

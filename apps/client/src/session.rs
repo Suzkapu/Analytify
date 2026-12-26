@@ -4,7 +4,7 @@ use analytify_core::{Source, SourceError};
 use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_sample::SampleSource;
 use analytify_settings::{Added, Answer, Connection, Export, SavedData, SavedProblem};
-use analytify_ui::{CopyReturn, Ui, use_ui};
+use analytify_ui::{CopyReturn, Ui, open_page, replace_page, use_ui};
 use dioxus::prelude::*;
 use std::rc::Rc;
 
@@ -156,11 +156,11 @@ impl Session {
                     }
                     let destination = platform::read(Store::Tab, DESTINATION);
                     platform::remove(Store::Tab, DESTINATION);
-                    navigator().replace(destination.unwrap_or("/stats".into()));
+                    replace_page(destination.unwrap_or("/stats".into()));
                 }
                 Err(problem) => {
                     self.phase.set(Phase::SignedOut(Some(problem)));
-                    navigator().replace("/");
+                    replace_page("/");
                 }
             }
         } else if provider::has_session() {
@@ -294,7 +294,7 @@ impl Session {
         self.leave_spotify();
         platform::remove(Store::Tab, SAMPLE);
         self.show(Phase::SignedOut(None), None);
-        navigator().push("/");
+        open_page("/");
     }
 
     pub fn saved_data(self) -> SavedData {
