@@ -140,6 +140,38 @@ More|Song League"
   adb shell input keyevent BACK
   find_text "Aurora, Slowly"
 }
+# A page starts at its top, wherever the one before was left, and Back finds that place again.
+pages_keep_their_places() {
+  local before after heading
+  for _ in 1 2 3; do adb shell input swipe 540 1700 540 700 300; done
+  sleep 2
+  before=$(place_of "Uferlicht")
+  adb shell input tap $(find_text "History")
+  heading=$(find_text "Listening history" | cut -d' ' -f2)
+  sleep 2
+  picture top
+  adb shell input keyevent BACK
+  for _ in $(seq 10); do
+    sleep 1
+    after=$(place_of "Uferlicht")
+    [ "$after" = "$before" ] && break
+  done
+  picture back
+  echo "The heading stands at $heading, the song at $before before and at $after after going back."
+  # Between the bar at the top and the one at the bottom.
+  [ "$heading" -gt 200 ]
+  [ "$heading" -lt 900 ]
+  [ "$before" -gt 300 ]
+  [ "$before" -lt 2000 ]
+  [ $((after - before)) -ge -8 ]
+  [ $((after - before)) -le 8 ]
+}
+# How far down a text stands, or 0 if it is missing.
+place_of() {
+  adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true
+  adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9-]+,[0-9-]+\]\[[0-9-]+,[0-9-]+\]' \
+    | tail -1 | tr -c '0-9\n-' ' ' | awk '{ print int(($2 + $4) / 2); found = 1 } END { if (!found) print 0 }' || true
+}
 report() {
   picture last
   echo "Texts on the screen:"
@@ -286,6 +318,7 @@ picture history
 drawn history 400x104+340+168 30,215,96 # the logo
 adb shell input keyevent BACK
 find_text "Aurora, Slowly"
+pages_keep_their_places
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 find_text "Aurora, Slowly"

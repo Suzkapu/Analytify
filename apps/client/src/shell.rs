@@ -92,7 +92,7 @@ pub fn Shell() -> Element {
         header { class: "top glass",
             div { class: "top-start",
                 if deeper {
-                    Link { class: "button icon-button narrow-only", to: parent, "aria-label": l.t("Zurück", "Back"),
+                    Link { class: "button icon-button narrow-only", to: parent, back: true, "aria-label": l.t("Zurück", "Back"),
                         Symbol { icon: Icon::Back }
                     }
                 } else {
@@ -123,7 +123,7 @@ pub fn Shell() -> Element {
             }
         }
         if phase == Phase::Sample {
-            p { class: "sample-note",
+            aside { class: "sample-note", "aria-label": l.t("Beispiel", "Sample"),
                 span { {l.t("Beispieldaten, alles erfunden.", "Sample data, all invented.")} }
                 button { class: "plain", r#type: "button", onclick: move |_| session.sign_out(),
                     {l.t("Beispiel verlassen", "Leave the sample")}
@@ -229,7 +229,10 @@ fn Menu(tabs: Vec<Feature>, current: Option<Feature>, onclose: EventHandler<()>)
     rsx! {
         div { class: "menu",
             analytify_ui::Dialog { title: l.t("Menü", "Menu"), onclose,
-                nav { "aria-label": l.t("Alle Bereiche", "All destinations"),
+                nav {
+                    "aria-label": l.t("Alle Bereiche", "All destinations"),
+                    // The page that is already open doesn't change the address.
+                    onclick: move |_| onclose.call(()),
                     for feature in tabs {
                         Destination { key: "{feature.path()}", feature, current: current == Some(feature) }
                     }

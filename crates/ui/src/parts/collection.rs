@@ -278,21 +278,25 @@ pub fn ShowMore(shown: usize, total: usize, onmore: EventHandler<()>) -> Element
 #[component]
 pub fn MovementBadge(movement: Movement) -> Element {
     let l = use_lang();
+    let places = match movement {
+        Movement::Up { by, .. } | Movement::Down { by, .. } => l.places(by),
+        _ => String::new(),
+    };
     let (class, sign, text) = match movement {
         Movement::Up { from, by } => (
             "up",
             format!("↑ {by}"),
             match l {
-                crate::Language::De => format!("{by} Plätze hoch, vorher #{from}"),
-                crate::Language::En => format!("Up {by} places, from #{from}"),
+                crate::Language::De => format!("{places} hoch, vorher #{from}"),
+                crate::Language::En => format!("Up {places}, from #{from}"),
             },
         ),
         Movement::Down { from, by } => (
             "down",
             format!("↓ {by}"),
             match l {
-                crate::Language::De => format!("{by} Plätze runter, vorher #{from}"),
-                crate::Language::En => format!("Down {by} places, from #{from}"),
+                crate::Language::De => format!("{places} runter, vorher #{from}"),
+                crate::Language::En => format!("Down {places}, from #{from}"),
             },
         ),
         Movement::Same => (

@@ -82,6 +82,34 @@ pub fn Check(checked: bool, onclick: EventHandler<()>, children: Element) -> Ele
     }
 }
 
+/// One entry in a list where exactly one can be chosen, for example a person to share with.
+#[component]
+pub fn OneOf(
+    /// The same for every entry of a list and different from other lists on the page.
+    group: String,
+    checked: bool,
+    onclick: EventHandler<()>,
+    children: Element,
+) -> Element {
+    rsx! {
+        label { class: "check-row one-of",
+            input {
+                class: "sr",
+                r#type: "radio",
+                name: "{group}",
+                checked,
+                onchange: move |_| onclick.call(()),
+            }
+            span { class: "tick", "aria-hidden": "true",
+                if checked {
+                    Symbol { icon: Icon::Check }
+                }
+            }
+            span { class: "grow", {children} }
+        }
+    }
+}
+
 /// One entry of a menu where exactly one is active. The active one ends with a check.
 #[component]
 pub fn Choice(chosen: bool, onclick: EventHandler<()>, children: Element) -> Element {

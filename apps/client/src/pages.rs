@@ -13,7 +13,10 @@ use analytify_playlists::{LibraryScreen, PlaylistScreen};
 use analytify_settings::{AdminState, LegalScreen, LicencesScreen, SettingsScreen};
 use analytify_social::{FriendsScreen, Item, SharingScreen, SocialState};
 use analytify_stats::StatsScreen;
-use analytify_ui::{Feature, Icon, Link, Notice, Symbol, use_lang, use_ui};
+use analytify_ui::{
+    Feature, Icon, Link, Notice, Symbol, go_back, leave_page, open_page, replace_page, use_lang,
+    use_ui,
+};
 use dioxus::prelude::*;
 
 #[derive(Clone, PartialEq, Debug, Routable)]
@@ -62,7 +65,7 @@ fn Home() -> Element {
     let signed_in = matches!((session.phase)(), Phase::Sample | Phase::Spotify);
     use_effect(move || {
         if matches!((session.phase)(), Phase::Sample | Phase::Spotify) {
-            navigator().replace("/stats");
+            replace_page("/stats");
         }
     });
     if signed_in {
@@ -136,6 +139,7 @@ fn Setup() -> Element {
             draft: draft.unwrap_or_default(),
             problem,
             ondraft: |text: String| provider::save_draft(&text),
+            valid: |id: String| provider::is_client_id(&id),
             onconnect: move |id: String| session.connect(&id),
         }
     }
@@ -163,16 +167,9 @@ fn Licences() -> Element {
 #[component]
 fn Aside(children: Element) -> Element {
     let l = use_lang();
-    let leave = move || {
-        if navigator().can_go_back() {
-            navigator().go_back();
-        } else {
-            navigator().push("/");
-        }
-    };
     rsx! {
         header { class: "setup-bar",
-            button { class: "plain", r#type: "button", onclick: move |_| leave(),
+            button { class: "plain", r#type: "button", onclick: move |_| leave_page("/"),
                 Symbol { icon: Icon::Back }
                 {l.t("Zurück", "Back")}
             }
@@ -187,21 +184,17 @@ fn use_open_item(path: &'static str, open: &str) -> (Option<String>, EventHandle
     let selected = (!open.is_empty()).then(|| open.to_string());
     let was_open = selected.is_some();
     let onselect = use_callback(move |item: Option<String>| match item {
-        Some(id) if was_open => {
-            navigator().replace(format!("{path}?open={id}"));
-        }
+        Some(id) if was_open => replace_page(format!("{path}?open={id}")),
         Some(id) => {
             opened_here.set(true);
-            navigator().push(format!("{path}?open={id}"));
+            open_page(format!("{path}?open={id}"));
         }
         None if !was_open => {}
         None if opened_here() => {
             opened_here.set(false);
-            navigator().go_back();
+            go_back();
         }
-        None => {
-            navigator().replace(path);
-        }
+        None => replace_page(path),
     });
     (selected, onselect)
 }
@@ -232,6 +225,7 @@ fn Only(feature: Feature, children: Element) -> Element {
     }
     rsx! {
         Notice {
+            page: true,
             title: l.t("Mit dieser Verbindung nicht verfügbar", "Not available with this connection"),
             text: l.t(
                 "Spotify erlaubt diese Auswertung nicht, oder sie braucht den Analytify-Server, den es noch nicht gibt.",
@@ -260,7 +254,7 @@ fn Playlist(id: String) -> Element {
                 id,
                 oncompare: move |playlist| {
                     compare.start_with(playlist);
-                    navigator().push("/compare");
+                    open_page("/compare");
                 },
                 onshare: move |playlist: analytify_core::Playlist| {
                     social
@@ -268,7 +262,7 @@ fn Playlist(id: String) -> Element {
                             name: l.playlist(&playlist),
                             id: playlist.id,
                         });
-                    navigator().push("/sharing");
+                    open_page("/sharing");
                 },
             }
         }
@@ -333,6 +327,7 @@ fn Missing(path: Vec<String>) -> Element {
     let l = use_lang();
     rsx! {
         Notice {
+            page: true,
             title: l.t("Diese Seite gibt es nicht", "This page does not exist"),
             text: "/{path.join(\"/\")}",
             Link { class: "button primary", to: "/stats", {l.t("Zu den Stats", "Go to Stats")} }

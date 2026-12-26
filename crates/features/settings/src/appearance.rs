@@ -1,7 +1,7 @@
 use crate::screen::Section;
 use analytify_ui::{
     Background, CompareStart, Density, Feature, Language, Layout, Palette, PerRow, Preferences,
-    SHORTCUTS, Segmented, Steps, Switch, highlight_label, per_row_label, shift, use_ui,
+    Segmented, Steps, Switch, highlight_label, per_row_label, rearranged, shift, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -108,6 +108,7 @@ pub fn AppearanceSettings() -> Element {
         .into_iter()
         .filter(|f| f.available(can))
         .collect();
+    let (bar, more) = current.mobile_split(can);
     rsx! {
         Section { title: l.t("Farben", "Colours"), scope: device,
             AppearancePanel {}
@@ -202,18 +203,28 @@ pub fn AppearanceSettings() -> Element {
             div { class: "two",
                 Order {
                     title: l.t("Handy: untere Leiste", "Phone: bottom bar"),
-                    hint: l.t(
-                        "Die ersten vier stehen in der Leiste, der Rest unter „Mehr“.",
-                        "The first four are in the bar, the rest under “More”.",
-                    ),
-                    items: complete_shortcuts(&current),
-                    divider: SHORTCUTS,
-                    onchange: move |order| prefs.write().shortcuts = order,
+                    hint: if more.is_empty() {
+                        ""
+                    } else {
+                        l.t(
+                            "Die ersten vier stehen in der Leiste, der Rest unter „Mehr“.",
+                            "The first four are in the bar, the rest under “More”.",
+                        )
+                    },
+                    divider: if more.is_empty() { 0 } else { bar.len() },
+                    items: [bar, more].concat(),
+                    onchange: move |order: Vec<Feature>| {
+                        let all = rearranged(&prefs.peek().shortcuts, &order);
+                        prefs.write().shortcuts = all;
+                    },
                 }
                 Order {
                     title: l.t("Breite Fenster: Tabs oben", "Wide windows: tabs at the top"),
-                    items: current.ordered_tabs(),
-                    onchange: move |order| prefs.write().tabs = order,
+                    items: current.ordered_tabs().into_iter().filter(|f| f.available(can)).collect::<Vec<_>>(),
+                    onchange: move |order: Vec<Feature>| {
+                        let all = rearranged(&prefs.peek().tabs, &order);
+                        prefs.write().tabs = all;
+                    },
                 }
             }
             button {
@@ -228,16 +239,6 @@ pub fn AppearanceSettings() -> Element {
             }
         }
     }
-}
-
-fn complete_shortcuts(prefs: &Preferences) -> Vec<Feature> {
-    let mut list = prefs.shortcuts.clone();
-    for feature in Feature::ALL {
-        if !list.contains(&feature) {
-            list.push(feature);
-        }
-    }
-    list
 }
 
 #[component]
