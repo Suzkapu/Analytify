@@ -77,7 +77,11 @@ if ! answers; then
     systemctl restart song-league.service
     echo "The new version does not answer. The one before is back." >&2
   else
-    echo "The server does not answer. Look at: journalctl -u song-league" >&2
+    # Otherwise systemd would try again every few seconds.
+    systemctl disable --quiet --now song-league.service song-league-backup.timer
+    # What never worked is no version to go back to.
+    rm -f "$home/server"
+    echo "The server does not answer and is switched off again. Look at: journalctl -u song-league" >&2
   fi
   exit 1
 fi
