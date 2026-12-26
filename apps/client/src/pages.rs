@@ -13,7 +13,7 @@ use analytify_playlists::{LibraryScreen, PlaylistScreen};
 use analytify_settings::{AdminState, LegalScreen, LicencesScreen, SettingsScreen};
 use analytify_social::{FriendsScreen, Item, SharingScreen, SocialState};
 use analytify_stats::StatsScreen;
-use analytify_ui::{Feature, Icon, Notice, Symbol, use_lang, use_ui};
+use analytify_ui::{Feature, Icon, Link, Notice, Symbol, use_lang, use_ui};
 use dioxus::prelude::*;
 
 #[derive(Clone, PartialEq, Debug, Routable)]

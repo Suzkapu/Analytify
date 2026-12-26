@@ -1,4 +1,4 @@
-use analytify_ui::{Density, Icon, Symbol, use_ui};
+use analytify_ui::{Density, Icon, Link, Symbol, use_ui};
 use dioxus::prelude::*;
 
 /// One entry of an overview.
