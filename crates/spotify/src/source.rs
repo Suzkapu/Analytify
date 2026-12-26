@@ -34,6 +34,8 @@ fn items_address(id: &str) -> String {
     format!("https://api.spotify.com/v1/playlists/{}/items", encode(id))
 }
 
+/// After so many refusals and no answer nobody else is asked for.
+const REFUSALS: usize = 3;
 const ARTISTS: &str = "https://api.spotify.com/v1/artists";
 
 /// Spotify answers about at most 50 artists at once, and not at all if one ID is wrong. It took this
@@ -55,12 +57,15 @@ async fn find_artists(
                 continue;
             }
         }
-        let before = found.len();
+        let (before, mut refused) = (found.len(), 0);
         for id in ids {
             match single(format!("{ARTISTS}/{id}")).await {
                 // This one is gone, or Spotify refuses all of them.
-                Err(SourceError::Denied) => {}
+                Err(SourceError::Denied) => refused += 1,
                 answer => found.push(answer?),
+            }
+            if found.len() == before && refused == REFUSALS {
+                break;
             }
         }
         if found.len() == before {
@@ -477,6 +482,13 @@ mod tests {
         assert_eq!(asked[1], "https://api.spotify.com/v1/artists/b1");
         // Nothing at all is a refusal and not three unknown artists.
         assert_eq!(ask(&ids, |_| true).1, Err(SourceError::Denied));
+        // Then it stops early, because every question counts.
+        let many: Vec<_> = (0..20).map(|n| format!("a{n}")).collect();
+        let (asked, found) = ask(&many, |_| true);
+        assert_eq!((asked.len(), found), (1 + 3, Err(SourceError::Denied)));
+        // Two unknown artists at the top say nothing about the others.
+        let late = |url: &str| url.contains('?') || url.ends_with("/a0") || url.ends_with("/a1");
+        assert_eq!(ask(&many, late).1, Ok(18));
     }
 
     #[test]
