@@ -64,6 +64,8 @@ pub struct RecentSource {
     plays: Answers<(), PlayLog>,
     playlists: Answers<(), Vec<Playlist>>,
     contents: Answers<String, Vec<PlaylistSong>>,
+    /// Stay until the next refresh, because sources count every artist. `None` if nobody knows them.
+    known: Rc<RefCell<HashMap<String, Option<Artist>>>>,
 }
 
 impl RecentSource {
@@ -77,6 +79,7 @@ impl RecentSource {
             plays: Answers::default(),
             playlists: Answers::default(),
             contents: Answers::default(),
+            known: Rc::default(),
         }
     }
 }
@@ -101,6 +104,7 @@ impl MusicSource for RecentSource {
         self.plays.forget();
         self.playlists.forget();
         self.contents.forget();
+        self.known.borrow_mut().clear();
     }
 
     fn ranking_dates(&self, period: Period) -> Vec<Date> {
@@ -133,6 +137,24 @@ impl MusicSource for RecentSource {
     fn playlist_songs_arriving(&self, id: &str, arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
         let load = || self.live.playlist_songs_arriving(id, arrived);
         self.contents.get(self.clock, id.into(), load)
+    }
+
+    fn artists(&self, ids: &[String]) -> Pending<Vec<Artist>> {
+        let ids = ids.to_vec();
+        let mut missing = ids.clone();
+        missing.retain(|id| !self.known.borrow().contains_key(id));
+        let pending = (!missing.is_empty()).then(|| self.live.artists(&missing));
+        let known = self.known.clone();
+        Box::pin(async move {
+            if let Some(pending) = pending {
+                let found = pending.await?;
+                let mut known = known.borrow_mut();
+                known.extend(missing.into_iter().map(|id| (id, None)));
+                known.extend(found.into_iter().map(|a| (a.id.clone(), Some(a))));
+            }
+            let known = known.borrow();
+            Ok(ids.iter().filter_map(|id| known.get(id)?.clone()).collect())
+        })
     }
 
     fn obstacle(&self, song: &Track) -> Option<Obstacle> {

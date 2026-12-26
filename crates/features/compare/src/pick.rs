@@ -84,6 +84,7 @@ pub fn PickPlaylist(
                                 art: playlist.art.clone(),
                                 name: l.playlist(&playlist),
                                 url: None,
+                                heart: playlist.favourites,
                             }
                             span { class: "grow",
                                 strong { {l.playlist(&playlist)} }
