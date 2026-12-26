@@ -9,17 +9,24 @@ use std::{
     path::PathBuf,
     process::{Child, ChildStderr, Command, Output, Stdio},
     rc::Rc,
+    sync::{Mutex, MutexGuard, PoisonError},
 };
 
+/// A program that starts inherits every open file for a moment, and with it the lock on the data of
+/// another test. So only one test runs at a time.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 /// A file of its own that is gone after the test.
-struct Data(PathBuf);
+struct Data(PathBuf, MutexGuard<'static, ()>);
 
 impl Data {
     fn new(name: &str) -> Self {
+        // A test that failed has nothing to do with the next one.
+        let alone = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let name = format!("song-league-{name}-{}", std::process::id());
         let path = std::env::temp_dir().join(name);
         let _ = std::fs::remove_file(&path);
-        Self(path)
+        Self(path, alone)
     }
 
     fn program(&self) -> Command {
