@@ -155,3 +155,39 @@ fn pages_and_menus_are_there_quickly() {
     let time = lasts(&mut page, ".menu .dialog");
     assert!(time <= 320.0, "the menu takes {time} ms");
 }
+
+/// Whether the app wants to hear about the end of every animation on the page.
+fn hears_animations(page: &mut Browser) -> bool {
+    let root = page.call(
+        "Runtime.evaluate",
+        json!({"expression":"document.querySelector('#main')"}),
+    );
+    let listeners = page.call(
+        "DOMDebugger.getEventListeners",
+        json!({"objectId":root["result"]["objectId"]}),
+    );
+    let listeners = listeners["listeners"].as_array().unwrap();
+    assert!(listeners.iter().any(|l| l["type"] == "click"));
+    listeners.iter().any(|l| l["type"] == "animationend")
+}
+
+/// One element that waits for its animation makes the page report all of them. In the installed apps
+/// each report stops the page, right when a new one opens.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn animations_are_only_reported_while_something_waits_for_one() {
+    let mut page = sample(PHONE);
+    page.wait("!document.querySelector('.arriving, .flying')");
+    assert!(!hears_animations(&mut page), "after the start");
+    page.js("history.pushState(null,'','/sharing')");
+    page.reload();
+    page.wait(
+        "!!document.querySelector('.bottom') && !document.querySelector('.arriving, .flying')",
+    );
+    assert!(!hears_animations(&mut page), "after the next start");
+    page.click("Withdraw");
+    page.wait("!!document.querySelector('.toast')");
+    page.js("document.querySelector('.toast').getAnimations().forEach(a=>a.finish())");
+    page.wait("!document.querySelector('.toast')");
+    assert!(!hears_animations(&mut page), "after a message");
+}

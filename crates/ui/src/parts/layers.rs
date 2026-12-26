@@ -28,6 +28,21 @@ pub(super) fn use_way_back(open: bool) -> (Handle, Vec<Attribute>) {
     (element, report.into_iter().collect())
 }
 
+/// Hears about the end of an animation only while something waits for it. The page has one listener for
+/// all animations, so it would otherwise report every single one. In the installed apps each report
+/// stops the page. The element has to stay after the end, because only then the listener goes.
+pub(super) fn on_animation_end(
+    waiting: bool,
+    mut then: impl FnMut(String) + 'static,
+) -> Vec<Attribute> {
+    let end = waiting.then(|| {
+        dioxus_elements::events::onanimationend(move |event: Event<AnimationData>| {
+            then(event.animation_name())
+        })
+    });
+    end.into_iter().collect()
+}
+
 /// The panel shared by dialogs and popovers. Keeps the keyboard inside while it is open.
 #[component]
 fn Layer(class: String, title: String, onclose: EventHandler<()>, children: Element) -> Element {
@@ -162,13 +177,17 @@ pub fn ToastArea() -> Element {
     let mut ui = use_ui();
     let l = ui.language();
     let toast = (ui.toast)();
+    let showing = toast.is_some();
     rsx! {
-        div { class: "toast-area", role: "status", "aria-live": "polite",
+        div {
+            class: "toast-area",
+            role: "status",
+            "aria-live": "polite",
+            ..on_animation_end(showing, move |_| ui.toast.set(None)),
             if let Some(toast) = toast {
                 div {
                     key: "{toast.text}",
                     class: "toast",
-                    onanimationend: move |_| ui.toast.set(None),
                     Symbol { icon: Icon::Check }
                     span { class: "grow", "{toast.text}" }
                     if let Some(undo) = toast.undo {
