@@ -280,6 +280,7 @@ impl Club {
         let member = match &invitation.renews {
             Some(member) => {
                 changes.extend(self.sessions_of(member).await?);
+                changes.extend(self.keys_of(member).await?);
                 member.clone()
             }
             None => {

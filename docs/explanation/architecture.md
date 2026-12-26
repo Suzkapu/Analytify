@@ -19,7 +19,7 @@ The website and all apps are one project. They share everything except the small
 | Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
-| App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). Only invented data so far. | everything except the server and Spotify |
+| App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). The league itself is still invented. | everything except the server and Spotify |
 | Server | `apps/server` (planned) | Collects while the app is closed. | Core, Data, Source |
 | Server | `apps/song-league-server` | Lets friends into the Song League and receives their plays. Not online yet. | Core, Data, Source |
 | Tool | `tools/*` | Checks the repository and never ships. | nothing |
@@ -69,12 +69,12 @@ According to their source code, Web Scrobbler names the service, while Pano Scro
 Friends join `apps/song-league-server` with an invitation link, without a password or an email address:
 
 - The owner makes the first link on the server itself. Only the owner invites others. A link works once and for a week.
-- The device that opened the link gets a session. It ends a year after its last use. After a lost device the owner makes a new link, and using it ends the older sessions of that member.
+- The device that opened the link gets a session. It ends a year after its last use. After a lost device the owner makes a new link, and using it ends the older sessions of that member and removes the key of their scrobbler.
 - A scrobbler has a key of its own, which opens nothing else. Of links, sessions and keys only the SHA-256 is saved.
 - Plays from Spotify or of unknown origin are thrown away and never saved. Others are deleted after 100 days, because no round needs them any more. Whoever leaves takes their plays along.
 - Everything is in one file, written by one thread, so two requests can't overwrite each other.
 
-The app itself does not talk to the server yet, and nothing publishes either of them. Both still need an address, and must never receive data from the first app.
+In the app, people can join, connect a scrobbler and see who else is there. The league it shows is still invented, because leagues, picks and points are not on the server yet. Nothing publishes either of them. They still need an address, and must never receive data from the first app.
 
 ## Replace the old collector
 

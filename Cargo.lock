@@ -212,6 +212,8 @@ dependencies = [
  "analytify-storage",
  "analytify-ui",
  "dioxus",
+ "gloo-net",
+ "serde",
  "serde_json",
 ]
 

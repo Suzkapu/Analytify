@@ -3,3 +3,7 @@ name = "Analytify League"
 
 [web.app]
 title = "Analytify League"
+
+# `dx serve` passes these on to `cargo run --package analytify-song-league-server`.
+[[web.proxy]]
+backend = "http://127.0.0.1:8090/api"
