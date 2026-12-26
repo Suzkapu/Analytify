@@ -17,6 +17,7 @@ const CALLED: &str = r#"#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$ROOT/called"
 case "$(basename "$0")" in
   id) exit 1 ;;
+  systemctl) [[ "$1" != is-active || -z "${STOPPED:-}" ]] ;;
   nginx) [[ -z "${BAD_NGINX:-}" ]] ;;
   curl) ! grep -q "${BROKEN:-nothing}" "$ROOT/opt/song-league/server" ;;
 esac
@@ -140,6 +141,54 @@ fn a_version_that_does_not_answer_makes_way_for_the_one_before() {
     assert!(!output.status.success(), "{output:?}");
     assert_eq!(computer.read("opt/song-league/server"), "one");
     assert_eq!(computer.read("opt/song-league/site/index.html"), "one");
+}
+
+#[test]
+fn the_question_goes_to_the_port_in_the_settings() {
+    let computer = Computer::new("port");
+    let settings = "TZ=Europe/Vienna\nSONG_LEAGUE_LISTEN=127.0.0.1:9123\n";
+    fs::write(computer.0.join("etc/song-league.env"), settings).unwrap();
+    assert!(computer.install("one", FINE).status.success());
+    let called = computer.read("called");
+    assert!(called.contains("http://127.0.0.1:9123/health"), "{called}");
+    assert!(!called.contains("8090"), "{called}");
+    let site = computer.read("etc/nginx/sites-enabled/song-league");
+    assert!(site.contains("proxy_pass http://127.0.0.1:9123;"), "{site}");
+}
+
+/// Without the setting the server takes its usual port.
+#[test]
+fn settings_without_a_port_mean_the_usual_one() {
+    let computer = Computer::new("usual-port");
+    fs::write(computer.0.join("etc/song-league.env"), "").unwrap();
+    assert!(computer.install("one", FINE).status.success());
+    assert!(
+        computer
+            .read("called")
+            .contains("http://127.0.0.1:8090/health")
+    );
+}
+
+#[test]
+fn an_answer_from_another_program_does_not_count() {
+    let computer = Computer::new("other");
+    let output = computer.install("one", ("STOPPED", "yes"));
+    assert!(!output.status.success(), "{output:?}");
+}
+
+#[test]
+fn an_incomplete_package_changes_nothing() {
+    for missing in ["server", "site/index.html"] {
+        let computer = Computer::new(&format!("without-{}", missing.replace('/', "-")));
+        let package = computer.package("one");
+        fs::remove_file(package.join(missing)).unwrap();
+        let output = computer.run(&package.join("install.sh"), &[ADDRESS], FINE);
+        assert!(!output.status.success(), "{missing}");
+        let said = String::from_utf8(output.stderr).unwrap();
+        assert!(said.contains("incomplete"), "{missing}: {said}");
+        assert!(!computer.0.join("opt").exists(), "{missing}");
+        assert!(!computer.0.join("called").exists(), "{missing}");
+    }
 }
 
 #[test]
