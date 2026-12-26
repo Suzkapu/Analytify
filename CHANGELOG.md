@@ -4,6 +4,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 26 December 2026
 
+- The colours are stronger, and the dots in the background are spread differently at every start.
 - Playlists, rankings and history show at once after a restart. Only what is new is loaded. Signing out deletes them from the device.
 - The app answers touches at once and opens pages without freezing.
 - Playlists show pictures of the artists, and the favourites have a heart.
