@@ -33,6 +33,8 @@
 .genre-artists li { display: flex; align-items: center; gap: .6rem; }
 .genre-artists .cover { width: 2.4rem; }
 @media (max-width: 34rem) {
+  .tiles .item.first { gap: .85rem; }
+  .tiles .item.first > .cover, .tiles .item.first > .cover:not(.round) { width: 4.75rem; }
   .choices > * { flex: 1 1 6.6rem; min-width: 0; }
   .choices > .anchor { flex-basis: 5.8rem; }
   .choices > .anchor > button { width: 100%; }

@@ -605,3 +605,57 @@ fn the_start_of_an_installed_app_never_comes_back() {
     page.wait("!!document.querySelector('.home .wordmark')");
     assert_eq!(page.js(covered), json!(false), "during the flight");
 }
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn cards_on_a_phone_are_small_with_room_around_them() {
+    let mut page = sample(PHONE);
+    // Phones draw their scroll bar over the page.
+    page.call("Emulation.setScrollbarsHidden", json!({"hidden":true}));
+    let tile = ".tiles .item:not(.first)";
+    let air = "(all=>all[1].x-all[0].x-all[0].width)([...document.querySelectorAll('.tiles .item:not(.first)')].map(e=>e.getBoundingClientRect()))";
+    let covers = "[...document.querySelectorAll('.tiles .cover')].every(e=>Math.abs(e.offsetWidth-e.offsetHeight)<=1)";
+    for (path, ready) in [
+        ("/stats", ".ranking .entry strong"),
+        ("/history", ".tiles.plays .entry"),
+        ("/playlists", ".tiles .entry"),
+        ("/league", ".recommendations .tiles .entry"),
+    ] {
+        // Two cards still share a line on a narrow phone.
+        for width in [360, PHONE.0] {
+            page.resize(width, PHONE.1);
+            page.visit(path);
+            page.wait(&format!(
+                "location.pathname==={path:?} && !!document.querySelector({ready:?})"
+            ));
+            let [left, _, wide, _] = place(&mut page, tile);
+            assert!(left >= 20.0, "{path} at {width} starts at {left}");
+            assert!(
+                (120.0..=171.0).contains(&wide),
+                "{path} at {width} is {wide} wide"
+            );
+            let air = page.js(air).as_f64().unwrap();
+            assert!(air >= 20.0, "{path} at {width} has {air} between cards");
+            assert_eq!(page.js(covers), true, "{path} at {width} cuts a cover");
+        }
+    }
+    for (path, card, most) in [
+        ("/stats", ".tiles .item.first", 100.0),
+        ("/settings", ".setting-tile", 100.0),
+        ("/compare", ".source", 100.0),
+    ] {
+        page.visit(path);
+        page.wait(&format!(
+            "location.pathname==={path:?} && !!document.querySelector({card:?})"
+        ));
+        let [_, _, _, high] = place(&mut page, card);
+        assert!(high <= most, "{card} is {high} high");
+    }
+
+    // A computer has the room already.
+    page.resize(DESKTOP.0, DESKTOP.1);
+    page.visit("/stats");
+    page.wait("location.pathname==='/stats' && !!document.querySelector('.ranking .entry strong')");
+    assert_eq!(style(&mut page, ".tiles", "column-gap"), "16px");
+    assert_eq!(style(&mut page, tile, "font-size"), "16px");
+}

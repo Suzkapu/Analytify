@@ -30,14 +30,19 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 .item.active::before { content: ""; position: absolute; inset-block: .6rem; inset-inline-start: 0; width: .25rem; border-radius: 1rem; background: var(--accent); }
 .item.active { background: color-mix(in srgb, var(--tint) 72%, transparent); }
 
-.tiles { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); }
-.tiles .item { display: flex; flex-direction: column; gap: .75rem; padding: .75rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
+.tiles { display: grid; --inset: .75rem; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); }
+.tiles .item { display: flex; flex-direction: column; gap: var(--inset); padding: var(--inset); border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 .tiles .item.active { background: color-mix(in srgb, var(--tint) 72%, transparent); }
 /* The picture reaches the edge of its card. */
-.tiles .item > .cover:not(.round) { width: calc(100% + 1.5rem); margin: -.75rem -.75rem 0; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) .3rem .3rem; }
+.tiles .item > .cover:not(.round) { width: calc(100% + 2 * var(--inset)); margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0; border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) .3rem .3rem; }
 .tiles .cover.round { width: 100%; }
 .tiles .item > .entry { padding-inline: .25rem; flex: 1; align-content: start; }
 .tiles .aside { padding-inline: .25rem; }
+/* On a phone the cards are smaller, so that there is room around them. */
+@media (max-width: 34rem) {
+  .tiles { --inset: .55rem; gap: 1.4rem; grid-template-columns: repeat(auto-fill, minmax(min(7.75rem, 100%), 1fr)); }
+  .tiles .item { font-size: .9375em; }
+}
 
 .rows { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 .rows .item { display: flex; align-items: center; gap: .85rem; padding: .55rem 0; margin-inline: 1rem; border-bottom: 1px solid var(--divider); }
@@ -102,6 +107,7 @@ a.cover:hover, a.cover:focus-visible { outline-color: var(--accent); }
 .page.centred { max-width: 46rem; }
 .page.centred:has(.split.open) { max-width: 74rem; }
 .page.full { width: calc(100% - clamp(2rem, 4vw, 4rem)); }
+@media (max-width: 34rem) { .page, .page.full { width: calc(100% - 2.5rem); gap: 1.4rem; } .page-head { column-gap: .4rem; } }
 @media (min-width: 67.5rem) { .page { padding: 2rem 0 6rem; } }
 a.entry { color: inherit; text-decoration: none; }
 

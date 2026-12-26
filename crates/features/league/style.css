@@ -5,6 +5,7 @@
 .my-pick strong, .my-pick small { display: block; }
 .my-pick strong { font-size: 1.3em; line-height: 1.2; }
 .week-head { padding: .8rem 1.1rem; }
+@media (max-width: 34rem) { .week-head { padding: .8rem .9rem; } }
 .week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (min-width: 67.5rem) { .week { grid-template-columns: minmax(0, 6fr) minmax(21rem, 4fr); } }
 /* Second, first, third from left to right. The reading order stays first, second, third. */
