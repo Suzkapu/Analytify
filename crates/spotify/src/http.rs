@@ -1,11 +1,14 @@
 use analytify_core::SourceError;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::time::Duration;
+use std::{task::Poll, time::Duration};
 
 /// Spotify recommends three to five.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 const RETRIES: u32 = 3;
+/// How long an answer may take.
+#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
+const PATIENCE: Duration = Duration::from_secs(20);
 /// Nobody looks at an empty page for longer than this.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 const LONGEST_BREAK: Duration = Duration::from_secs(10);
@@ -34,16 +37,41 @@ impl From<Refusal> for SourceError {
 /// How long to wait before asking again, if that makes sense at all. A list with many pages easily
 /// reaches the limit for a moment, and one refused page would lose all the others.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-fn break_after(refusal: &Refusal, retries: u32) -> Option<Duration> {
-    if refusal.error != SourceError::Busy || retries >= RETRIES {
-        return None;
+fn break_after(refusal: &Refusal, retries: u32, online: bool) -> Option<Duration> {
+    match refusal.error {
+        SourceError::Busy if retries < RETRIES => {}
+        // Without any connection there is nothing to wait for.
+        SourceError::Offline if !online => return None,
+        // One lost answer or a short hiccup at Spotify. A real problem is still there after it.
+        SourceError::Offline | SourceError::Failed if retries == 0 => {
+            return Some(Duration::from_secs(1));
+        }
+        _ => return None,
     }
     // A browser may keep the wish of the server to itself.
     let wait = Duration::from_secs(refusal.seconds.unwrap_or(1 << retries));
     (wait <= LONGEST_BREAK).then_some(wait)
 }
 
-/// Asks again after a short break if Spotify wants one. Only for reading, because writing twice
+/// Ends the wait for an answer that never comes. The apps leave that to their own library.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+async fn in_time<T>(
+    answer: impl Future<Output = Result<T, Refusal>>,
+    limit: impl Future<Output = ()>,
+) -> Result<T, Refusal> {
+    let (mut answer, mut limit) = (std::pin::pin!(answer), std::pin::pin!(limit));
+    std::future::poll_fn(|context| match answer.as_mut().poll(context) {
+        // An answer counts even if someone only looks at it after the time is up.
+        Poll::Pending => {
+            let over = limit.as_mut().poll(context);
+            over.map(|()| Err(SourceError::Offline.into()))
+        }
+        answer => answer,
+    })
+    .await
+}
+
+/// Asks again after a short break if Spotify wants one or the answer got lost. Only for reading, because writing twice
 /// could add something twice.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 async fn patiently<T>(mut ask: impl AsyncFnMut() -> Result<T, Refusal>) -> Result<T, SourceError> {
@@ -53,7 +81,8 @@ async fn patiently<T>(mut ask: impl AsyncFnMut() -> Result<T, Refusal>) -> Resul
             Ok(answer) => return Ok(answer),
             Err(refusal) => refusal,
         };
-        let Some(wait) = break_after(&refusal, retries) else {
+        let online = analytify_platform::is_online();
+        let Some(wait) = break_after(&refusal, retries, online) else {
             return Err(refusal.error);
         };
         analytify_platform::pause(wait).await;
@@ -100,9 +129,18 @@ mod web {
     use gloo_net::http::{Request, Response};
 
     async fn read<T: DeserializeOwned>(
-        response: Result<Response, gloo_net::Error>,
+        response: impl Future<Output = Result<Response, gloo_net::Error>>,
         error_for: fn(u16, &str) -> SourceError,
     ) -> Result<T, Refusal> {
+        let limit = analytify_platform::pause(PATIENCE);
+        in_time(read_all(response, error_for), limit).await
+    }
+
+    async fn read_all<T: DeserializeOwned>(
+        response: impl Future<Output = Result<Response, gloo_net::Error>>,
+        error_for: fn(u16, &str) -> SourceError,
+    ) -> Result<T, Refusal> {
+        let response = response.await;
         let response = response.map_err(|_| SourceError::Offline)?;
         let body = response.text().await.map_err(|_| SourceError::Offline)?;
         if !response.ok() {
@@ -117,7 +155,7 @@ mod web {
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
         patiently(async || {
             let request = Request::get(url).header("Authorization", &format!("Bearer {token}"));
-            read(request.send().await, api_error_for).await
+            read(request.send(), api_error_for).await
         })
         .await
     }
@@ -131,7 +169,7 @@ mod web {
             .header("Authorization", &format!("Bearer {token}"))
             .json(body)
             .map_err(|_| SourceError::Offline)?;
-        Ok(read(request.send().await, api_error_for).await?)
+        Ok(read(request.send(), api_error_for).await?)
     }
 
     pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
@@ -139,7 +177,7 @@ mod web {
             .header("Content-Type", "application/x-www-form-urlencoded")
             .body(body)
             .map_err(|_| SourceError::Offline)?;
-        Ok(read(request.send().await, error_for).await?)
+        Ok(read(request.send(), error_for).await?)
     }
 }
 #[cfg(target_arch = "wasm32")]
@@ -149,7 +187,7 @@ pub use web::{get, post_form, post_json};
 mod native {
     use super::*;
     use reqwest::{Client, RequestBuilder};
-    use std::{sync::OnceLock, time::Duration};
+    use std::sync::OnceLock;
 
     fn client() -> &'static Client {
         static CLIENT: OnceLock<Client> = OnceLock::new();
@@ -157,7 +195,7 @@ mod native {
             Client::builder()
                 // The tests talk to a server on the same computer.
                 .https_only(!cfg!(test))
-                .timeout(Duration::from_secs(20))
+                .timeout(PATIENCE)
                 .build()
                 .expect("the certificates are part of the app")
         })
@@ -279,6 +317,26 @@ mod native {
             assert_eq!(wait(get(&url, "secret")), Ok(json!({"id": "x"})));
             let answer = wait(post_json::<Value>(&url, "secret", &json!({})));
             assert_eq!(answer, Err(SourceError::Busy));
+        }
+
+        #[test]
+        fn reading_survives_one_lost_answer_and_writing_is_never_repeated() {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/songs", listener.local_addr().unwrap());
+            let asked = thread::spawn(move || {
+                for answer in ["", GOOD, ""] {
+                    let (mut stream, _) = listener.accept().unwrap();
+                    let _ = stream.read(&mut [0; 1024]).unwrap();
+                    stream.write_all(answer.as_bytes()).unwrap();
+                }
+                listener.set_nonblocking(true).unwrap();
+                thread::sleep(Duration::from_millis(1500));
+                listener.accept().is_err()
+            });
+            assert_eq!(wait(get(&url, "secret")), Ok(json!({"id": "x"})));
+            let answer = wait(post_json::<Value>(&url, "secret", &json!({})));
+            assert_eq!(answer, Err(SourceError::Offline));
+            assert!(asked.join().unwrap(), "wrote twice");
         }
 
         #[test]
@@ -404,7 +462,7 @@ mod tests {
     #[test]
     fn a_short_break_is_kept_and_a_long_one_is_reported() {
         let wait = |error, seconds, retries| {
-            let wait = break_after(&Refusal { error, seconds }, retries);
+            let wait = break_after(&Refusal { error, seconds }, retries, true);
             wait.map(|wait| wait.as_secs())
         };
         assert_eq!(wait(SourceError::Busy, Some(2), 0), Some(2));
@@ -412,13 +470,23 @@ mod tests {
         // Without a wish each break is longer than the one before, and the last try is the end.
         let breaks = [0, 1, 2, 3].map(|retries| wait(SourceError::Busy, None, retries));
         assert_eq!(breaks, [Some(1), Some(2), Some(4), None]);
-        for error in [
-            SourceError::UsedUp,
-            SourceError::Failed,
-            SourceError::Offline,
-        ] {
-            assert_eq!(wait(error, Some(1), 0), None, "{error:?}");
+        assert_eq!(wait(SourceError::UsedUp, Some(1), 0), None);
+        // A single hiccup is not worth an error, a second one is.
+        for error in [SourceError::Failed, SourceError::Offline] {
+            let breaks = [0, 1].map(|retries| wait(error, None, retries));
+            assert_eq!(breaks, [Some(1), None], "{error:?}");
         }
+        for error in [SourceError::Denied, SourceError::Reconnect] {
+            assert_eq!(wait(error, None, 0), None, "{error:?}");
+        }
+    }
+
+    #[test]
+    fn a_device_without_a_connection_says_so_at_once() {
+        let again = |error: SourceError| break_after(&error.into(), 0, false).is_some();
+        assert!(!again(SourceError::Offline));
+        // These came from Spotify, so there was a connection.
+        assert!(again(SourceError::Failed) && again(SourceError::Busy));
     }
 
     /// Without a device nothing really waits. The apps do, see their own test.
@@ -436,6 +504,26 @@ mod tests {
         let answer = work.as_mut().poll(&mut Context::from_waker(Waker::noop()));
         assert_eq!(answer, Poll::Ready(Err(SourceError::Busy)));
         assert_eq!(asked.get(), 4);
+    }
+
+    /// What someone sees who looks once.
+    fn look(
+        answer: impl Future<Output = Result<u8, Refusal>>,
+        limit: impl Future<Output = ()>,
+    ) -> Poll<Result<u8, SourceError>> {
+        let work = std::pin::pin!(in_time(answer, limit));
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        work.poll(&mut context).map_err(|refusal| refusal.error)
+    }
+
+    #[test]
+    fn an_answer_that_never_comes_ends_with_the_time() {
+        use std::future::{pending, ready};
+        assert_eq!(look(pending(), pending()), Poll::Pending);
+        let answer = look(pending(), ready(()));
+        assert_eq!(answer, Poll::Ready(Err(SourceError::Offline)));
+        // Someone who comes back late still gets what arrived meanwhile.
+        assert_eq!(look(ready(Ok(1)), ready(())), Poll::Ready(Ok(1)));
     }
 
     #[test]
