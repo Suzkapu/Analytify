@@ -33,6 +33,7 @@ fn answer<T: 'static>(result: Result<T, SavedProblem>) -> Answer<T> {
 fn Privacy() -> Element {
     let saved = SavedData {
         state: use_context(),
+        remembered: true,
         export: Callback::new(|_| answer(Err(SavedProblem::Blocked))),
         import: Callback::new(|_| answer(Err(SavedProblem::Blocked))),
         clear: Callback::new(|()| answer(Ok(()))),
@@ -95,4 +96,13 @@ fn a_device_that_does_not_save_is_no_secret() {
         "Songs, rankings and history cannot be saved right now"
     );
     assert!(page.text().contains("New data cannot be saved right now."));
+}
+
+#[test]
+fn the_page_says_that_the_last_lists_stay() {
+    let page = draw_part(|| page(SavedState::Off));
+    assert_eq!(
+        row(&page),
+        "Songs, rankings and history only the latest state, until you sign out"
+    );
 }

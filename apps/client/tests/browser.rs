@@ -1,5 +1,6 @@
 //! Exercise the release build with an isolated Chrome profile and invented data.
 #![cfg(unix)]
+mod cache;
 mod copies;
 mod liked;
 mod look;
@@ -127,16 +128,21 @@ fn cancelled_sign_in_can_retry_and_sign_out() {
     page.wait(
         "document.querySelector('[role=alert]')?.innerText.includes('sign-in was cancelled')",
     );
+    // Nothing is created for someone who is not signed in.
+    assert_eq!(page.js("indexedDB.databases().then(all => all.length)"), 0);
     page.wait("!sessionStorage.getItem('analytify.spotify.session')");
     connect(&mut page, true);
     page.expect_page("/stats", "Stats");
     page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
-    // Without permission to save, the browser holds no database, not even an empty one.
-    assert_eq!(page.js("indexedDB.databases().then(all => all.length)"), 0);
+    // The last answers stay, but no history is saved, not even an empty one.
+    assert_eq!(
+        page.js("indexedDB.databases().then(all => all.map(db => db.name).join())"),
+        "analytify-answers"
+    );
     page.click("Settings");
     page.click("Privacy & data");
     // Export and import wait for the same permission.
-    page.wait("document.querySelector('tbody')?.innerText.includes('are not saved')");
+    page.wait("document.querySelector('tbody')?.innerText.includes('only the latest state')");
     assert_eq!(
         page.js("document.querySelectorAll('input[type=file]').length"),
         0

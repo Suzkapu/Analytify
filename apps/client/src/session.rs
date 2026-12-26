@@ -1,9 +1,9 @@
-use crate::{features::States, pages::Route, provider, saving::Saving};
+use crate::{cache::Cache, features::States, pages::Route, provider, saving::Saving};
 use analytify_auth::Problem;
 use analytify_core::{Source, SourceError};
 use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_sample::SampleSource;
-use analytify_settings::{Added, Answer, Connection, Export, SavedData};
+use analytify_settings::{Added, Answer, Connection, Export, SavedData, SavedProblem};
 use analytify_ui::{CopyReturn, Ui, use_ui};
 use dioxus::prelude::*;
 use std::rc::Rc;
@@ -94,6 +94,7 @@ pub struct Session {
     /// The way to Spotify, with the client ID, once someone asked for it.
     errand: Signal<Option<Errand>>,
     saving: CopyValue<Rc<Saving>>,
+    cache: CopyValue<Rc<Cache>>,
     ui: Ui,
     states: States,
 }
@@ -106,6 +107,7 @@ impl Session {
             phase: Signal::new(Phase::Checking),
             errand: Signal::new(None),
             saving: CopyValue::default(),
+            cache: CopyValue::default(),
             ui,
             states,
         });
@@ -167,6 +169,8 @@ impl Session {
             self.show(Phase::Sample, None);
         } else {
             self.phase.set(Phase::SignedOut(None));
+            let cache = self.cache.peek().clone();
+            cache.finish_leaving().await;
         }
     }
 
@@ -184,7 +188,8 @@ impl Session {
 
     /// Finds out whose data it is before anything is shown, if it may be saved.
     async fn open_spotify(self) {
-        let mut live = provider::source();
+        let cache = self.cache.peek().clone();
+        let mut live = provider::source(&cache).await;
         if let Some(source) = live {
             let saving = self.saving.peek().clone();
             live = Some(saving.start(source, platform::now()).await);
@@ -266,17 +271,25 @@ impl Session {
         }
     }
 
+    /// Ends the sign-in and deletes what Spotify answered.
+    fn leave_spotify(self) {
+        provider::sign_out();
+        platform::remove(Store::Tab, COPY);
+        let cache = self.cache.peek().clone();
+        cache.leave();
+        // The page with the button is gone before this is done.
+        dioxus::dioxus_core::spawn_forever(async move { cache.finish_leaving().await });
+    }
+
     /// Ends a sign-in that Spotify no longer accepts. The address stays, so signing in again leads
     /// back to the same page.
     fn expire(self) {
-        provider::sign_out();
-        platform::remove(Store::Tab, COPY);
+        self.leave_spotify();
         self.show(Phase::SignedOut(Some(Problem::Expired)), None);
     }
 
     pub fn sign_out(self) {
-        provider::sign_out();
-        platform::remove(Store::Tab, COPY);
+        self.leave_spotify();
         platform::remove(Store::Tab, SAMPLE);
         self.show(Phase::SignedOut(None), None);
         navigator().push("/");
@@ -286,8 +299,10 @@ impl Session {
         let saving = self.saving.peek().clone();
         // Every button gets its own handle, because its work goes on after the click.
         let [export, import, clear, wipe] = std::array::from_fn(|_| saving.clone());
+        let cache = self.cache.peek().clone();
         SavedData {
             state: saving.state(),
+            remembered: cache.is_open(),
             export: Callback::new(move |what: Export| -> Answer<FileSaved> {
                 let saving = export.clone();
                 let language = self.ui.language();
@@ -302,8 +317,11 @@ impl Session {
                 Box::pin(async move { saving.clear().await })
             }),
             wipe: Callback::new(move |()| -> Answer<()> {
-                let saving = wipe.clone();
-                Box::pin(async move { saving.wipe().await })
+                let (saving, cache) = (wipe.clone(), cache.clone());
+                Box::pin(async move {
+                    saving.wipe().await?;
+                    cache.clear().await.map_err(|_| SavedProblem::Blocked)
+                })
             }),
         }
     }

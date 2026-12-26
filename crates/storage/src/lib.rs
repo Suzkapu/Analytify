@@ -19,6 +19,7 @@ mod library;
 mod memory;
 mod plays;
 mod record;
+mod shelf;
 mod table;
 
 pub use archive::{Archive, Imported};
@@ -35,4 +36,5 @@ pub use record::{
     AlbumRecord, ArtistRecord, CoverageRecord, DeletionRecord, Item, List, Name, Origin,
     PlayRecord, Precision, RankingRecord, SongRecord, Stamp, list_name, period_from, period_name,
 };
+pub use shelf::EngineShelf;
 pub use table::Table;

@@ -1,6 +1,7 @@
 //! Keeps the answers of a source on this device, as far as its rules allow. Without permission
 //! nothing is opened or created, not even an empty database.
 
+use crate::place::{self, Place};
 use analytify_collect::KeptSource;
 use analytify_core::{Capabilities, Moment, Retention, Source};
 use analytify_platform::{self as platform, FileSaved, Store};
@@ -14,6 +15,7 @@ use std::{
 
 /// Written before the first record, so that data can be found and deleted after the rules changed.
 const MARKER: &str = "saved";
+const PLACE: Place = Place::Music;
 
 /// The place for saved music on this device. Only one window can have it open.
 #[derive(Default)]
@@ -39,59 +41,6 @@ fn problem(error: StoreError) -> SavedProblem {
     }
 }
 
-/// The storage of a browser.
-#[cfg(target_arch = "wasm32")]
-mod place {
-    use super::*;
-    use analytify_storage::BrowserEngine;
-
-    const NAME: &str = "analytify";
-
-    pub async fn open() -> Result<Rc<dyn Engine>, StoreError> {
-        Ok(Rc::new(BrowserEngine::open(NAME).await?))
-    }
-    pub async fn delete() -> Result<(), StoreError> {
-        BrowserEngine::delete(NAME).await
-    }
-}
-
-/// A file next to the settings of the app.
-#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-mod place {
-    use super::*;
-    use analytify_storage::FileEngine;
-
-    fn file() -> Result<std::path::PathBuf, StoreError> {
-        let folder = platform::folder().ok_or(StoreError::Blocked)?;
-        Ok(folder.join("music.log"))
-    }
-    pub async fn open() -> Result<Rc<dyn Engine>, StoreError> {
-        Ok(Rc::new(FileEngine::open(file()?)?))
-    }
-    pub async fn delete() -> Result<(), StoreError> {
-        FileEngine::delete(file()?)
-    }
-}
-
-/// Tests can say that the place is damaged. Deleting it repairs it.
-#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
-mod place {
-    use super::*;
-
-    pub const DAMAGED: &str = "damaged";
-
-    pub async fn open() -> Result<Rc<dyn Engine>, StoreError> {
-        match platform::read(Store::Tab, DAMAGED) {
-            Some(line) => Err(StoreError::Damaged(line)),
-            None => Ok(Rc::<analytify_storage::MemoryEngine>::default()),
-        }
-    }
-    pub async fn delete() -> Result<(), StoreError> {
-        platform::remove(Store::Tab, DAMAGED);
-        Ok(())
-    }
-}
-
 impl Saving {
     async fn engine(&self) -> Result<Rc<dyn Engine>, StoreError> {
         platform::write(Store::Device, MARKER, "1").map_err(|_| StoreError::Blocked)?;
@@ -99,7 +48,7 @@ impl Saving {
         if let Some(engine) = open {
             return Ok(engine);
         }
-        let engine = place::open().await?;
+        let engine = place::open(PLACE).await?;
         *self.engine.borrow_mut() = Some(engine.clone());
         Ok(engine)
     }
@@ -216,7 +165,7 @@ impl Saving {
         let wiped = match self.engine().await {
             Ok(engine) => wipe(&*engine, None).await,
             // Nobody can read it any more, but it can still go.
-            Err(_) => place::delete().await,
+            Err(_) => place::delete(PLACE).await,
         };
         if wiped.is_err() {
             self.pause(false);

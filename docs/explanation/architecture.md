@@ -29,6 +29,10 @@ The website and all apps are one project. They share everything except the small
 
 The previous app broke because the same rule lived in several places: in Angular services, a worker, database functions and edge functions. Screens talked to the database directly, so every change to a table could break any of them. Now a rule exists once, in the lowest layer that needs it, and has a test there.
 
+## How the last answers are kept
+
+`RecentSource` in `crates/core` repeats what the source answered last. A screen shows that at once, while the source is asked only for what is new. Liked songs are read up to the first known one. A playlist is read again only if its `snapshot_id` changed, and only from its end if songs were added there. After a week a list is read as a whole again. `apps/client/src/cache.rs` keeps these answers on the device under `analytify-answers` or in `answers.log`. A new answer replaces the old one, so no history grows there. Signing out deletes everything.
+
 ## How data is kept
 
 A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. `KeptSource::start` asks the source whose data it is. Without a permanent ID nothing is saved. Screens use it like any other source. The app starts it in `apps/client/src/saving.rs`. As long as a source forbids saving, no file or database is created there. Settings gets export, import and deletion as functions and does not know how records are kept.

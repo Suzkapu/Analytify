@@ -305,6 +305,18 @@ pub async fn account() -> Result<Account, SourceError> {
     me().await?.account()
 }
 
+/// Whose answers stay on this device to show them at once. Unlike `account` this also takes the older
+/// ID, because a change of it only means that everything is loaded once more.
+pub async fn owner() -> Result<Account, SourceError> {
+    let me = me().await?;
+    let id = me.account_id.filter(|id| !id.is_empty());
+    Ok(Account {
+        source: SourceId::Spotify,
+        id: id.unwrap_or_else(|| me.id.clone()),
+        former: Some(me.id),
+    })
+}
+
 /// Ends the session on this device. The client ID stays for the next sign-in.
 pub fn sign_out() {
     platform::remove(Store::Tab, SESSION);
@@ -486,13 +498,15 @@ mod tests {
             id: "permanent".into(),
             former: Some("old".into()),
         };
-        assert_eq!(me, Ok(expected));
+        assert_eq!(me, Ok(expected.clone()));
+        assert_eq!(at_once(owner()), Ok(expected));
         for missing in [
             r#", "me": {"id": "old"}"#,
             r#", "me": {"id": "old", "account_id": null}"#,
             r#", "me": {"id": "old", "account_id": ""}"#,
         ] {
             assert_eq!(sign_in(missing), Err(SourceError::Unsupported), "{missing}");
+            assert_eq!(at_once(owner()).unwrap().id, "old");
         }
         // An update of the app must not sign anyone out, although the IDs are not known yet.
         platform::write(Store::Tab, SESSION, &session("")).unwrap();

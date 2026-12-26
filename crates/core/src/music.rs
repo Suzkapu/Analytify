@@ -222,6 +222,8 @@ pub struct Playlist {
     /// `None` when the source does not say.
     pub count: Option<u32>,
     pub favourites: bool,
+    /// Stays the same as long as the songs do. `None` if the source has nothing like that.
+    pub mark: Option<String>,
     pub art: Art,
     pub url: Option<String>,
 }

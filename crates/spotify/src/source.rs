@@ -2,10 +2,11 @@ use crate::{
     convert::{self, Page},
     http::{encode, get, post_json},
     session::{self, access_token, may_save},
+    since::{self, Part},
 };
 use analytify_core::{
-    Account, Arrived, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource,
-    NewPlaylist, Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking,
+    Account, Arrived, Art, Artist, Basis, Capabilities, Completeness, Content, Date, MusicSource,
+    NewPlaylist, Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, Since,
     SourceError, SourceId, Track, ready,
 };
 use analytify_platform as platform;
@@ -32,6 +33,29 @@ async fn write<T: DeserializeOwned>(url: &str, body: &Value) -> Result<T, Source
 
 fn items_address(id: &str) -> String {
     format!("https://api.spotify.com/v1/playlists/{}/items", encode(id))
+}
+
+/// A page of a list from this place on, to compare it with what is known.
+async fn part(first: &str, limit: usize, from: usize) -> Result<Part, SourceError> {
+    let address = if from == 0 {
+        format!("{first}?limit={limit}")
+    } else {
+        format!("{first}?limit={limit}&offset={from}")
+    };
+    let page: Page<convert::PlaylistItemJson> = read(&address).await?;
+    let songs = page.items.into_iter().filter_map(convert::playlist_song);
+    Ok(Part::new(songs.collect(), page.total, from, limit))
+}
+
+/// Which version of a playlist there is now. Costs less than any page of it.
+async fn present_mark(id: &str) -> Result<Option<String>, SourceError> {
+    #[derive(Deserialize)]
+    struct Version {
+        snapshot_id: Option<String>,
+    }
+    let id = encode(id);
+    let address = format!("https://api.spotify.com/v1/playlists/{id}?fields=snapshot_id");
+    Ok(read::<Version>(&address).await?.snapshot_id)
 }
 
 /// Spotify answers about at most 50 artists at once, and not at all if one ID is wrong.
@@ -199,6 +223,7 @@ impl MusicSource for SpotifySource {
                 owner: Owner::Me,
                 count: favourites_count(saved.map(|saved| saved.total))?,
                 favourites: true,
+                mark: None,
                 art: Art::from_text(FAVOURITES),
                 url: Some("https://open.spotify.com/collection/tracks".into()),
             }];
@@ -231,6 +256,25 @@ impl MusicSource for SpotifySource {
             })
             .await?;
             Ok(songs)
+        })
+    }
+
+    fn playlist_since(&self, id: &str, known: &Content, mark: Option<String>) -> Pending<Since> {
+        let (id, known) = (id.to_string(), known.clone());
+        Box::pin(async move {
+            if id == FAVOURITES {
+                let first = format!("{API}/tracks");
+                return since::liked(&known, async |from| part(&first, 50, from).await).await;
+            }
+            let mark = match mark {
+                Some(mark) => Some(mark),
+                None => present_mark(&id).await?,
+            };
+            if mark.is_some() && mark == known.mark {
+                return Ok(Since::Same);
+            }
+            let first = items_address(&id);
+            since::playlist(&known, mark, async |from| part(&first, 100, from).await).await
         })
     }
 
