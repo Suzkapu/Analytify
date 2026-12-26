@@ -1,7 +1,7 @@
 use crate::{FileSaved, Handover, StorageBlocked, Store};
 use analytify_core::Moment;
 use std::time::Duration;
-use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use wasm_bindgen::{JsCast, JsValue, closure::Closure, prelude::wasm_bindgen};
 use wasm_bindgen_futures::JsFuture;
 
 const PREFIX: &str = "analytify.";
@@ -296,6 +296,38 @@ impl Focus {
                 let _ = element.focus();
             }
         });
+    }
+}
+
+#[wasm_bindgen]
+extern "C" {
+    type CloseWatcher;
+    #[wasm_bindgen(constructor, catch)]
+    fn new() -> Result<CloseWatcher, JsValue>;
+    #[wasm_bindgen(method, setter)]
+    fn set_onclose(this: &CloseWatcher, then: &js_sys::Function);
+    #[wasm_bindgen(method)]
+    fn destroy(this: &CloseWatcher);
+}
+
+/// Waits for Back on a phone, or Escape, until it is dropped.
+pub struct CloseRequest(Option<(CloseWatcher, Closure<dyn FnMut()>)>);
+
+/// Calls back once when the person wants to close what has opened last. Without this, Back leaves the
+/// page. Browsers without it never call.
+pub fn on_close_request(asked: impl FnMut() + 'static) -> CloseRequest {
+    CloseRequest(CloseWatcher::new().ok().map(|watcher| {
+        let callback = Closure::<dyn FnMut()>::new(asked);
+        watcher.set_onclose(callback.as_ref().unchecked_ref());
+        (watcher, callback)
+    }))
+}
+
+impl Drop for CloseRequest {
+    fn drop(&mut self) {
+        if let Some((watcher, _)) = &self.0 {
+            watcher.destroy();
+        }
     }
 }
 

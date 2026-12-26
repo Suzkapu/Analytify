@@ -130,6 +130,30 @@ fn closing_a_dialog_leads_back_to_the_button_that_opened_it() {
     back(&mut page, "Open menu");
 }
 
+/// Chrome turns Back on a phone into the same request as Escape. Without the focus inside, only the
+/// browser itself can pass it on, so this does not depend on the keyboard.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_close_request_of_the_browser_closes_menus_and_dialogs() {
+    let mut page = Browser::open();
+    page.resize(402, 874);
+    page.click("Try it with sample data");
+    page.expect_page("/stats", "Stats");
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    page.wait("!!document.querySelector('.liked')");
+    page.js("document.querySelector('.liked').click()");
+    page.wait("location.pathname==='/playlists/favourites'");
+    for button in ["View", "Save a copy", "View"] {
+        page.click(button);
+        page.wait("document.activeElement.matches('[role=dialog]')");
+        page.js("document.activeElement.blur()");
+        key(&mut page, "Escape", 27, false);
+        page.wait("!document.querySelector('[role=dialog]')");
+        assert_eq!(page.js("location.pathname"), "/playlists/favourites");
+    }
+}
+
 #[test]
 #[ignore = "requires Chrome and a release web build"]
 fn a_picture_that_is_gone_gives_way_to_a_drawn_one() {

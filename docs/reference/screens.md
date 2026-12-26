@@ -32,7 +32,7 @@ Apply the [shared tile or list preference](../explanation/design.md#compact-mode
 | Header | Top-left menu opens the full navigation sheet. Use one × at top right. Centre the wordmark and keep Settings reachable. | Use only the top bar. When space runs out, anchor overflow to its trigger, then switch to narrow navigation. |
 | Settings | Open a category as a page. | Show the category list beside its details when both fit. |
 | Feature notifications | Quiet bell at the right of the page title. Open a bottom sheet. | Same bell in the page header. Open a popover anchored to it. |
-| Back | Replace the top-left menu with Back on deeper pages, below the safe area. Dismiss a sheet first. | Place Back at the far left on the top bar baseline, including setup. Escape dismisses the active layer. Browser and in-app Back follow the same history. A page that was opened directly leads to the one above it instead. |
+| Back | Replace the top-left menu with Back on deeper pages, below the safe area. Dismiss a sheet first. On the website that needs `CloseWatcher`. In older browsers without it, Back leaves the page. | Place Back at the far left on the top bar baseline, including setup. Escape dismisses the active layer. Browser and in-app Back follow the same history. A page that was opened directly leads to the one above it instead. |
 
 In **Settings → Appearance → Navigation**, rearrange desktop tabs and choose and order the mobile shortcuts. Show remaining mobile destinations in More. Keep the full menu available from the top left. Recompute pending counts after moves and offer Restore defaults. Customisation lives inside Settings.
 
