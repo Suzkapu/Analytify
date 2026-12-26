@@ -15,6 +15,8 @@ mod device;
 
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 pub use device::folder;
+#[cfg(target_arch = "wasm32")]
+pub use device::{Focus, focused};
 pub use device::{
     WayBack, clear_all, copy_text, detach, device_language, is_online, keep_app, leave_app,
     local_moment, millis, now, on_connection_change, on_dark_change, on_return, origin,
