@@ -1,6 +1,6 @@
 # Analytify
 
-Analytify is still being planned. Start with [what you can do with your music](explanation/product-overview.md).
+This is the information for people who work on Analytify. The [README](../README.md) explains what the app does today. Many pages here describe plans. Start with [what you can do with your music](explanation/product-overview.md).
 
 - [Startup, logo and login](reference/startup.md) covers the four motion previews, session checks and where each sign-in path leads.
 - [First time using Analytify](tutorials/getting-started.md) walks through connecting Spotify and comparing your first two rankings.
@@ -14,7 +14,7 @@ Analytify is still being planned. Start with [what you can do with your music](e
 
 ## Project
 
-[Run Analytify on your computer](how-to/development-setup.md) · [Run the server of the Song League](how-to/song-league-server.md) · [Issues, branches and reviews](../CONTRIBUTING.md) · [Dependency updates and free tools](how-to/dependency-review.md) · [Mutation tests](how-to/test.md#mutation-testing) · [Staging and live rollout](how-to/server-operations.md)
+[Install Analytify](how-to/install.md) · [Changelog](../CHANGELOG.md) · [Run Analytify on your computer](how-to/development-setup.md) · [Run the server of the Song League](how-to/song-league-server.md) · [Issues, branches and reviews](../CONTRIBUTING.md) · [Dependency updates and free tools](how-to/dependency-review.md) · [Mutation tests](how-to/test.md#mutation-testing) · [Staging and live rollout](how-to/server-operations.md)
 
 Start with the [project plan](explanation/project-plan.md) and [client and service contracts](reference/api.md). The [data model](reference/data-model.md) lists the records for Stats and History. Follow the [version milestones](../ROADMAP.md). See [build checks](how-to/build.md), [testing](how-to/test.md) and [releases](how-to/release.md) for how a patch reaches users.
 
