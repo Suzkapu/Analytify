@@ -1,16 +1,31 @@
 use super::{Icon, Symbol};
 use crate::{use_lang, use_ui};
 use dioxus::prelude::*;
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
-type Handle = Signal<Option<Rc<MountedData>>>;
+pub(super) type Handle = Signal<Option<Rc<MountedData>>>;
 
-fn focus(handle: Handle) {
+pub(super) fn focus(handle: Handle) {
     if let Some(element) = handle.peek().clone() {
         spawn(async move {
             let _ = element.set_focus(true).await;
         });
     }
+}
+
+/// The element that takes the focus back after something it opened has closed. The attributes belong on
+/// that element. They stay empty until it was opened once, because an element that reports its arrival
+/// stops the page of the installed apps for a moment, and a page can have a hundred of them.
+pub(super) fn use_way_back(open: bool) -> (Handle, Vec<Attribute>) {
+    let mut element: Handle = use_signal(|| None);
+    let was_open = use_hook(|| Rc::new(Cell::new(false)));
+    was_open.set(was_open.get() || open);
+    let report = was_open.get().then(|| {
+        dioxus_elements::events::onmounted(move |event: MountedEvent| {
+            element.set(Some(event.data()));
+        })
+    });
+    (element, report.into_iter().collect())
 }
 
 /// The panel shared by dialogs and popovers. Keeps the keyboard inside while it is open.
@@ -106,7 +121,7 @@ pub fn Popover(
     open: Signal<bool>,
     children: Element,
 ) -> Element {
-    let mut trigger: Handle = use_signal(|| None);
+    let (trigger, way_back) = use_way_back(open());
     let label = text.is_none().then(|| title.clone());
     rsx! {
         span { class: "anchor {class}",
@@ -116,8 +131,8 @@ pub fn Popover(
                 "aria-haspopup": "dialog",
                 "aria-expanded": open(),
                 "aria-label": label,
-                onmounted: move |event| trigger.set(Some(event.data())),
                 onclick: move |_| open.toggle(),
+                ..way_back,
                 Symbol { icon }
                 if let Some(text) = text {
                     "{text}"

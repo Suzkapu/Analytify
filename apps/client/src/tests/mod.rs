@@ -469,14 +469,17 @@ fn installed_apps_answer_a_touch_in_the_page() {
 }
 
 /// In the installed apps every element that reports its arrival stops the page for a question to the
-/// app. One for each song made opening a list slow.
+/// app. One for each song and each menu froze the Android app for seconds.
 #[test]
-fn a_long_list_opens_without_a_question_for_every_entry() {
-    let page = page::open("/stats");
-    let entries = page.all("button.entry").len();
+fn a_page_opens_without_a_question_for_every_entry_and_menu() {
+    let stats = page::open("/stats");
+    let entries = stats.all("button.entry").len();
     assert!(entries >= 20, "only {entries} entries");
-    assert_eq!(page.listeners("button.entry", "onclick"), entries);
-    assert_eq!(page.listeners("button.entry", "onmounted"), 0);
+    assert_eq!(stats.listeners("button.entry", "onclick"), entries);
+    for path in ["/stats", "/history", "/playlists", "/friends", "/settings"] {
+        let asking = page::open(path).listeners("main *", "onmounted");
+        assert_eq!(asking, 0, "{path}");
+    }
 }
 
 /// Browsers keep a file from `assets` for good, so other content needs another name.

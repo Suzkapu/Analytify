@@ -175,7 +175,8 @@ impl Node {
         out.push_str(gap);
     }
 
-    /// Finds elements by tag and classes, such as `button.primary`. A space means anywhere inside.
+    /// Finds elements by tag and classes, such as `button.primary`. A space means anywhere inside,
+    /// and `*` is any element.
     pub fn all(&self, selector: &str) -> Vec<&Node> {
         let mut found = vec![self];
         for step in selector.split(' ') {
@@ -202,7 +203,7 @@ impl Node {
         let tag = parts.next().unwrap_or_default();
         let classes: Vec<_> = self.get("class").split(' ').collect();
         !self.tag.is_empty()
-            && (tag.is_empty() || self.tag == tag)
+            && (tag.is_empty() || tag == "*" || self.tag == tag)
             && parts.all(|class| classes.contains(&class))
     }
 
