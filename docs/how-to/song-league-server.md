@@ -33,7 +33,7 @@ Then start the app with `dx serve --web --package analytify-song-league`. It pas
 4. Add HTTPS for the address the same way as for the other websites, for example with Certbot. The app only works over HTTPS.
 5. Run `sudo /opt/song-league/link.sh` and open the invitation it prints. It is for the owner.
 
-The settings are in `/etc/song-league.env`. A copy of the data is made every day in `/var/backups/song-league` and replaced after a week. It is on the same server, so it does not help if the server is lost. To go back to a copy, stop `song-league.service`, copy the file to `/var/lib/song-league/data`, give it to the user `song-league` and start the service.
+The settings are in `/etc/song-league.env`. Whoever changes `SONG_LEAGUE_LISTEN` later also has to change it in `/etc/nginx/sites-available/song-league`. A copy of the data is made every day in `/var/backups/song-league` and replaced after a week. It is on the same server, so it does not help if the server is lost. To go back to a copy, stop `song-league.service`, copy the file to `/var/lib/song-league/data`, give it to the user `song-league` and start the service.
 
 What the package takes care of:
 
