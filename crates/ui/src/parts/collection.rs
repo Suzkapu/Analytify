@@ -15,6 +15,9 @@ pub fn Cover(
     name: String,
     url: Option<String>,
     #[props(default)] round: bool,
+    /// The favourites. Sources have no picture for them.
+    #[props(default)]
+    heart: bool,
 ) -> Element {
     let l = use_lang();
     let class = if round { "cover round" } else { "cover" };
@@ -28,6 +31,9 @@ pub fn Cover(
                 decoding: "async",
                 onerror: move |_| broken.set(Some(image.clone())),
             }
+        },
+        _ if heart => rsx! {
+            span { class: "heart", Symbol { icon: Icon::Heart } }
         },
         _ => placeholder(art.seed),
     };

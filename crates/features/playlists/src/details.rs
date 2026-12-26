@@ -1,7 +1,7 @@
 use crate::{
     Added, Analysis, PlaylistsState, albums, analyse,
     arriving::{Arriving, count, use_arriving},
-    artists,
+    artist_list::Artists,
     content::tracks,
     recently_added,
     state::{Order, STEP, Tab},
@@ -90,7 +90,12 @@ pub fn PlaylistScreen(
             {l.t("Alle Playlists", "All playlists")}
         }
         header { class: "page-head playlist-head",
-            Cover { art: playlist.art.clone(), name: name.clone(), url: playlist.url.clone() }
+            Cover {
+                art: playlist.art.clone(),
+                name: name.clone(),
+                url: playlist.url.clone(),
+                heart: playlist.favourites,
+            }
             div { class: "grow",
                 h1 { "{name}" }
                 small {
@@ -183,7 +188,7 @@ pub fn PlaylistScreen(
                         Songs { filtered }
                     },
                     Tab::Artists => rsx! {
-                        Artists { filtered }
+                        Artists { filtered, settled: (songs.status)() != Status::Loading }
                     },
                     Tab::Albums => rsx! {
                         Albums { filtered }
@@ -205,7 +210,7 @@ fn search_label(tab: Tab, l: Language) -> &'static str {
     }
 }
 
-type Filtered = Memo<(Vec<PlaylistSong>, usize)>;
+pub(crate) type Filtered = Memo<(Vec<PlaylistSong>, usize)>;
 
 #[component]
 fn FilterNote(filtered: Filtered, total: usize) -> Element {
@@ -392,7 +397,7 @@ fn OrderMenu(tab: Tab) -> Element {
 }
 
 #[component]
-fn NoMatches() -> Element {
+pub(crate) fn NoMatches() -> Element {
     let l = use_ui().language();
     let state = use_context::<PlaylistsState>();
     rsx! {
@@ -491,7 +496,7 @@ fn day_or_unknown(date: Option<Date>, l: Language) -> String {
 
 /// The songs behind a number, shown below an artist or an album.
 #[component]
-fn SongLines(songs: Vec<PlaylistSong>) -> Element {
+pub(crate) fn SongLines(songs: Vec<PlaylistSong>) -> Element {
     let l = use_ui().language();
     rsx! {
         ul { class: "song-lines",
@@ -504,69 +509,6 @@ fn SongLines(songs: Vec<PlaylistSong>) -> Element {
                     small { class: "numbers", {l.duration(song.track.seconds)} }
                 }
             }
-        }
-    }
-}
-
-#[component]
-fn Artists(filtered: Filtered) -> Element {
-    let l = use_ui().language();
-    let mut state = use_context::<PlaylistsState>();
-    let groups = use_memo(move || artists(&filtered.read().0, (state.features)()));
-    let view = state.view();
-    let mut found = groups.read().clone();
-    found.retain(|g| matches(&view.query, &[&g.artist.name]));
-    found.sort_by_cached_key(|g| {
-        let name = g.artist.name.to_lowercase();
-        match view.order {
-            Order::Name => (0, name),
-            _ => (usize::MAX - g.songs.len(), name),
-        }
-    });
-    if found.is_empty() {
-        return rsx! {
-            NoMatches {}
-        };
-    }
-    let total = found.len();
-    rsx! {
-        Collection { feature: Feature::Playlists, class: "contents",
-            for group in found.into_iter().take((state.shown)()) {
-                {
-                    let id = group.artist.id.clone();
-                    let open = view.open.as_ref() == Some(&id);
-                    rsx! {
-                        li {
-                            key: "{id}",
-                            class: "item wide",
-                            class: if open { "active" },
-                            // Playlists only name their artists, a picture would need more requests.
-                            Cover {
-                                art: analytify_core::Art::from_text(&group.artist.name),
-                                name: group.artist.name.clone(),
-                                url: None,
-                                round: true,
-                            }
-                            button {
-                                class: "entry",
-                                r#type: "button",
-                                "aria-expanded": open,
-                                onclick: move |_| state.toggle(&id),
-                                strong { "{group.artist.name}" }
-                                small { {l.songs(group.songs.len())} }
-                            }
-                            if open {
-                                div { class: "expanded", SongLines { songs: group.songs } }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        ShowMore {
-            shown: (state.shown)().min(total),
-            total,
-            onmore: move |()| state.shown += STEP,
         }
     }
 }

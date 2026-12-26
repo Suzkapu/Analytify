@@ -360,6 +360,10 @@ impl MusicSource for KeptSource {
         self.0.live.playlist_songs_arriving(id, arrived)
     }
 
+    fn artists(&self, ids: &[String]) -> Pending<Vec<Artist>> {
+        self.0.live.artists(ids)
+    }
+
     fn obstacle(&self, song: &Track) -> Option<Obstacle> {
         self.0.live.obstacle(song)
     }

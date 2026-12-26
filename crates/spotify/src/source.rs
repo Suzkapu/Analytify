@@ -34,6 +34,17 @@ fn items_address(id: &str) -> String {
     format!("https://api.spotify.com/v1/playlists/{}/items", encode(id))
 }
 
+/// Spotify answers about at most 50 artists at once, and not at all if one ID is wrong.
+fn artist_addresses(ids: &[String]) -> Vec<String> {
+    let real = |id: &&String| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric());
+    let ids: Vec<_> = ids.iter().filter(real).map(String::as_str).collect();
+    let address = |ids: &[&str]| {
+        let ids = encode(&ids.join(","));
+        format!("https://api.spotify.com/v1/artists?ids={ids}")
+    };
+    ids.chunks(50).map(address).collect()
+}
+
 /// Spotify makes a playlist public unless it is told not to.
 fn new_playlist(name: &str) -> Value {
     json!({"name": name, "public": false, "collaborative": false})
@@ -223,6 +234,17 @@ impl MusicSource for SpotifySource {
         })
     }
 
+    fn artists(&self, ids: &[String]) -> Pending<Vec<Artist>> {
+        let addresses = artist_addresses(ids);
+        Box::pin(async move {
+            let mut found = Vec::new();
+            for address in addresses {
+                found.extend(convert::artists(read(&address).await?));
+            }
+            Ok(found)
+        })
+    }
+
     fn obstacle(&self, song: &Track) -> Option<Obstacle> {
         convert::obstacle(&song.id)
     }
@@ -385,6 +407,19 @@ mod tests {
         };
         assert_eq!(answer, Err(SourceError::Permission));
         assert!(SpotifySource.capabilities().copies);
+    }
+
+    #[test]
+    fn artists_are_asked_for_in_groups_and_only_with_real_ids() {
+        let ids: Vec<_> = (0..120).map(|n| format!("a{n}")).collect();
+        let addresses = artist_addresses(&ids);
+        let lengths = addresses.iter().map(|url| url.split("%2C").count());
+        assert_eq!(lengths.collect::<Vec<_>>(), [50, 50, 20]);
+        // One ID that Spotify does not know the form of would fail its whole group.
+        let mixed = ["b1", "", "Mira Vale", "unverified-x", "b2"].map(String::from);
+        let expected = "https://api.spotify.com/v1/artists?ids=b1%2Cb2";
+        assert_eq!(artist_addresses(&mixed), [expected]);
+        assert!(artist_addresses(&mixed[1..4]).is_empty());
     }
 
     #[test]

@@ -153,7 +153,7 @@ fn Solo() -> Element {
                     title: l.t("Playlist wählen", "Choose a playlist"),
                     onclick: move |_| picking.set(Some(index)),
                     if let Some(playlist) = playlist {
-                        Cover { art: playlist.art.clone(), name: "", url: None }
+                        Cover { art: playlist.art.clone(), name: "", url: None, heart: playlist.favourites }
                         span { class: "grow",
                             strong { SourceMark { second: index == 1 } " {names[index]}" }
                             small { {l.owner(&playlist.owner)} }
