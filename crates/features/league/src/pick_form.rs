@@ -37,12 +37,12 @@ fn found(songs: &[Candidate], text: &str) -> Vec<Candidate> {
 
 fn explain(rejection: Rejection, l: Language) -> String {
     match (rejection, l) {
-        (Rejection::TooHigh { rank }, Language::De) => {
-            format!("Der Song steht bei jemandem schon auf Platz {rank}. Top 20 geht nicht.")
-        }
-        (Rejection::TooHigh { rank }, Language::En) => {
-            format!("Someone already has this song at #{rank}. Top 20 is not allowed.")
-        }
+        (Rejection::TooHigh, _) => l
+            .t(
+                "Der Song steht bei jemandem schon in den Top 20. Das geht nicht.",
+                "The song is already in someone’s top 20. That is not allowed.",
+            )
+            .into(),
         (
             Rejection::TooKnown {
                 missing_from,
@@ -192,7 +192,7 @@ mod tests {
         };
         let unproven = Rejection::Unproven { without_ranking: 4 };
         for (rejection, de, en) in [
-            (Rejection::TooHigh { rank: 12 }, "Platz 12", "#12"),
+            (Rejection::TooHigh, "in den Top 20", "top 20"),
             (too_known, "mindestens 3", "at least 3"),
             (unproven, "allen anderen (4)", "all others (4)"),
         ] {
@@ -246,7 +246,7 @@ mod tests {
         };
         let found = candidates(&[track(1), track(2)], &league, today);
         let verdicts: Vec<_> = found.iter().map(|song| song.verdict).collect();
-        assert_eq!(verdicts, [Ok(()), Err(Rejection::TooHigh { rank: 1 })]);
+        assert_eq!(verdicts, [Ok(()), Err(Rejection::TooHigh)]);
         assert_eq!(found[1].track.title, "Song 2");
     }
 
@@ -255,7 +255,7 @@ mod tests {
         let song = |n: usize| Candidate {
             track: track(n),
             verdict: if n < 3 {
-                Err(Rejection::TooHigh { rank: 1 })
+                Err(Rejection::TooHigh)
             } else {
                 Ok(())
             },

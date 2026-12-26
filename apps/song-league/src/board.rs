@@ -52,7 +52,7 @@ fn track(song: Song) -> Rc<Track> {
 
 fn rejection(problem: server::Reason) -> Rejection {
     match problem {
-        server::Reason::TooHigh { rank } => Rejection::TooHigh { rank },
+        server::Reason::TooHigh => Rejection::TooHigh,
         server::Reason::TooKnown {
             missing_from,
             needed,

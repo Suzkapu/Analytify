@@ -36,7 +36,7 @@ fn answer() -> Value {
         ],
         "songs": [
             { "song": song("Nordwind"), "problem": null },
-            { "song": song("Kiesel"), "problem": { "rank": 4 } },
+            { "song": song("Kiesel"), "problem": { "reason": "too-high" } },
         ],
     })
 }
@@ -131,21 +131,21 @@ fn an_answer_becomes_a_league() {
     assert_eq!(track.artist_names(), "Mira Vale");
     assert_eq!(track.album.title, "Ufer");
     let verdicts: Vec<_> = board.songs.iter().map(|song| song.verdict).collect();
-    assert_eq!(verdicts, [Ok(()), Err(Rejection::TooHigh { rank: 4 })]);
+    assert_eq!(verdicts, [Ok(()), Err(Rejection::TooHigh)]);
 }
 
 #[test]
 fn every_reason_against_a_song_arrives() {
     for (problem, rejection) in [
         (
-            json!({ "missing_from": 1, "needed": 3 }),
+            json!({ "reason": "too-known", "missing_from": 1, "needed": 3 }),
             Rejection::TooKnown {
                 missing_from: 1,
                 needed: 3,
             },
         ),
         (
-            json!({ "without_ranking": 2 }),
+            json!({ "reason": "unproven", "without_ranking": 2 }),
             Rejection::Unproven { without_ranking: 2 },
         ),
     ] {

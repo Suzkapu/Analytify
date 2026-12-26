@@ -79,7 +79,7 @@ There is one league for each server, and everyone who joins is in it:
 
 - Members recommend songs that they heard themselves, because only those have the same ID as in the lists of the others.
 - The server works out the lists from the saved plays whenever someone looks. A phone that was offline can still deliver plays for a round until two days after its last day. Then only the points are kept and the pick is deleted.
-- Members get the length of each list and the ranks of picked songs, never the other songs on it.
+- Members get the length of each list and the ranks of picked songs, never the other songs on it. For each song they heard themselves they also learn whether it is too well known to be picked, but not by whom or on which rank. The page for joining says so.
 - Whoever leaves takes picks and points along. In rounds that still count, the others lose the points that came from that person.
 
 Whoever is not signed in sees an invented league. Nothing publishes the app or the server. They still need an address, and must never receive data from the first app.

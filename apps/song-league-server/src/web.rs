@@ -292,12 +292,14 @@ fn song(track: &Track) -> Value {
 
 fn problem(rejection: Rejection) -> Value {
     match rejection {
-        Rejection::TooHigh { rank } => json!({ "rank": rank }),
+        Rejection::TooHigh => json!({ "reason": "too-high" }),
         Rejection::TooKnown {
             missing_from,
             needed,
-        } => json!({ "missing_from": missing_from, "needed": needed }),
-        Rejection::Unproven { without_ranking } => json!({ "without_ranking": without_ranking }),
+        } => json!({ "reason": "too-known", "missing_from": missing_from, "needed": needed }),
+        Rejection::Unproven { without_ranking } => {
+            json!({ "reason": "unproven", "without_ranking": without_ranking })
+        }
     }
 }
 
