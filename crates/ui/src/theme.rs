@@ -110,6 +110,8 @@ pub struct Theme {
     /// Main action and the text on it.
     pub fill: Rgb,
     pub on_fill: Rgb,
+    /// The dots behind everything.
+    pub dot: Rgb,
     light: bool,
     /// How much glass covers what is behind it, in percent.
     cover: u8,
@@ -118,20 +120,38 @@ pub struct Theme {
 const AAA: f32 = 7.0;
 
 /// How much a card covers what is behind it.
-const VEIL: f32 = 0.6;
+const VEIL: f32 = 0.7;
+
+/// How pure the colour of the dots and of dark accents is.
+const PURE: f32 = 0.7;
 
 impl Theme {
     pub fn new(palette: Palette, background: Background) -> Self {
         let [page, surface, raised, divider, border, text, quiet] = background.neutrals();
         let light = background == Background::Light;
         let seed = palette.seed();
+        let strong = seed.strong();
         let tint = surface.mix(seed, if light { 0.16 } else { 0.06 });
-        let glow = surface.mix(seed, if light { 0.3 } else { 0.16 });
-        // Move the accent towards black or white until it is readable on every surface.
-        let end = Rgb::hex(if light { 0x000000 } else { 0xffffff });
+        // On the middle grey of Ash more colour would leave no accent that is readable on it.
+        let shine = match background {
+            Background::Light => 0.42,
+            Background::Ash => 0.16,
+            Background::Dark | Background::Onyx => 0.22,
+        };
+        let glow = surface.mix(seed, shine);
+        // Move the accent towards black or white until it is readable on every surface. A dark one
+        // starts from the strong colour, or it turns grey. A light one gets as bright as its colour
+        // allows before any white is mixed in.
+        let (from, end) = if light {
+            (strong, Rgb::hex(0x000000))
+        } else {
+            (seed.brightest(), Rgb::hex(0xffffff))
+        };
+        let steps = |a: Rgb, b: Rgb| (0..=50).map(move |step| a.mix(b, step as f32 / 50.0));
         let readable = |surfaces: &[Rgb]| {
-            (0..=50)
-                .map(|step| seed.mix(end, step as f32 / 50.0))
+            let brighter = steps(seed, from).filter(|_| !light);
+            brighter
+                .chain(steps(from, end))
                 .find(|color| surfaces.iter().all(|s| color.contrast(*s) >= AAA))
                 .unwrap_or(end)
         };
@@ -156,6 +176,8 @@ impl Theme {
             bright,
             fill,
             on_fill,
+            // Dark enough to stand out on a light page.
+            dot: if light { strong.mix(end, 0.25) } else { strong },
             light,
             // On white and on a middle grey it has to cover more, so that its text stays readable.
             cover: match background {
@@ -227,6 +249,7 @@ impl Theme {
             ("bright", self.bright),
             ("fill", self.fill),
             ("on-fill", self.on_fill),
+            ("dot", self.dot),
         ] {
             let _ = write!(out, "--{name}:{};", color.css());
         }
@@ -258,6 +281,28 @@ impl Rgb {
             *a = (*a + (b - *a) * amount).round();
         }
         Self(out)
+    }
+
+    /// The same colour with less grey in it, about as pure as the green of Spotify.
+    fn strong(self) -> Self {
+        let most = self.0.into_iter().fold(0.0, f32::max);
+        let least = self.0.into_iter().fold(255.0, f32::min);
+        let stretch = (PURE * most / (most - least)).max(1.0);
+        Self(self.0.map(|v| (most - (most - v) * stretch).round()))
+    }
+
+    /// The same colour with as much light as it can have.
+    fn brightest(self) -> Self {
+        let most = self.0.into_iter().fold(0.0, f32::max);
+        Self(self.0.map(|v| (v * 255.0 / most).round()))
+    }
+
+    /// From 0 for grey to 1 for a pure colour.
+    #[cfg(test)]
+    fn saturation(self) -> f32 {
+        let most = self.0.into_iter().fold(0.0, f32::max);
+        let least = self.0.into_iter().fold(255.0, f32::min);
+        (most - least) / most
     }
 
     /// The colour that looks like `self` when it covers `behind` only by `amount`.
@@ -345,8 +390,8 @@ mod tests {
         assert_eq!(t.page.css(), "#1c1c1c");
         assert_eq!(t.surface.css(), "#262626");
         assert_eq!(t.accent.css(), "#1ed760");
-        // Upper left of the current tab in the bar: #22432e.
-        assert_eq!(t.glow.css(), "#25422f");
+        // The current tab is greener than in the sketches (#22432e), which looked washed out.
+        assert_eq!(t.glow.css(), "#244d33");
     }
 
     #[test]
@@ -395,6 +440,51 @@ mod tests {
                 css.contains(&format!("--shade:rgb({shade});")),
                 "{background:?}"
             );
+        }
+    }
+
+    /// Dots are no text, so nothing has to pull their colour towards white or black.
+    #[test]
+    fn dots_have_a_strong_colour_in_every_combination() {
+        for palette in Palette::ALL {
+            for background in Background::ALL {
+                let t = Theme::new(palette, background);
+                let strong = t.dot.saturation();
+                assert!(strong >= 0.6, "{palette:?} {background:?}: {strong:.2}");
+                let seen = t.dot.contrast(t.page);
+                assert!(seen >= 2.2, "{palette:?} {background:?}: {seen:.2}");
+                assert!(t.css().contains(&format!("--dot:{};", t.dot.css())));
+            }
+        }
+    }
+
+    /// The nearest dots are not transparent, so only the card lies between them and a title.
+    #[test]
+    fn titles_stay_readable_with_a_dot_behind_the_card() {
+        for palette in Palette::ALL {
+            for background in Background::ALL {
+                let t = Theme::new(palette, background);
+                for role in [t.surface, t.raised] {
+                    let behind = t.dot.mix(role.through(t.page, VEIL), VEIL);
+                    let ratio = t.text.contrast(behind);
+                    assert!(ratio >= 4.5, "{palette:?} {background:?}: {ratio:.2}");
+                }
+            }
+        }
+    }
+
+    /// Pale accents looked washed out: white mixed into the green on Ash, grey into the rest on
+    /// Light.
+    #[test]
+    fn accents_keep_their_colour_on_light_and_ash() {
+        let ash = Theme::new(Palette::Spotify, Background::Ash).accent;
+        assert!(ash.saturation() >= 0.6, "{:.2}", ash.saturation());
+        for palette in Palette::ALL {
+            let light = Theme::new(palette, Background::Light);
+            for color in [light.accent, light.fill] {
+                let strong = color.saturation();
+                assert!(strong >= 0.6, "{palette:?}: {strong:.2}");
+            }
         }
     }
 

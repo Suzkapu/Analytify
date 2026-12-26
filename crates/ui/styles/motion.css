@@ -6,19 +6,26 @@
 .dots { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; contain: strict; }
 .dots > div { position: absolute; inset-block: -4%  -18%; inset-inline-start: 0;
   translate: calc(var(--across) * var(--reach) * -100vw) calc(var(--deep) * var(--reach) * -14vh);
-  transition: translate 1.15s cubic-bezier(.25, 1.12, .35, 1); animation: drift 38s steps(100) infinite alternate; }
+  transition: translate 1.15s cubic-bezier(.25, 1.12, .35, 1); animation: drift 76s steps(40) infinite; }
 /* Steps of about one pixel: between them nothing has to be drawn, which spares the battery. */
-.dots > .middle { animation-duration: 29s; animation-direction: alternate-reverse; }
-.dots > :is(.near, .trails) { animation-duration: 21s; }
+.dots > .middle { animation-duration: 58s; }
+.dots > :is(.near, .trails) { animation-duration: 42s; }
 /* A little larger on a wide screen, which is seen from further away. */
-.dots i { position: absolute; width: calc(var(--size) + .1vw); aspect-ratio: 1; border-radius: 1rem; background: var(--accent); opacity: .45; }
-.dots .middle i { opacity: .5; }
-.dots .near i { opacity: .6; }
-@keyframes drift { from { transform: translate(-.8rem, .6rem); } to { transform: translate(1.2rem, -1.4rem); } }
+.dots i { position: absolute; width: calc(var(--size) + .1vw); aspect-ratio: 1; border-radius: 1rem; background: var(--dot); opacity: .7; }
+.dots .middle i { opacity: .85; }
+.dots .near i { opacity: 1; }
+/* A round over five stops. `dots.rs` chooses them anew for every layer and every start. */
+@keyframes drift {
+  0%, 100% { transform: translate(var(--stop-0)); }
+  20% { transform: translate(var(--stop-1)); }
+  40% { transform: translate(var(--stop-2)); }
+  60% { transform: translate(var(--stop-3)); }
+  80% { transform: translate(var(--stop-4)); }
+}
 /* Near dots draw a short trail while they rush. */
 .dots > .trails { opacity: 0; }
 .dots .trails i { opacity: .55; scale: 11 .65; }
-.dots:is(.ahead, .back) > .trails { animation: drift 21s steps(100) infinite alternate, trail .75s ease-out; }
+.dots:is(.ahead, .back) > .trails { animation: drift 42s steps(40) infinite, trail .75s ease-out; }
 .dots:is(.ahead, .back).again > .trails { animation-name: drift, trail-again; }
 @keyframes trail { 12% { opacity: 1; } 45% { opacity: .6; } }
 @keyframes trail-again { 12% { opacity: 1; } 45% { opacity: .6; } }
