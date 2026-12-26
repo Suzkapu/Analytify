@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/Suzkapu/Analytify/security/advisories/new
+    about: Please report it here in private, not in a public issue.
+  - name: Help with installing and connecting Spotify
+    url: https://github.com/Suzkapu/Analytify/blob/main/docs/how-to/install.md
+    about: The guide goes through each step.

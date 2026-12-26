@@ -1,0 +1,31 @@
+# Changelog
+
+What changed for people who use Analytify, newest first. All versions so far are previews. The files are under [Releases](https://github.com/Suzkapu/Analytify/releases).
+
+## 26 December 2026
+
+- The colours are stronger, and the dots in the background are spread differently at every start.
+- Playlists, rankings and history show at once after a restart. Only what is new is loaded. Signing out deletes them from the device.
+- The app answers touches at once and opens pages without freezing.
+- Playlists show pictures of the artists, and the favourites have a heart.
+- Liked songs and long playlists show while they load, and go on loading when you come back.
+- On a phone you can choose how many cards share a row and switch off the larger first place.
+- The Spotify sign-in lasts longer, and messages say more clearly what went wrong.
+
+## 25 December 2026
+
+- Playlists open again.
+- The Android app no longer hangs at the start.
+- Menus stay readable with very large text.
+
+## 24 December 2026
+
+- New design with more colours, see-through surfaces and motion.
+- First Windows version.
+- Spotify sign-in works in the Android app.
+- The website opens without a connection.
+- You can save a copy of a playlist in your Spotify account.
+
+## 23 December 2026
+
+- First preview of the new Analytify as a website and as an app for Android and Linux.
