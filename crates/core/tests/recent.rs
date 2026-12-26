@@ -83,6 +83,17 @@ impl MusicSource for Counting {
         arrived(&[]);
         self.hear(format!("arriving {id}"), vec![])
     }
+    fn artists(&self, ids: &[String]) -> Pending<Vec<Artist>> {
+        // Nobody knows the artist "gone".
+        let known = ids.iter().filter(|id| *id != "gone").map(|id| Artist {
+            id: id.clone(),
+            name: id.clone(),
+            genres: None,
+            art: Art::default(),
+            url: None,
+        });
+        self.hear(format!("artists {}", ids.join("+")), known.collect())
+    }
     fn create_playlist(&self, _: &str) -> Pending<NewPlaylist> {
         let (id, url) = ("new".into(), None);
         self.hear("create".into(), NewPlaylist { id, url })
@@ -150,6 +161,28 @@ fn a_list_that_arrives_in_parts_is_remembered_as_a_whole() {
     wait(source.playlist_songs_arriving("a", count())).unwrap();
     wait(source.playlist_songs("a")).unwrap();
     assert_eq!((live.heard(), parts.get()), (String::new(), 1));
+}
+
+#[test]
+fn every_artist_is_asked_for_once() {
+    let (live, source) = start();
+    let ask = |ids: &[&str]| {
+        let ids: Vec<_> = ids.iter().map(|id| id.to_string()).collect();
+        let answer = wait(source.artists(&ids)).unwrap();
+        answer.into_iter().map(|a| a.id).collect::<Vec<_>>()
+    };
+    assert_eq!(ask(&["a", "gone"]), ["a"]);
+    assert_eq!(live.heard(), "artists a+gone");
+    // Pictures hardly ever change, and every artist counts towards the limit of the source.
+    later(60.0);
+    assert_eq!(ask(&["b", "a", "gone"]), ["b", "a"]);
+    assert_eq!(live.heard(), "artists b");
+    assert_eq!(ask(&["a", "b"]), ["a", "b"]);
+    assert_eq!(live.heard(), "");
+    source.refresh();
+    live.heard();
+    ask(&["a"]);
+    assert_eq!(live.heard(), "artists a");
 }
 
 #[test]

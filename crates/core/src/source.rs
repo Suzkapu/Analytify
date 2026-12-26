@@ -110,6 +110,11 @@ pub trait MusicSource {
     fn playlist_songs_arriving(&self, id: &str, _arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
         self.playlist_songs(id)
     }
+    /// Pictures and pages of these artists, in the same order. Songs only name them. Unknown ones are
+    /// left out.
+    fn artists(&self, _ids: &[String]) -> Pending<Vec<Artist>> {
+        ready(Err(SourceError::Unsupported))
+    }
 
     /// Why this song cannot be put into a new playlist. `None` if it can.
     fn obstacle(&self, _song: &Track) -> Option<Obstacle> {
