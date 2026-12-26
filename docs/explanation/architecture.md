@@ -82,7 +82,7 @@ There is one league for each server, and everyone who joins is in it:
 - Members get the length of each list and the ranks of picked songs, never the other songs on it. For each song they heard themselves they also learn whether it is too well known to be picked, but not by whom or on which rank. The page for joining says so.
 - Whoever leaves takes picks and points along. In rounds that still count, the others lose the points that came from that person.
 
-Whoever is not signed in sees an invented league. Nothing publishes the app or the server. They still need an address, and must never receive data from the first app.
+Whoever is not signed in sees an invented league. They only get to a server when someone starts the workflow "Song League". They still need an address, and must never receive data from the first app.
 
 ## Replace the old collector
 
