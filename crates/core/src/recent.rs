@@ -3,7 +3,7 @@
 
 use crate::{
     Account, Arrived, Artist, Capabilities, Date, MusicSource, NewPlaylist, Obstacle, Pending,
-    Period, PlayLog, Playlist, PlaylistSong, Ranking, Source, Track, ready,
+    Period, PlayLog, Playlist, PlaylistSong, Ranking, Source, Track, arriving::Arriving, ready,
 };
 use std::{cell::RefCell, collections::HashMap, hash::Hash, rc::Rc};
 
@@ -25,13 +25,18 @@ impl<K, T> Default for Answers<K, T> {
     }
 }
 
+/// Whether something from `at` is still good enough. A clock that was set back says nothing about
+/// the age.
+fn is_recent(at: f64, now: f64) -> bool {
+    (0.0..RECENT).contains(&(now - at))
+}
+
 impl<K: Eq + Hash + 'static, T: Clone + 'static> Answers<K, T> {
     fn get(&self, clock: fn() -> f64, key: K, load: impl FnOnce() -> Pending<T>) -> Pending<T> {
         let round = {
             let held = self.0.borrow();
             if let Some((at, answer)) = held.answers.get(&key)
-                // A clock that was set back says nothing about the age.
-                && (0.0..RECENT).contains(&(clock() - at))
+                && is_recent(*at, clock())
             {
                 return ready(Ok(answer.clone()));
             }
@@ -55,6 +60,9 @@ impl<K: Eq + Hash + 'static, T: Clone + 'static> Answers<K, T> {
     }
 }
 
+/// Lists by their ID, with the time when they were asked for.
+type Underway = HashMap<String, (f64, Rc<Arriving>)>;
+
 /// Repeats recent answers of another source instead of asking again.
 pub struct RecentSource {
     live: Source,
@@ -64,6 +72,8 @@ pub struct RecentSource {
     plays: Answers<(), PlayLog>,
     playlists: Answers<(), Vec<Playlist>>,
     contents: Answers<String, Vec<PlaylistSong>>,
+    /// Playlists that are not complete yet, and when they were asked for.
+    arriving: Rc<RefCell<Underway>>,
     /// Stay until the next refresh, because sources count every artist. `None` if nobody knows them.
     known: Rc<RefCell<HashMap<String, Option<Artist>>>>,
 }
@@ -79,8 +89,22 @@ impl RecentSource {
             plays: Answers::default(),
             playlists: Answers::default(),
             contents: Answers::default(),
+            arriving: Rc::default(),
             known: Rc::default(),
         }
+    }
+
+    /// The playlist that someone began to load before, or a new request for it.
+    fn arriving(&self, id: &str) -> Rc<Arriving> {
+        let now = (self.clock)();
+        let mut all = self.arriving.borrow_mut();
+        if let Some((_, list)) = all.get(id).filter(|(at, _)| is_recent(*at, now)) {
+            return list.clone();
+        }
+        let load = |arrived| self.live.playlist_songs_arriving(id, arrived);
+        let list = Rc::new(Arriving::new(load));
+        all.insert(id.into(), (now, list.clone()));
+        list
     }
 }
 
@@ -104,6 +128,7 @@ impl MusicSource for RecentSource {
         self.plays.forget();
         self.playlists.forget();
         self.contents.forget();
+        self.arriving.borrow_mut().clear();
         self.known.borrow_mut().clear();
     }
 
@@ -135,7 +160,22 @@ impl MusicSource for RecentSource {
     }
 
     fn playlist_songs_arriving(&self, id: &str, arrived: Arrived) -> Pending<Vec<PlaylistSong>> {
-        let load = || self.live.playlist_songs_arriving(id, arrived);
+        let load = || -> Pending<Vec<PlaylistSong>> {
+            let list = self.arriving(id);
+            let (all, id) = (self.arriving.clone(), id.to_string());
+            Box::pin(async move {
+                let songs = list.clone().follow(arrived).await;
+                // From here on it is an answer like any other, or nothing at all.
+                let mut all = all.borrow_mut();
+                if all
+                    .get(&id)
+                    .is_some_and(|(_, held)| Rc::ptr_eq(held, &list))
+                {
+                    all.remove(&id);
+                }
+                songs
+            })
+        };
         self.contents.get(self.clock, id.into(), load)
     }
 
@@ -169,6 +209,7 @@ impl MusicSource for RecentSource {
     fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
         self.playlists.forget();
         self.contents.forget();
+        self.arriving.borrow_mut().clear();
         self.live.add_to_playlist(id, songs)
     }
 

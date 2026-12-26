@@ -73,6 +73,36 @@ fn keyboard_activates_sample_and_escape_returns_focus_to_view() {
     page.wait(trigger);
 }
 
+/// The part of the page behind a dialog must stay out of reach, in both directions.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_keyboard_never_leaves_an_open_dialog() {
+    let mut page = Browser::open();
+    page.click("Try it with sample data");
+    page.expect_page("/stats", "Stats");
+    page.click("View");
+    page.wait("document.activeElement.matches('[role=dialog]')");
+    for shift in [true, false] {
+        for step in 0..12 {
+            key(&mut page, "Tab", 9, shift);
+            page.wait("new Promise(done=>setTimeout(()=>done(true),60))");
+            let inside = page.js("!!document.activeElement.closest('[role=dialog]')");
+            assert_eq!(inside, true, "step {step}, backwards {shift}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn a_picture_that_is_gone_gives_way_to_a_drawn_one() {
+    let mut page = Browser::open();
+    page.simulate_spotify();
+    page.fixtures.denied.clear();
+    connect(&mut page, false);
+    page.wait("document.querySelector('.ranking')?.innerText.includes('Invented Orbit')");
+    page.wait("!!document.querySelector('.ranking .cover svg') && !document.querySelector('.ranking .cover img')");
+}
+
 fn connect(page: &mut Browser, retry: bool) {
     page.click("Connect Spotify");
     page.wait("!!document.querySelector('.setup input:not([readonly])')");
