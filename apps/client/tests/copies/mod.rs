@@ -45,6 +45,9 @@ fn going_back_finds_the_same_place_without_asking_again() {
     let mut page = connected();
     page.resize(402, 500);
     page.wait("document.querySelectorAll('main .item').length > 20");
+    // The hint above the list goes away after loading. Chrome then keeps the same song in view, which
+    // changes the number.
+    page.wait(crate::cache::SETTLED);
     page.js("scrollTo(0, 900)");
     page.wait("scrollY === 900");
     page.js("[...document.querySelectorAll('.bottom a')].find(a=>a.innerText.includes('Playlists')).click()");

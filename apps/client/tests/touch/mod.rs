@@ -95,7 +95,8 @@ fn scrolling_over_a_card_does_not_press_it() {
     page.wait("window.scrolls");
     page.js("window.pass()");
     assert_eq!(page.js(&pressed), false, "while scrolling");
-    touch(&mut page, "touchEnd", None);
+    // Letting go in the middle of the movement would keep the page rolling below the next finger.
+    touch(&mut page, "touchCancel", None);
 
     // A finger that rests presses it, but not before.
     page.js("window.scrollTo(0, 200)");

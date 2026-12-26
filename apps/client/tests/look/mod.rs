@@ -248,6 +248,35 @@ fn dots_rush_with_the_page_and_stand_still_with_less_motion() {
     assert_eq!(moving, 0);
 }
 
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn every_start_scatters_the_dots_anew() {
+    let mut page = sample(PHONE);
+    let field = "[...document.querySelectorAll('.dots i, .dots > div')].map(e=>e.getAttribute('style')).join()";
+    let first = page.js(field);
+    page.click("Playlists");
+    page.expect_page("/playlists", "Playlists");
+    assert!(page.js(field) == first, "a new page keeps the field");
+    page.reload();
+    page.wait("!!document.querySelector('.dots .near')");
+    assert!(page.js(field) != first, "a new start has a new one");
+    let at = |page: &mut Browser, time: u32| {
+        page.js(&format!(
+            "['far','middle','near','trails'].map(name=>{{
+               const e=document.querySelector('.dots .'+name);
+               const drift=e.getAnimations().find(a=>a.animationName==='drift');
+               drift.pause(); drift.currentTime={time};
+               return getComputedStyle(e).transform; }})"
+        ))
+    };
+    let (start, later) = (at(&mut page, 0), at(&mut page, 6000));
+    for layer in 0..4 {
+        assert_ne!(start[layer], later[layer], "layer {layer} moves");
+    }
+    assert_eq!(later[2], later[3], "trails stay with their dots");
+    assert_ne!(later[0], later[2], "layers go different ways");
+}
+
 /// Puts a dot behind the middle of an element and returns how much it changes the picture there.
 #[test]
 #[ignore = "requires Chrome and a release web build"]
@@ -284,7 +313,7 @@ fn dots_shine_through_cards_and_lists() {
 fn main_text_is_readable_even_with_a_dot_behind_it() {
     let mut page = sample(PHONE);
     page.js("document.querySelectorAll('.dots i').forEach(e=>e.style.visibility='hidden');
-        document.querySelector('.dots').style.background='var(--accent)';
+        document.querySelector('.dots').style.background='var(--dot)';
         document.querySelector('.dots').style.opacity=getComputedStyle(document.querySelector('.dots .near i')).opacity");
     page.contrast(".ranking .item:nth-child(2) .entry strong");
 }
