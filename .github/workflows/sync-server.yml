@@ -1,0 +1,71 @@
+name: Sync server
+
+# Installs the server for sync and collecting next to the website or updates it. Only starts by
+# hand. See docs/how-to/sync-server.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analytify-server
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  quality:
+    uses: ./.github/workflows/quality.yml
+
+  server:
+    name: Server (${{ matrix.processor }})
+    # An older system than the server's, because a program does not run on one older than its own.
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - processor: x86_64
+            system: ubuntu-22.04
+          - processor: aarch64
+            system: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo build --release --locked --package analytify-server
+      - run: mv target/release/analytify-server "server-$(uname -m)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sync-server-${{ matrix.processor }}
+          path: server-${{ matrix.processor }}
+          if-no-files-found: error
+          retention-days: 14
+
+  install:
+    name: Install
+    needs: [checks, quality, server]
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: sync-server-*
+          merge-multiple: true
+          path: package
+      - run: cp deploy/server/* package/
+      - run: bash deploy/server.sh package
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.REMOTE_USER }}

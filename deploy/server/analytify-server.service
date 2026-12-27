@@ -1,0 +1,33 @@
+[Unit]
+Description=Server of Analytify for sync and collecting
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=analytify-server
+EnvironmentFile=/etc/analytify-server.env
+ExecStart=/opt/analytify-server/server
+Restart=on-failure
+RestartSec=5
+StateDirectory=analytify-server
+StateDirectoryMode=0700
+UMask=0077
+# It only talks to nginx and Spotify and only writes its own data.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

@@ -89,9 +89,12 @@ pub fn play(record: &PlayRecord) -> String {
     key
 }
 
-/// The time in a key from `play`.
+/// The time in a key from `play` or `ranking`.
 pub fn time_of(key: &str) -> Option<i64> {
-    let digits = key.strip_prefix(PLAYS)?.split('/').next()?;
+    let digits = match key.strip_prefix(PLAYS) {
+        Some(rest) => rest.split('/').next()?,
+        None => key.strip_prefix("ranking/")?.split('/').nth(3)?,
+    };
     let shifted = u64::from_str_radix(digits, 16).ok()?;
     Some((shifted ^ (1 << 63)) as i64)
 }

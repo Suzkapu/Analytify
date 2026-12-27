@@ -326,6 +326,25 @@ pub fn describe_song(track: &Track) -> Vec<Item> {
     items
 }
 
+/// Stands for a song or an artist whose description got lost.
+pub(crate) fn nameless(kind: &str, id: &str) -> Item {
+    let (id, name) = (id.to_string(), id.to_string());
+    if kind == "song" {
+        let title = name;
+        Item::Song(SongRecord {
+            id,
+            title,
+            ..Default::default()
+        })
+    } else {
+        Item::Artist(ArtistRecord {
+            id,
+            name,
+            ..Default::default()
+        })
+    }
+}
+
 pub fn describe_artist(artist: &Artist) -> Item {
     Item::Artist(ArtistRecord {
         id: artist.id.clone(),

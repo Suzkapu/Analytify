@@ -10,7 +10,7 @@ workspace = true
 
 [features]
 # Turned on by the desktop and mobile apps.
-native = ["analytify-platform/native", "dep:reqwest"]
+native = ["analytify-platform/native"]
 
 [dependencies]
 analytify-core.workspace = true
@@ -24,8 +24,5 @@ sha2.workspace = true
 gloo-net.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-reqwest = { workspace = true, optional = true }
-
-# Only for the requests of the apps, see `src/http.rs`.
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+reqwest.workspace = true
 tokio.workspace = true
