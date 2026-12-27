@@ -506,6 +506,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn cards_let_more_through_with_full_glass_where_text_allows_it() {
+        assert_eq!(full_veil(Background::Ash), VEIL);
+        for background in [Background::Light, Background::Dark, Background::Onyx] {
+            assert!(full_veil(background) < VEIL, "{background:?}");
+        }
+    }
+
     /// Full glass covers little, so its shade alone has to keep text readable, whatever lies behind.
     #[test]
     fn text_on_full_glass_is_readable_over_white_and_black() {
