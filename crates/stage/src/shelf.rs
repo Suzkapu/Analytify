@@ -1,0 +1,221 @@
+use analytify_core::{
+    Album, Art, Artist, ArtistRef, Capabilities, Date, MusicSource, NewPlaylist, Owner, Pending,
+    Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, Track, ready,
+};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+    task::{Poll, Waker},
+};
+
+/// Everything a source can offer.
+pub fn everything() -> Capabilities {
+    Capabilities {
+        history: true,
+        playlists: true,
+        copies: true,
+        saved_rankings: true,
+        genres: true,
+        analysis: true,
+        online: true,
+        games: true,
+        ..Capabilities::default()
+    }
+}
+
+/// A song that is called like its ID. It comes from the album “Album”.
+pub fn song(id: &str, artists: &[&str]) -> Rc<Track> {
+    let artist = |name: &&str| ArtistRef {
+        id: name.to_lowercase(),
+        name: name.to_string(),
+    };
+    Rc::new(Track {
+        id: id.into(),
+        title: id.into(),
+        artists: artists.iter().map(artist).collect(),
+        album: Rc::new(Album {
+            id: "album".into(),
+            title: "Album".into(),
+            artist: artists.first().copied().unwrap_or_default().into(),
+            released: None,
+            total: None,
+            art: Art::default(),
+            url: None,
+        }),
+        seconds: 60,
+        explicit: false,
+        url: None,
+        isrc: None,
+    })
+}
+
+/// A playlist of mine. Its ID is its name in small letters.
+pub fn playlist(name: &str) -> Playlist {
+    Playlist {
+        id: name.to_lowercase(),
+        name: name.into(),
+        owner: Owner::Me,
+        count: None,
+        favourites: false,
+        mark: None,
+        art: Art::default(),
+        url: None,
+    }
+}
+
+/// A small library that a test fills, breaks and slows down. Clones share everything.
+#[derive(Clone, Default)]
+pub struct Shelf(Rc<Inside>);
+
+struct Inside {
+    can: Cell<Capabilities>,
+    playlists: RefCell<Vec<Playlist>>,
+    songs: RefCell<HashMap<String, Vec<PlaylistSong>>>,
+    trouble: Cell<Option<SourceError>>,
+    locked: RefCell<HashMap<String, SourceError>>,
+    slow: Cell<bool>,
+    waiting: RefCell<Vec<Waker>>,
+    asked: RefCell<Vec<String>>,
+    copies: RefCell<Vec<(String, Vec<String>)>>,
+}
+
+impl Default for Inside {
+    fn default() -> Self {
+        Self {
+            can: Cell::new(everything()),
+            playlists: RefCell::default(),
+            songs: RefCell::default(),
+            trouble: Cell::default(),
+            locked: RefCell::default(),
+            slow: Cell::default(),
+            waiting: RefCell::default(),
+            asked: RefCell::default(),
+            copies: RefCell::default(),
+        }
+    }
+}
+
+impl Shelf {
+    /// Puts a playlist on the shelf, with songs that nobody dated.
+    pub fn with(self, playlist: Playlist, songs: &[Rc<Track>]) -> Self {
+        let undated = |track: &Rc<Track>| PlaylistSong {
+            track: track.clone(),
+            added: None,
+        };
+        self.with_dated(playlist, songs.iter().map(undated).collect())
+    }
+
+    pub fn with_dated(self, playlist: Playlist, songs: Vec<PlaylistSong>) -> Self {
+        self.0.songs.borrow_mut().insert(playlist.id.clone(), songs);
+        self.0.playlists.borrow_mut().push(playlist);
+        self
+    }
+
+    /// Offers less than everything.
+    pub fn that_can(self, can: Capabilities) -> Self {
+        self.0.can.set(can);
+        self
+    }
+
+    /// From now on every question fails, or works again.
+    pub fn fails(&self, error: impl Into<Option<SourceError>>) {
+        self.0.trouble.set(error.into());
+    }
+
+    /// Only the songs of this playlist can't be read.
+    pub fn keeps_closed(&self, id: &str, error: SourceError) {
+        self.0.locked.borrow_mut().insert(id.into(), error);
+    }
+
+    /// Answers arrive only once this is over. The page then has to be looked at again.
+    pub fn is_slow(&self, slow: bool) {
+        self.0.slow.set(slow);
+        if !slow {
+            self.0.waiting.take().into_iter().for_each(Waker::wake);
+        }
+    }
+
+    /// The questions since the last look: `playlists`, `refresh` or the ID of a playlist.
+    pub fn asked(&self) -> Vec<String> {
+        self.0.asked.take()
+    }
+
+    /// Name and song IDs of every playlist that was created.
+    pub fn copies(&self) -> Vec<(String, Vec<String>)> {
+        self.0.copies.borrow().clone()
+    }
+
+    fn note(&self, question: &str) {
+        self.0.asked.borrow_mut().push(question.into());
+    }
+
+    fn answer<T: Clone + Unpin + 'static>(&self, value: Result<T, SourceError>) -> Pending<T> {
+        let inside = self.0.clone();
+        let value = match inside.trouble.get() {
+            Some(error) => Err(error),
+            None => value,
+        };
+        Box::pin(std::future::poll_fn(move |context| {
+            if inside.slow.get() {
+                inside.waiting.borrow_mut().push(context.waker().clone());
+                return Poll::Pending;
+            }
+            Poll::Ready(value.clone())
+        }))
+    }
+}
+
+impl MusicSource for Shelf {
+    fn capabilities(&self) -> Capabilities {
+        self.0.can.get()
+    }
+    /// A Thursday.
+    fn today(&self) -> Date {
+        Date::new(2026, 5, 14)
+    }
+    fn refresh(&self) {
+        self.note("refresh");
+    }
+    fn ranking_dates(&self, _: Period) -> Vec<Date> {
+        Vec::new()
+    }
+    fn top_songs(&self, _: Period, _: Date) -> Pending<Ranking<Track>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn top_artists(&self, _: Period, _: Date) -> Pending<Ranking<Artist>> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn plays(&self) -> Pending<PlayLog> {
+        ready(Err(SourceError::Unsupported))
+    }
+    fn playlists(&self) -> Pending<Vec<Playlist>> {
+        self.note("playlists");
+        self.answer(Ok(self.0.playlists.borrow().clone()))
+    }
+    fn playlist_songs(&self, id: &str) -> Pending<Vec<PlaylistSong>> {
+        self.note(id);
+        if let Some(error) = self.0.locked.borrow().get(id) {
+            return self.answer(Err(*error));
+        }
+        let songs = self.0.songs.borrow().get(id).cloned();
+        self.answer(songs.ok_or(SourceError::Denied))
+    }
+    fn create_playlist(&self, name: &str) -> Pending<NewPlaylist> {
+        if let Some(error) = self.0.trouble.get() {
+            return ready(Err(error));
+        }
+        let mut copies = self.0.copies.borrow_mut();
+        copies.push((name.into(), Vec::new()));
+        ready(Ok(NewPlaylist {
+            id: (copies.len() - 1).to_string(),
+            url: None,
+        }))
+    }
+    fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
+        let at: usize = id.parse().expect("an ID from create_playlist");
+        let ids = songs.iter().map(|song| song.id.clone());
+        self.0.copies.borrow_mut()[at].1.extend(ids);
+        self.answer(Ok(()))
+    }
+}

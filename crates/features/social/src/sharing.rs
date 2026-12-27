@@ -269,6 +269,7 @@ fn UntilField(until: Option<Date>, onchange: EventHandler<Option<Date>>) -> Elem
     let l = ui.language();
     let today = ui.source.read().today();
     let value = until.map(|d| d.to_string()).unwrap_or_default();
+    let over = until.is_some_and(|day| day < today);
     rsx! {
         label { class: "field",
             {l.t("Letzter Tag (optional)", "Last day (optional)")}
@@ -276,10 +277,14 @@ fn UntilField(until: Option<Date>, onchange: EventHandler<Option<Date>>) -> Elem
                 r#type: "date",
                 min: "{today}",
                 value: "{value}",
-                oninput: move |event| {
-                    let day = Date::parse(&event.value()).filter(|day| *day >= today);
-                    onchange.call(day);
-                },
+                "aria-invalid": over,
+                oninput: move |event| onchange.call(Date::parse(&event.value())),
+            }
+            // Leaving such a day out would mean access without an end.
+            if over {
+                small { class: "problem", role: "alert",
+                    {l.t("Dieser Tag ist schon vorbei.", "This day is already over.")}
+                }
             }
         }
     }
@@ -306,7 +311,9 @@ fn ShareForm() -> Element {
             draft.item = Some(item);
         }
     };
-    let complete = draft.person.is_some() && draft.item.is_some();
+    let today = ui.source.read().today();
+    let ends_in_time = until().is_none_or(|day| day >= today);
+    let complete = draft.person.is_some() && draft.item.is_some() && ends_in_time;
     rsx! {
         Dialog {
             title: l.t("Privat teilen", "Share privately"),
