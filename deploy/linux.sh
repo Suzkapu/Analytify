@@ -18,6 +18,12 @@ again=$(mktemp -d)
 (cd "$again" && "$app" --appimage-extract > /dev/null)
 bash deploy/webkit-helpers.sh "$again/squashfs-root"
 bash deploy/system-notices.sh "$again/squashfs-root"
+# The graphics driver of the computer needs its own, usually newer version of these. With an old one from
+# here the driver of AMD and Intel does not load and the window stays empty.
+if ls "$again/squashfs-root/usr/lib/" | grep -E '^libwayland-(client|server)'; then
+  echo "These libraries belong to the system." >&2
+  exit 1
+fi
 bash deploy/check-beat.sh "$again/squashfs-root/AppRun"
 bash deploy/check-graphics.sh "$again/squashfs-root/AppRun"
 echo "Copyright files of $(ls "$again/squashfs-root/usr/share/doc" | wc -l) packages"

@@ -5,6 +5,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 ## 27 December 2026
 
 - Scrolling in the Linux app follows the wheel at once. The app now draws with the graphics card, and the glass is really blurred there. If that fails twice, the app starts without it.
+- The AppImage no longer shows an empty window on computers with new graphics drivers for AMD and Intel.
 - On a phone the period, the day and the comparison above Stats stay on one line.
 - The Linux app moves as smoothly as the screen allows, also with NVIDIA graphics. Before it stopped at about 60 pictures a second.
 - The installed apps show a new page a little sooner after a click.
