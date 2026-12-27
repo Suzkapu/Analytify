@@ -12,6 +12,13 @@ const ZONES: [&str; 5] = [
     "Asia/Tokyo",
 ];
 
+/// The number of leagues alone is not enough, because one of them may have been left since.
+fn free_id(leagues: &[League]) -> String {
+    let mut ids = (1..=leagues.len() + 1).map(|number| format!("league-{number}"));
+    let free = ids.find(|id| leagues.iter().all(|league| league.id != *id));
+    free.expect("there is one more ID than leagues")
+}
+
 #[component]
 pub fn Create(onclose: EventHandler<()>) -> Element {
     let ui = use_ui();
@@ -27,7 +34,7 @@ pub fn Create(onclose: EventHandler<()>) -> Element {
                 class: "stack",
                 onsubmit: move |event| {
                     event.prevent_default();
-                    let id = format!("league-{}", state.leagues.read().len() + 1);
+                    let id = free_id(&state.leagues.read());
                     let me = Member {
                         id: 0,
                         name: String::new(),

@@ -33,6 +33,7 @@ dependencies = [
  "analytify-core",
  "analytify-platform",
  "analytify-settings",
+ "analytify-stage",
  "analytify-ui",
  "dioxus",
 ]
@@ -53,6 +54,7 @@ dependencies = [
  "analytify-settings",
  "analytify-social",
  "analytify-spotify",
+ "analytify-stage",
  "analytify-stats",
  "analytify-storage",
  "analytify-sync",
@@ -77,6 +79,7 @@ name = "analytify-compare"
 version = "0.0.1"
 dependencies = [
  "analytify-core",
+ "analytify-stage",
  "analytify-ui",
  "dioxus",
 ]
@@ -84,6 +87,13 @@ dependencies = [
 [[package]]
 name = "analytify-core"
 version = "0.0.1"
+
+[[package]]
+name = "analytify-coverage"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "analytify-history"
@@ -100,6 +110,7 @@ version = "0.0.1"
 dependencies = [
  "analytify-core",
  "analytify-rounds",
+ "analytify-stage",
  "analytify-ui",
  "dioxus",
 ]
@@ -157,6 +168,7 @@ name = "analytify-playlists"
 version = "0.0.1"
 dependencies = [
  "analytify-core",
+ "analytify-stage",
  "analytify-ui",
  "dioxus",
 ]
@@ -227,6 +239,7 @@ name = "analytify-social"
 version = "0.0.1"
 dependencies = [
  "analytify-core",
+ "analytify-stage",
  "analytify-ui",
  "dioxus",
 ]
@@ -240,6 +253,7 @@ dependencies = [
  "analytify-platform",
  "analytify-sample",
  "analytify-scrobbler",
+ "analytify-stage",
  "analytify-storage",
  "analytify-ui",
  "dioxus",
@@ -278,6 +292,15 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tokio",
+]
+
+[[package]]
+name = "analytify-stage"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-ui",
+ "dioxus",
 ]
 
 [[package]]

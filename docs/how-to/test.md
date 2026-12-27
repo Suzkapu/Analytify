@@ -4,7 +4,7 @@ These are planned checks. See the [build plan](build.md) for when each job runs.
 
 - For each behaviour, write a test and see it fail for the expected reason. Make the smallest change that passes, refactor with the suite green and repeat.
 - Cover the successful flow, cancellation, missing data and recovery for each feature.
-- Use `cargo test` for project tests. Choose the GUI test approach after the [review of `dioxus-test`](../reference/tech-stack.md#infrastructure-and-testing).
+- Use `cargo test` for project tests. Test pages with [`crates/stage`](#test-a-page-by-using-it).
 
 - Use GitHub Actions to run tests and build public-project releases, starting with Windows, Linux, web and Android. Apple builds on macOS runners, signing and distribution follow later.
 - Choose a browser automation tool for Chrome, Firefox, and Safari-related coverage.
@@ -17,6 +17,48 @@ These are planned checks. See the [build plan](build.md) for when each job runs.
 - **Unit tests:** run in parallel on every push, including documentation and tags.
 - **Integration tests:** run on every code push and in full for every release candidate and release.
 - **System tests:** run the cases required for the [release stage](build.md#required-results-by-release-stage). From 0.1.0 every release needs the complete suite, including patches.
+
+## Test a page by using it
+
+`crates/stage` opens a page without a browser. A test presses buttons, types, chooses and reads what is there afterwards. Put these tests in `tests/` of the feature, with a name that says what the person experiences.
+
+```rust
+let shelf = Shelf::default().with(playlist("Night Drive"), &[song("Neon", &["The Comets"])]);
+let mut page = Stage::new(screen, &shelf).open();
+shelf.fails(SourceError::Offline);
+page.press("Refresh");
+assert!(page.message().contains("connection"));
+```
+
+- The page can do no more than a person can. Pressing a button that is missing or disabled fails the test.
+- `Shelf` is a source with invented music. `fails` makes it refuse, `is_slow` lets it answer later, and `keeps_closed` hides one playlist.
+- Give every feature tests in which something goes wrong: wrong or empty input, no permission, no connection, a song that is gone, a choice that is not allowed. Check that the page says so and that nothing was changed.
+- Real layout, focus and animation still need the Chrome tests in `apps/client/tests`.
+
+Then break the code on purpose, see the right test fail, and undo it. `cargo mutants --package <name>` does this for the rules. It does not look inside `rsx!`, so change buttons there by hand, for example by removing what a click does.
+
+### Why whole pages had no tests
+
+On 27 December 2026 the tests ran 82% of all lines, but only 17% of the sign-in pages and less than half of the Song League, Compare and friends. The reasons:
+
+1. Tests could draw a page but not use it, so nothing that happens after a click ever ran.
+2. The check that breaks code on purpose left pages out, because they were "checked in the browser". For these pages nobody had written the browser tests.
+3. Nobody measured which lines run, so the gap was not visible.
+4. These pages arrived together with invented data, before every change needed a test first.
+
+The first tests that used these pages found two faults that people would have met. Two checks on GitHub keep it from happening again:
+
+- **No new line without a test.** `tools/coverage/gaps.txt` lists how many lines of each file no test runs. A pull request that adds one fails, and the message names the file and the lines. A new file starts with none.
+- **Every rule tested, Changed rules tested.** They now break pages too, not only rules.
+
+Run the first one yourself. It takes a few minutes and also prints the share for each area:
+
+```sh
+rustup component add llvm-tools
+cargo run -p analytify-coverage
+```
+
+When you have closed a gap, add `-- --renew` and commit the shorter list. Never raise a number to get a green result. A line that a test runs is not yet a line that a test checks, so still break it on purpose.
 
 ## Replay every workflow
 

@@ -12,3 +12,6 @@ workspace = true
 analytify-core.workspace = true
 analytify-ui.workspace = true
 dioxus.workspace = true
+
+[dev-dependencies]
+analytify-stage.workspace = true

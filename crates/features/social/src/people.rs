@@ -244,6 +244,7 @@ mod tests {
         let mut social = social();
         social.answer_share(1, true);
         assert_eq!(social.shares[0].status, Status::Offered);
+        assert_eq!(social.open_decisions(), 0);
         social.shares[0].status = Status::Requested;
         assert_eq!(social.open_decisions(), 1);
         social.answer_share(1, true);

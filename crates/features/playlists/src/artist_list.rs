@@ -76,13 +76,10 @@ pub fn Artists(filtered: Filtered) -> Element {
     let Pictures { known, mut trouble } = use_pictures(visible);
     let mut found = groups.read().clone();
     found.retain(|g| matches(&view.query, &[&g.artist.name]));
-    found.sort_by_cached_key(|g| {
-        let name = g.artist.name.to_lowercase();
-        match view.order {
-            Order::Name => (0, name),
-            _ => (usize::MAX - g.songs.len(), name),
-        }
-    });
+    found.sort_by_cached_key(|g| g.artist.name.to_lowercase());
+    if view.order != Order::Name {
+        found.sort_by_key(|g| std::cmp::Reverse(g.songs.len()));
+    }
     let ids: Vec<_> = found
         .iter()
         .take((state.shown)())

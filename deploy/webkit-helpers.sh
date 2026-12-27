@@ -31,7 +31,7 @@ START
 done
 
 # Their libraries, except for those that belong to the system itself, the graphics driver or the fonts.
-of_the_system='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|stdc\+\+|gcc_s|z|GL|EGL|GLX|GLdispatch|OpenGL|GLESv2|gbm|drm|X11|X11-xcb|xcb|fontconfig|freetype|harfbuzz|fribidi|expat|uuid|com_err|gmp|gpg-error|p11-kit|asound|jack|usb-1\.0))\.so'
+of_the_system='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|stdc\+\+|gcc_s|z|GL|EGL|GLX|GLdispatch|OpenGL|GLESv2|gbm|drm|X11|X11-xcb|xcb|fontconfig|freetype|harfbuzz|fribidi|expat|uuid|com_err|gmp|gpg-error|p11-kit|asound|jack|usb-1\.0|wayland-(client|server)))\.so'
 ldd "$webkit"/WebKit{Network,Web}Process "$modules/libgiognutls.so" |
   awk '$2 == "=>" && $3 ~ /^\// { print $3 }' | sort -u |
   while read -r library; do
@@ -41,6 +41,13 @@ ldd "$webkit"/WebKit{Network,Web}Process "$modules/libgiognutls.so" |
       echo "Added $name"
     fi
   done
+# The tool that collects the libraries does not know all of these.
+for library in "$app/usr/lib/"*; do
+  if [[ $(basename "$library") =~ $of_the_system ]]; then
+    rm "$library"
+    echo "Left out $(basename "$library")"
+  fi
+done
 
 # Both libraries look for these files at one fixed place of the system. The new address is as long as
 # the old one and starts in the folder that the app is started in.

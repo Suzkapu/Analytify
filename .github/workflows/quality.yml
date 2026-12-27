@@ -63,6 +63,15 @@ jobs:
           - { package: analytify-storage, part: 0/3 }
           - { package: analytify-storage, part: 1/3 }
           - { package: analytify-storage, part: 2/3 }
+          # Pages with tests that use them like a person. Add a page here once it has such tests.
+          - { package: analytify-auth, part: 0/1 }
+          - { package: analytify-compare, part: 0/1 }
+          - { package: analytify-league, part: 0/1 }
+          - { package: analytify-playlists, part: 0/1 }
+          - { package: analytify-social, part: 0/1 }
+          # The two that decide whether a test means anything.
+          - { package: analytify-coverage, part: 0/1 }
+          - { package: analytify-stage, part: 0/1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -72,6 +81,19 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           PACKAGE: ${{ matrix.package }}
+
+  coverage:
+    name: No new line without a test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # Part of Rust, in the version of `rust-toolchain.toml`.
+      - run: rustup component add llvm-tools
+      - name: Run all tests and compare with tools/coverage/gaps.txt
+        run: cargo run --locked --package analytify-coverage
 
   old-data:
     name: Import of old data
@@ -111,7 +133,7 @@ jobs:
 
   gate:
     name: Quality gate
-    needs: [dependencies, text, foundation, old-data, changes]
+    needs: [dependencies, text, foundation, coverage, old-data, changes]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

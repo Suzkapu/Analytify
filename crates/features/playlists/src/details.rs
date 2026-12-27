@@ -522,13 +522,10 @@ fn Albums(filtered: Filtered) -> Element {
     let view = state.view();
     let mut found = groups.read().clone();
     found.retain(|g| matches(&view.query, &[&g.album.title, &g.album.artist]));
-    found.sort_by_cached_key(|g| {
-        let title = g.album.title.to_lowercase();
-        match view.order {
-            Order::Name => (0, title),
-            _ => (usize::MAX - g.songs.len(), title),
-        }
-    });
+    found.sort_by_cached_key(|g| g.album.title.to_lowercase());
+    if view.order != Order::Name {
+        found.sort_by_key(|g| std::cmp::Reverse(g.songs.len()));
+    }
     if found.is_empty() {
         return rsx! {
             NoMatches {}
