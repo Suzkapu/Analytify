@@ -145,6 +145,10 @@ const fn full_veil(background: Background) -> f32 {
     }
 }
 
+/// How far the middle of a card goes from its own colour to that of the page.
+const SOFT_CLEAR: f32 = 0.4;
+const FULL_CLEAR: f32 = 0.8;
+
 /// How much of its own grey full glass has. It is clear, so its shade keeps text readable.
 const FULL_COVER: f32 = 0.35;
 const FULL_MENU_COVER: f32 = 0.5;
@@ -217,9 +221,9 @@ impl Theme {
             full_veil: full_veil(background),
             // On white and on a middle grey it has to cover more, so that its text stays readable.
             cover: match background {
-                Background::Light => 86,
-                Background::Ash => 88,
-                Background::Dark | Background::Onyx => 74,
+                Background::Light => 88,
+                Background::Ash => 89,
+                Background::Dark | Background::Onyx => 78,
             },
         }
     }
@@ -228,6 +232,13 @@ impl Theme {
     fn full_glass(&self, behind: Rgb, cover: f32, shade: f32) -> Rgb {
         let toward = Rgb::hex(if self.light { 0xffffff } else { 0x000000 });
         behind.mix(toward, shade).mix(self.raised, cover)
+    }
+
+    /// The middle of a glass card. In the dark it is closer to the page than its corners. A light card
+    /// stays white, or it would be lost on the page.
+    fn clear_card(&self, clear: f32) -> Rgb {
+        let clear = if self.light { 0.0 } else { clear };
+        self.surface.mix(self.page, clear)
     }
 
     /// The least shade that keeps quiet text and links in a menu readable over white and black.
@@ -289,9 +300,9 @@ impl Theme {
             },
             // The edge of glass from its lit corner to the shaded middle and the far corner.
             if self.light {
-                "--rim:rgb(0 0 0/.1),rgb(0 0 0/.22) 45%,rgb(0 0 0/.14);--behind:blur(16px) saturate(1.6);--shade:rgb(255 255 255/.15)"
+                "--rim:rgb(0 0 0/.1),rgb(0 0 0/.22) 45%,rgb(0 0 0/.14);--behind:blur(12px) saturate(1.5);--shade:rgb(255 255 255/.15)"
             } else {
-                "--rim:rgb(255 255 255/.42),rgb(255 255 255/.1) 32%,rgb(255 255 255/.07) 65%,rgb(255 255 255/.26);--behind:blur(16px) saturate(1.7);--shade:rgb(0 0 0/.4)"
+                "--rim:rgb(255 255 255/.36),rgb(255 255 255/.1) 32%,rgb(255 255 255/.07) 65%,rgb(255 255 255/.26);--behind:blur(12px) saturate(1.5);--shade:rgb(0 0 0/.4)"
             },
         );
         for (name, color) in [
@@ -322,9 +333,17 @@ impl Theme {
             self.menu_shade()
         );
         out += if self.light {
-            "--full-rim:rgb(255 255 255),rgb(0 0 0/.3) 30%,rgb(0 0 0/.12) 65%,rgb(255 255 255/.95);--full-shine:rgb(255 255 255/.95);--full-lift:1;"
+            "--full-rim:rgb(255 255 255),rgb(0 0 0/.3) 30%,rgb(0 0 0/.12) 65%,rgb(255 255 255/.95);--full-shine:rgb(255 255 255/.95);--full-lift:1;\
+             --gloss:inset 1px 1px 0 rgb(255 255 255),inset -1px -1px 0 rgb(0 0 0/.09);\
+             --full-gloss:inset 1.5px 1.5px 0 rgb(255 255 255),inset -1.5px -2.5px 0 rgb(0 0 0/.16);\
+             --glint:rgb(255 255 255);--glint-low:rgb(0 0 0/.1);--full-glint:rgb(255 255 255);--full-glint-low:rgb(0 0 0/.24);\
+             --sheen:50%;--full-sheen:90%;"
         } else {
-            "--full-rim:rgb(255 255 255/.85),rgb(255 255 255/.2) 30%,rgb(255 255 255/.1) 65%,rgb(255 255 255/.6);--full-shine:rgb(255 255 255/.3);--full-lift:1.9;"
+            "--full-rim:rgb(255 255 255/.85),rgb(255 255 255/.2) 30%,rgb(255 255 255/.1) 65%,rgb(255 255 255/.6);--full-shine:rgb(255 255 255/.3);--full-lift:1.9;\
+             --gloss:inset 1px 1px 0 rgb(255 255 255/.22),inset -1px -1px 0 rgb(255 255 255/.08);\
+             --full-gloss:inset 1.5px 1.5px 0 rgb(255 255 255/.45),inset -1px -1px 0 rgb(255 255 255/.22);\
+             --glint:rgb(255 255 255/.3);--glint-low:rgb(255 255 255/.14);--full-glint:rgb(255 255 255/.65);--full-glint-low:rgb(255 255 255/.32);\
+             --sheen:14%;--full-sheen:30%;"
         };
         // Cards let the dots behind them through and still have the colour of their role.
         for (name, color, veil) in [
@@ -334,6 +353,13 @@ impl Theme {
             ("full-veil", self.surface, self.full_veil),
         ] {
             let [r, g, b] = color.through(self.page, veil).0;
+            let _ = write!(out, "--{name}:rgb({r} {g} {b}/{veil});");
+        }
+        for (name, clear, veil) in [
+            ("body", SOFT_CLEAR, VEIL),
+            ("full-body", FULL_CLEAR, self.full_veil),
+        ] {
+            let [r, g, b] = self.clear_card(clear).through(self.page, veil).0;
             let _ = write!(out, "--{name}:rgb({r} {g} {b}/{veil});");
         }
         out
@@ -493,16 +519,44 @@ mod tests {
     #[test]
     fn glass_covers_more_where_text_has_less_contrast() {
         for (background, cover) in [
-            (Background::Light, 86),
-            (Background::Ash, 88),
-            (Background::Dark, 74),
-            (Background::Onyx, 74),
+            (Background::Light, 88),
+            (Background::Ash, 89),
+            (Background::Dark, 78),
+            (Background::Onyx, 78),
         ] {
             let css = Theme::new(Palette::Spotify, background).css();
             assert!(
                 css.contains(&format!("--cover:{cover}%;")),
                 "{background:?}"
             );
+        }
+    }
+
+    /// Soft lies between the weak level of the first version (6 px) and the first strong one (16 px).
+    #[test]
+    fn soft_glass_blurs_less_than_the_first_strong_one() {
+        for background in Background::ALL {
+            let css = Theme::new(Palette::Spotify, background).css();
+            assert!(css.contains("--behind:blur(12px)"), "{background:?}");
+        }
+    }
+
+    /// Clear cards are lit at two corners and closer to the page between them, never brighter than
+    /// the surfaces that text was checked on.
+    #[test]
+    fn clear_cards_keep_their_text_readable() {
+        for palette in Palette::ALL {
+            for background in Background::ALL {
+                let t = Theme::new(palette, background);
+                for clear in [SOFT_CLEAR, FULL_CLEAR] {
+                    let card = t.clear_card(clear);
+                    assert_ne!(card == t.surface, !t.light, "{background:?} {clear}");
+                    for color in [t.text, t.quiet, t.accent] {
+                        let ratio = color.contrast(card);
+                        assert!(ratio >= AAA, "{palette:?} {background:?}: {ratio:.2}");
+                    }
+                }
+            }
         }
     }
 
