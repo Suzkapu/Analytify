@@ -266,11 +266,10 @@ impl Session {
         let mut who = None;
         if let Some(source) = live {
             who = source.account().await.ok().map(|account| account.id);
-            let agreed = who.as_deref().is_some_and(online::agreed);
-            let rules = match agreed {
+            let rules = who.as_deref().map(|who| match online::agreed(who) {
                 true => AGREED,
                 false => source.capabilities().storage,
-            };
+            });
             let saving = self.saving.peek().clone();
             live = Some(saving.start(source, rules, platform::now()).await);
         }
