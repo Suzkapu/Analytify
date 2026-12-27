@@ -27,6 +27,8 @@ pub enum Layer {
     Server,
     /// Checks the repository and never ships.
     Tool,
+    /// Opens screens in tests and never ships.
+    Stage,
 }
 
 impl Layer {
@@ -34,20 +36,24 @@ impl Layer {
         use Layer::*;
         match self {
             Tool => false,
+            Stage => matches!(other, Core | Device | Interface),
             // The rules of the league stand next to the types they use.
             Core => other == Core,
             Data => matches!(other, Core | Data),
             Device => other == Core,
             Source | Interface => matches!(other, Core | Device),
             Feature => matches!(other, Core | Device | Interface),
-            App => !matches!(other, App | Server | Tool),
+            App => !matches!(other, App | Server | Tool | Stage),
             Server => matches!(other, Core | Data | Source),
         }
     }
 
     /// Only these may draw something.
     pub fn has_screens(self) -> bool {
-        matches!(self, Self::Interface | Self::Feature | Self::App)
+        matches!(
+            self,
+            Self::Interface | Self::Feature | Self::App | Self::Stage
+        )
     }
 }
 
@@ -66,6 +72,7 @@ pub fn layer_of(folder: &str) -> Option<Layer> {
         "crates/platform" => Layer::Device,
         "crates/spotify" | "crates/scrobbler" | "crates/sample" => Layer::Source,
         "crates/ui" => Layer::Interface,
+        "crates/stage" => Layer::Stage,
         "apps/client" | "apps/song-league" => Layer::App,
         "apps/server" | "apps/song-league-server" => Layer::Server,
         _ => return None,
@@ -92,6 +99,8 @@ pub struct Crate {
     pub name: String,
     pub folder: String,
     pub ours: Vec<String>,
+    /// Ours as well, but only its tests know them.
+    pub in_tests: Vec<String>,
     pub external: Vec<String>,
 }
 
@@ -114,11 +123,15 @@ pub fn crates(metadata: &Value) -> Vec<Crate> {
             let (ours, external): (Vec<_>, Vec<_>) = list(&package["dependencies"])
                 .into_iter()
                 .partition(|dependency| dependency["path"].is_string());
+            let (in_tests, ours): (Vec<_>, Vec<_>) = ours
+                .into_iter()
+                .partition(|dependency| dependency["kind"] == "dev");
             let names = |list: Vec<Value>| list.iter().map(|d| text(&d["name"])).collect();
             Crate {
                 name: text(&package["name"]),
                 folder: folder.to_string(),
                 ours: names(ours),
+                in_tests: names(in_tests),
                 external: names(external),
             }
         })
@@ -131,7 +144,7 @@ fn short(name: &str) -> &str {
 
 /// Whether a crate contains another one, directly or through the crates it uses.
 fn contains(crates: &[Crate], one: &Crate, wanted: &str) -> bool {
-    let mut found: HashSet<&String> = one.ours.iter().collect();
+    let mut found: HashSet<&String> = one.ours.iter().chain(&one.in_tests).collect();
     // Each round goes one crate deeper, and no way is longer than the list of crates.
     for _ in crates {
         let inner = crates.iter().filter(|c| found.contains(&c.name));
@@ -149,11 +162,15 @@ pub fn problems(crates: &[Crate], approved: &str) -> Vec<String> {
             found.push(format!("{} has no layer, see layer_of", one.folder));
             continue;
         };
-        for used in &one.ours {
+        let ours = one.ours.iter().map(|used| (used, false));
+        let in_tests = one.in_tests.iter().map(|used| (used, true));
+        for (used, in_test) in ours.chain(in_tests) {
             let other = crates.iter().find(|c| c.name == *used);
             let allowed = other
                 .and_then(|c| layer_of(&c.folder))
-                .is_some_and(|other| layer.may_use(other));
+                .is_some_and(|other| {
+                    layer.may_use(other) || in_test && other == Layer::Stage && layer.has_screens()
+                });
             if !allowed && !EXCEPTIONS.contains(&(short(&one.name), short(used))) {
                 found.push(format!("{} must not use {used}", one.name));
             }
@@ -195,6 +212,7 @@ mod tests {
             name: format!("analytify-{}", folder.rsplit('/').next().unwrap()),
             folder: folder.into(),
             ours: list(ours),
+            in_tests: Vec::new(),
             external: list(external),
         }
     }
@@ -262,6 +280,49 @@ mod tests {
     }
 
     #[test]
+    fn the_stage_is_only_there_for_tests() {
+        let stage = || one("crates/stage", &["analytify-ui"], &["dioxus"]);
+        let ui = || one("crates/ui", &[], &[]);
+        let check = |crates: &[Crate]| problems(crates, "`dioxus`");
+        let mut stats = one("crates/features/stats", &[], &[]);
+        stats.in_tests = vec!["analytify-stage".into()];
+        assert!(check(&[stats, stage(), ui()]).is_empty());
+        let stats = one("crates/features/stats", &["analytify-stage"], &[]);
+        assert_eq!(
+            check(&[stats, stage(), ui()]),
+            ["analytify-stats must not use analytify-stage"]
+        );
+        // A test is no way around the other rules.
+        let mut core = one("crates/core", &[], &[]);
+        core.in_tests = vec!["analytify-ui".into()];
+        assert_eq!(
+            check(&[core, ui()]),
+            ["analytify-core must not use analytify-ui"]
+        );
+    }
+
+    #[test]
+    fn metadata_tells_what_only_tests_use() {
+        let metadata = serde_json::json!({
+            "workspace_root": "/w",
+            "packages": [{
+                "name": "analytify-stats",
+                "manifest_path": "/w/crates/features/stats/Cargo.toml",
+                "dependencies": [
+                    { "name": "analytify-core", "path": "/w/crates/core", "kind": null },
+                    { "name": "analytify-stage", "path": "/w/crates/stage", "kind": "dev" },
+                    { "name": "serde", "kind": null },
+                ],
+            }],
+        });
+        let found = &crates(&metadata)[0];
+        assert_eq!(found.folder, "crates/features/stats");
+        assert_eq!(found.ours, ["analytify-core"]);
+        assert_eq!(found.in_tests, ["analytify-stage"]);
+        assert_eq!(found.external, ["serde"]);
+    }
+
+    #[test]
     fn a_folder_without_a_layer_is_reported() {
         assert_eq!(
             check(&[one("crates/misc", &[], &[])]),
@@ -283,6 +344,7 @@ mod tests {
                 name: c.name.clone(),
                 folder: c.folder.clone(),
                 ours: c.ours.clone(),
+                in_tests: Vec::new(),
                 external: Vec::new(),
             }));
             check(&all)
@@ -297,5 +359,11 @@ mod tests {
         assert_eq!(app("apps/server", &rules).len(), 1);
         assert!(app("apps/server", &both[..1]).is_empty());
         assert!(app("apps/song-league", &both[1..]).is_empty());
+        // Not even next to each other in a test.
+        let mut tested = one("apps/song-league", &both[1..], &[]);
+        tested.in_tests = vec!["analytify-spotify".into()];
+        let mut all = vec![tested];
+        all.extend(game);
+        assert_eq!(check(&all).len(), 1);
     }
 }

@@ -29,6 +29,9 @@ dioxus = { workspace = true, features = ["launch"] }
 serde.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+analytify-stage.workspace = true
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 gloo-net.workspace = true
 

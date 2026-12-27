@@ -36,6 +36,10 @@ The maintainer decided on 23 December 2026 that finished work goes live without 
 - Write a failing test before you build or change anything. Then write the smallest change that makes it pass, and clean up while the tests stay green. This applies to everything, including fixes, storage, scripts and workflows.
 - No test, no feature. If you cannot say how to test something, settle that in the issue first.
 - A bug fix starts with a test that shows the bug.
+- Test a page by using it: press its buttons, type into its fields and check what the person then sees. A test that only draws a page runs none of its actions and does not count. `crates/stage` does this without a browser.
+- Every feature also gets tests for what has to go wrong: wrong or missing input, a refused permission, a lost connection, a source that fails, and an action that must not be possible.
+- Prove every new test. Break the code it protects on purpose, see the test fail for that reason, and undo it. If nothing fails, the test is missing something. Never commit the broken code.
+- Before you call something tested, look at which lines no test runs. See [why tests missed whole pages](docs/how-to/test.md#why-whole-pages-had-no-tests).
 - Show in the PR that the new test failed before the change and passes after it. Never skip or weaken a test to get a green result.
 - For text and pure appearance, name the check you used instead, such as a link check or a screenshot comparison.
 
