@@ -2,7 +2,7 @@
 
 use analytify_core::Period;
 use analytify_social::{
-    Direction, FriendsScreen, Item, Person, Share, Social, SocialState, Status,
+    Direction, FriendsScreen, Item, Person, Share, SharingScreen, Social, SocialState, Status,
 };
 use analytify_stage::{Page, Shelf, Stage, note};
 use dioxus::prelude::*;
@@ -104,6 +104,10 @@ fn declining_a_request_leaves_no_trace() {
     page.press_nth(".reply button", 1);
     assert_eq!(friends(&page), [JONAS, LENA]);
     assert_eq!(page.texts(".request strong"), ["Nora"]);
+    // The invitation I sent still waits when nobody waits for me any more.
+    page.press_nth(".reply button", 1);
+    assert!(page.all(".request").is_empty());
+    assert_eq!(page.texts(".sent strong"), ["Frida"]);
 }
 
 #[test]
@@ -220,9 +224,21 @@ fn only_one_row_is_open_and_it_closes_again() {
 
 #[test]
 fn sharing_from_here_opens_the_page_for_it() {
-    let mut page = open();
+    /// The app shows one after the other, and both know the same people.
+    fn both() -> Element {
+        rsx! {
+            {screen()}
+            SharingScreen {}
+        }
+    }
+    let mut page = Stage::new(both, &Shelf::default()).open();
+    assert_eq!(page.dialog(), "");
     ask(&mut page, LENA, "Share something");
     assert_eq!(page.address(), "/sharing");
+    assert_eq!(page.dialog(), "Share privately");
+    page.choose("My stats");
+    page.press("Offer");
+    assert_eq!(page.notes().last().unwrap(), "shares Lena Lena Jonas Lena");
 }
 
 #[test]

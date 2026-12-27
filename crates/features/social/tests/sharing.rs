@@ -239,6 +239,7 @@ fn today_is_the_earliest_last_day() {
     page.choose("Jonas");
     page.choose("My stats");
     page.fill("Last day (optional)", "2026-05-14");
+    assert!(!page.text().contains("This day is already over."));
     page.press("Offer");
     assert_eq!(
         page.notes(),

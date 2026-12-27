@@ -192,6 +192,9 @@ fn an_album_keeps_here_and_liked_apart() {
     assert_eq!(facts, expected);
     assert_eq!(page.texts(".song-lines strong"), ["Nebel", "Ufer"]);
     assert!(page.text().contains("Full album in Spotify"));
+    page.press_in(".toolbar .anchor button", "Most songs");
+    page.press_in(".popover button.choice-row", "Name");
+    assert_eq!(titles(&page), "No album Hafen Segel");
     page.fill("Search albums or artists", "sege");
     assert_eq!(titles(&page), "Segel");
     page.fill("Search albums or artists", "x");
@@ -256,6 +259,9 @@ fn the_latest_songs_say_who_is_missing() {
 fn two_days_count_in_any_order_and_include_themselves() {
     let mut page = open(&shelf());
     added(&mut page, "Date range");
+    // Starts with the last three months.
+    let days = ["From", "Until"].map(|day| page.field(day).get("value").to_string());
+    assert_eq!(days, ["2026-02-14", "2026-05-14"]);
     page.fill("From", "2026-05-12");
     page.fill("Until", "2026-05-09");
     assert_eq!(titles(&page), "Anker Rauch");

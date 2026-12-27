@@ -187,3 +187,17 @@ fn a_page_can_be_german() {
         .open();
     assert_eq!(page.texts("button"), ["Kopie speichern"]);
 }
+
+#[test]
+#[should_panic(expected = "never comes to rest")]
+fn a_page_that_draws_itself_forever_fails() {
+    fn screen() -> Element {
+        let mut count = use_signal(|| 0);
+        use_effect(move || {
+            let now = count();
+            count.set(now + 1);
+        });
+        rsx! { "{count}" }
+    }
+    Stage::new(screen, &Shelf::default()).open();
+}

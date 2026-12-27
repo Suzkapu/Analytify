@@ -14,9 +14,9 @@ const ZONES: [&str; 5] = [
 
 /// The number of leagues alone is not enough, because one of them may have been left since.
 fn free_id(leagues: &[League]) -> String {
-    let mut ids = (1..).map(|number| format!("league-{number}"));
+    let mut ids = (1..=leagues.len() + 1).map(|number| format!("league-{number}"));
     let free = ids.find(|id| leagues.iter().all(|league| league.id != *id));
-    free.expect("numbers never run out")
+    free.expect("there is one more ID than leagues")
 }
 
 #[component]

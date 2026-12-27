@@ -103,6 +103,16 @@ fn every_part_of_the_circles_shows_its_own_songs() {
         let on: Vec<_> = page.all(".regions button");
         assert_eq!(on.iter().filter(|b| pressed(b)).count(), 1);
         assert!(pressed(&on[index]));
+        // Drawn in the order first, second, both.
+        let lit = [
+            [true, false, false],
+            [false, false, true],
+            [false, true, false],
+            [true; 3],
+        ];
+        let parts = page.all(".venn path");
+        let drawn: Vec<_> = parts.iter().map(|p| p.get("class") == "part on").collect();
+        assert_eq!(drawn, lit[index]);
     }
     // The drawing itself can be pressed as well: first, second, both.
     for (part, songs) in [(0, "A"), (1, "D"), (2, "BC")] {
