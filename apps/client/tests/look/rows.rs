@@ -94,8 +94,9 @@ fn the_choices_of_stats_stay_on_one_line_on_a_phone() {
                 page.js("document.querySelector('.choices > button').click()");
                 page.wait("document.querySelectorAll('.choices > .anchor').length===3");
             }
-            // The bar for scrolling takes 15 pixels here, on a phone it takes none.
-            for width in [390, 417] {
+            // The bar for scrolling takes 15 pixels here, on a phone it takes none. The font on
+            // GitHub is wider than those of phones, so narrower ones are not measured.
+            for width in [417, 445] {
                 page.resize(width, 874);
                 // Ending the comparison has a line of its own.
                 let row = controls(&mut page, ".choices > *:nth-child(-n+3)");
