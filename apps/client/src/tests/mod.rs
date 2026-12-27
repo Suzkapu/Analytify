@@ -1,6 +1,7 @@
 //! The screens next to the sketches on the Figma page “01 · Sketches”. Where a sketch and
 //! `docs/explanation/design.md` differ, these tests follow the document.
 
+mod frame;
 mod page;
 mod privacy;
 mod sync;

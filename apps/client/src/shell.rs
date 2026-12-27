@@ -1,4 +1,5 @@
 use crate::{
+    frame::WindowButtons,
     pages::{Login, Route},
     session::{Phase, Session},
 };
@@ -120,6 +121,7 @@ pub fn Shell() -> Element {
                     "aria-current": if in_settings { "page" },
                     Symbol { icon: Icon::Settings }
                 }
+                WindowButtons {}
             }
         }
         if phase == Phase::Sample {

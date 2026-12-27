@@ -4,6 +4,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 27 December 2026
 
+- The Linux app no longer has a grey title bar. The buttons to minimise, maximise and close stand in the bar of the app. Drag that bar to move the window, or click it twice to fill the screen.
 - Sync and automatic collection can be turned on in the settings. Both are off at the start. Rankings and plays from the earlier Analytify come along, and Stats shows what has changed since.
 - Choosing a period, a layout or a time zone opens a menu that looks like the rest of the app, no longer the grey one of the phone.
 
