@@ -2,6 +2,7 @@
 #![cfg(unix)]
 mod cache;
 mod copies;
+mod genres;
 mod liked;
 mod look;
 mod menus;

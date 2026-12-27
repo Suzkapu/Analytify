@@ -64,6 +64,8 @@ pub struct ArtistJson {
     external_urls: Links,
     #[serde(default, deserialize_with = "any_present")]
     images: Vec<Image>,
+    /// Spotify still sends this for top artists, but no longer documents it.
+    genres: Option<Vec<Option<String>>>,
 }
 
 #[derive(Deserialize)]
@@ -178,8 +180,7 @@ pub fn artist(json: ArtistJson) -> Artist {
             .unwrap_or_else(|| format!("{UNVERIFIED}{}", json.name)),
         art: art(json.images, &json.name),
         name: json.name,
-        // Spotify no longer returns genres.
-        genres: None,
+        genres: json.genres.map(|all| all.into_iter().flatten().collect()),
         url: link(json.external_urls),
     }
 }
@@ -441,6 +442,21 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].art.image.as_deref(), Some("https://i.example/320"));
         assert!(found[0].url.is_some());
+    }
+
+    /// Spotify still sends genres but no longer documents them, so the field can be gone any day.
+    #[test]
+    fn genres_that_spotify_leaves_out_are_unknown_and_not_empty() {
+        let genres = |field: &str| {
+            let json = format!(r#"{{"id": "a1", "name": "Mira Vale"{field}}}"#);
+            artist(serde_json::from_str(&json).unwrap()).genres
+        };
+        let sent = genres(r#", "genres": ["dream pop", null, "indie"]"#);
+        assert_eq!(sent, Some(vec!["dream pop".into(), "indie".into()]));
+        assert_eq!(genres(r#", "genres": []"#), Some(vec![]));
+        for missing in ["", r#", "genres": null"#] {
+            assert_eq!(genres(missing), None, "{missing}");
+        }
     }
 
     #[test]

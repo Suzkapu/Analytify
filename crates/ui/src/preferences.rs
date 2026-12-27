@@ -444,6 +444,7 @@ mod tests {
             playlists: true,
             copies: true,
             saved_rankings: true,
+            genres: true,
             analysis: true,
             online: true,
             games: true,
