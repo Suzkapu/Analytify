@@ -327,8 +327,7 @@ impl Preferences {
     pub fn set_in_bar(&mut self, can: Capabilities, feature: Feature, on: bool) {
         let (bar, more) = self.mobile_split(can);
         if on && more.contains(&feature) && self.bar_has_room(can) {
-            let rest = more.into_iter().filter(|f| *f != feature);
-            let order: Vec<_> = bar.into_iter().chain([feature]).chain(rest).collect();
+            let order: Vec<_> = bar.into_iter().chain([feature]).collect();
             self.shortcuts = rearranged(&self.shortcuts, &order);
             self.outside_bar.retain(|f| *f != feature);
         } else if !on && bar.contains(&feature) && bar.len() > 1 {

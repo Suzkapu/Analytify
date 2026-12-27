@@ -1,6 +1,6 @@
 use crate::screen::Section;
 use analytify_ui::{
-    Feature, Icon, Language, Preferences, Steps, Symbol, rearranged, shift, use_lang, use_ui,
+    Feature, Icon, Preferences, Steps, Symbol, rearranged, shift, use_lang, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -21,10 +21,15 @@ pub fn NavigationSettings() -> Element {
         .filter(|f| f.available(can))
         .collect();
     let alone = bar.len() == 1;
+    let direction = l.t(
+        "Was hier oben steht, steht in der Leiste ganz links.",
+        "The top entry here is the first one on the left.",
+    );
+    let add = l.t("Hinzufügen", "Add");
     rsx! {
         Section { title: l.t("Leiste unten am Handy", "Bottom bar on phones"), scope: device,
             div { class: "stack bar-choice",
-                p { {direction(l)} }
+                p { "{direction}" }
                 h3 { {l.t("In der Leiste", "In the bar")} }
                 Order {
                     items: bar,
@@ -51,11 +56,11 @@ pub fn NavigationSettings() -> Element {
                                 Sign { feature }
                                 button {
                                     r#type: "button",
-                                    "aria-label": "{feature.name(l)}: {add(l)}",
+                                    "aria-label": "{feature.name(l)}: {add}",
                                     disabled: !room,
                                     onclick: move |_| prefs.write().set_in_bar(can, feature, true),
                                     Symbol { icon: Icon::Plus }
-                                    {add(l)}
+                                    "{add}"
                                 }
                             }
                         }
@@ -72,7 +77,7 @@ pub fn NavigationSettings() -> Element {
             }
         }
         Section { title: l.t("Tabs oben in breiten Fenstern", "Tabs at the top in wide windows"), scope: device,
-            p { {direction(l)} }
+            p { "{direction}" }
             Order {
                 items: tabs,
                 onchange: move |order: Vec<Feature>| {
@@ -83,17 +88,6 @@ pub fn NavigationSettings() -> Element {
             Restore { onclick: move |()| prefs.write().tabs = Preferences::default().tabs }
         }
     }
-}
-
-fn direction(l: Language) -> &'static str {
-    l.t(
-        "Was hier oben steht, steht in der Leiste ganz links.",
-        "The top entry here is the first one on the left.",
-    )
-}
-
-fn add(l: Language) -> &'static str {
-    l.t("Hinzufügen", "Add")
 }
 
 #[component]
