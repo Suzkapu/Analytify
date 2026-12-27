@@ -20,6 +20,13 @@ setInterval(() => {
 /// Answers a touch in the page itself. The rest of the file finds no colours to apply in an app.
 const TOUCH: &str = include_str!("../public/assets/start-410eb562.js");
 
+/// Changes the page as soon as the app says so. Dioxus 0.7 otherwise keeps every change until the next
+/// picture, so a click shows one picture later than on the website, and nothing changes while the window
+/// is hidden. The field is meant for tests without a window and does nothing else.
+const AT_ONCE: &str = r#"<script>
+addEventListener("load", () => (window.interpreter.headless = true));
+</script>"#;
+
 /// The same page as the website. An installed app is ready within a moment, so the page is marked to
 /// play the lightning strike to its end. It also gets the chosen colours right here, where the website
 /// needs a script.
@@ -31,7 +38,7 @@ pub fn page(prefs: &Preferences, on_android: bool) -> String {
     );
     let awake = if on_android { AWAKE } else { "" };
     let look = format!(
-        "<style>{}</style><script>{TOUCH}</script>{awake}",
+        "<style>{}</style><script>{TOUCH}</script>{AT_ONCE}{awake}",
         start_style(prefs)
     );
     page.lines()

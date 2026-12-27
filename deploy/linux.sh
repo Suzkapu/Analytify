@@ -18,6 +18,7 @@ again=$(mktemp -d)
 (cd "$again" && "$app" --appimage-extract > /dev/null)
 bash deploy/webkit-helpers.sh "$again/squashfs-root"
 bash deploy/system-notices.sh "$again/squashfs-root"
+bash deploy/check-beat.sh "$again/squashfs-root/AppRun"
 echo "Copyright files of $(ls "$again/squashfs-root/usr/share/doc" | wc -l) packages"
 mksquashfs "$again/squashfs-root" "$again/folder" -root-owned -noappend -no-progress -comp gzip > /dev/null
 head -c "$("$app" --appimage-offset)" "$app" > "$again/starter"
