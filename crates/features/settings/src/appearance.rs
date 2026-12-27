@@ -1,8 +1,7 @@
-use crate::screen::Section;
+use crate::{navigation::NavigationSettings, screen::Section};
 use analytify_ui::{
     Background, CompareStart, Density, Dropdown, Feature, Language, Layout, Palette, PerRow,
-    Preferences, Segmented, Steps, Switch, highlight_label, per_row_label, rearranged, shift,
-    use_ui,
+    Segmented, Switch, highlight_label, per_row_label, use_ui,
 };
 use dioxus::prelude::*;
 
@@ -109,7 +108,6 @@ pub fn AppearanceSettings() -> Element {
         .into_iter()
         .filter(|f| f.available(can))
         .collect();
-    let (bar, more) = current.mobile_split(can);
     rsx! {
         Section { title: l.t("Farben", "Colours"), scope: device,
             AppearancePanel {}
@@ -188,90 +186,6 @@ pub fn AppearanceSettings() -> Element {
                 }
             }
         }
-        Section { title: l.t("Navigation", "Navigation"), scope: device,
-            div { class: "two",
-                Order {
-                    title: l.t("Handy: untere Leiste", "Phone: bottom bar"),
-                    hint: if more.is_empty() {
-                        ""
-                    } else {
-                        l.t(
-                            "Die ersten vier stehen in der Leiste, der Rest unter „Mehr“.",
-                            "The first four are in the bar, the rest under “More”.",
-                        )
-                    },
-                    divider: if more.is_empty() { 0 } else { bar.len() },
-                    items: [bar, more].concat(),
-                    onchange: move |order: Vec<Feature>| {
-                        let all = rearranged(&prefs.peek().shortcuts, &order);
-                        prefs.write().shortcuts = all;
-                    },
-                }
-                Order {
-                    title: l.t("Breite Fenster: Tabs oben", "Wide windows: tabs at the top"),
-                    items: current.ordered_tabs().into_iter().filter(|f| f.available(can)).collect::<Vec<_>>(),
-                    onchange: move |order: Vec<Feature>| {
-                        let all = rearranged(&prefs.peek().tabs, &order);
-                        prefs.write().tabs = all;
-                    },
-                }
-            }
-            button {
-                r#type: "button",
-                onclick: move |_| {
-                    let fresh = Preferences::default();
-                    let mut prefs = prefs.write();
-                    prefs.tabs = fresh.tabs;
-                    prefs.shortcuts = fresh.shortcuts;
-                },
-                {l.t("Reihenfolge zurücksetzen", "Restore defaults")}
-            }
-        }
-    }
-}
-
-#[component]
-fn Order(
-    title: String,
-    #[props(default)] hint: String,
-    items: Vec<Feature>,
-    /// Draws a line after this many entries.
-    #[props(default)]
-    divider: usize,
-    onchange: EventHandler<Vec<Feature>>,
-) -> Element {
-    let l = use_ui().language();
-    let count = items.len();
-    rsx! {
-        div { class: "stack tight",
-            h3 { "{title}" }
-            if !hint.is_empty() {
-                small { "{hint}" }
-            }
-            ol { class: "order",
-                for (index , feature) in items.iter().copied().enumerate() {
-                    li {
-                        key: "{feature.path()}",
-                        class: if divider > 0 && index == divider { "divided" },
-                        span { class: "grow", "{feature.name(l)}" }
-                        Steps {
-                            name: feature.name(l),
-                            up: l.t("nach oben", "move up"),
-                            down: l.t("nach unten", "move down"),
-                            first: index == 0,
-                            last: index + 1 == count,
-                            onmove: {
-                                let items = items.clone();
-                                move |down| {
-                                    let mut order = items.clone();
-                                    shift(&mut order, index, down);
-                                    onchange.call(order);
-                                }
-                            },
-                        }
-                    }
-                }
-            }
-        }
+        NavigationSettings {}
     }
 }

@@ -1,4 +1,4 @@
-use crate::{Background, Language, Palette};
+use crate::{Background, Icon, Language, Palette};
 use analytify_core::Capabilities;
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -44,6 +44,18 @@ impl Feature {
             Self::History => l.t("Hörverlauf", "Listening history"),
             Self::Compare => l.t("Playlists vergleichen", "Compare playlists"),
             _ => self.name(l),
+        }
+    }
+
+    pub fn icon(self) -> Icon {
+        match self {
+            Self::Stats => Icon::Stats,
+            Self::History => Icon::History,
+            Self::Playlists => Icon::Playlists,
+            Self::Compare => Icon::Compare,
+            Self::Friends => Icon::Friends,
+            Self::Sharing => Icon::Sharing,
+            Self::League => Icon::League,
         }
     }
 
@@ -186,9 +198,12 @@ pub struct Preferences {
     /// Order of the tabs on wide screens.
     #[serde(deserialize_with = "known_items")]
     pub tabs: Vec<Feature>,
-    /// The four places before “More” on narrow screens.
+    /// Order of the destinations on narrow screens. The first ones fill the bar.
     #[serde(deserialize_with = "known_items")]
     pub shortcuts: Vec<Feature>,
+    /// Destinations that were taken out of the bar on narrow screens and stay under “More”.
+    #[serde(deserialize_with = "known_items")]
+    pub outside_bar: Vec<Feature>,
     #[serde(deserialize_with = "known_or_default")]
     pub compare_start: CompareStart,
     #[serde(deserialize_with = "known_or_default")]
@@ -230,6 +245,7 @@ impl Default for Preferences {
                 Feature::Playlists,
                 Feature::Friends,
             ],
+            outside_bar: Vec::new(),
             compare_start: CompareStart::Off,
             glass: Glass::Full,
             text_size: TextSize::Normal,
@@ -290,14 +306,39 @@ impl Preferences {
             .into_iter()
             .filter(|f| f.available(can))
             .collect();
-        // Without a rest there is no need for “More”, so its place is free.
-        let places = if all.len() <= SHORTCUTS + 1 {
-            all.len()
-        } else {
-            SHORTCUTS
-        };
-        let (bar, more) = all.split_at(places);
-        (bar.to_vec(), more.to_vec())
+        let mut bar = all.clone();
+        bar.retain(|f| !self.outside_bar.contains(f));
+        if bar.is_empty() {
+            bar.extend(all.first());
+        }
+        bar.truncate(places(all.len()));
+        let more = all.into_iter().filter(|f| !bar.contains(f)).collect();
+        (bar, more)
+    }
+
+    /// Whether the bottom bar can take one more destination.
+    pub fn bar_has_room(&self, can: Capabilities) -> bool {
+        let (bar, more) = self.mobile_split(can);
+        bar.len() < places(bar.len() + more.len())
+    }
+
+    /// Puts a destination at the end of the bottom bar or takes it out. A full bar takes no more, and
+    /// the last destination stays.
+    pub fn set_in_bar(&mut self, can: Capabilities, feature: Feature, on: bool) {
+        let (bar, more) = self.mobile_split(can);
+        if on && more.contains(&feature) && self.bar_has_room(can) {
+            let rest = more.into_iter().filter(|f| *f != feature);
+            let order: Vec<_> = bar.into_iter().chain([feature]).chain(rest).collect();
+            self.shortcuts = rearranged(&self.shortcuts, &order);
+            self.outside_bar.retain(|f| *f != feature);
+        } else if !on && bar.contains(&feature) && bar.len() > 1 {
+            // Otherwise the next one from “More” would move up into the free place.
+            for out in more.into_iter().chain([feature]) {
+                if !self.outside_bar.contains(&out) {
+                    self.outside_bar.push(out);
+                }
+            }
+        }
     }
 
     pub fn is_muted(&self, feature: Feature) -> bool {
@@ -321,6 +362,16 @@ impl Preferences {
         if !on {
             self.silent_events.push(event.into());
         }
+    }
+}
+
+/// How many destinations fit into the bottom bar. Without a rest there is no need for “More”, so its
+/// place is free.
+fn places(count: usize) -> usize {
+    if count <= SHORTCUTS + 1 {
+        count
+    } else {
+        SHORTCUTS
     }
 }
 
@@ -490,6 +541,106 @@ mod tests {
         assert_eq!(
             prefs.mobile_split(small),
             (vec![Feature::Stats, Feature::History], vec![])
+        );
+    }
+
+    fn only(history: bool, playlists: bool) -> Capabilities {
+        Capabilities {
+            history,
+            playlists,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_destination_leaves_the_bar_and_nothing_takes_its_place() {
+        use Feature::*;
+        let mut prefs = Preferences::default();
+        assert!(!prefs.bar_has_room(everything()));
+        prefs.set_in_bar(everything(), History, false);
+        assert_eq!(
+            prefs.mobile_split(everything()),
+            (
+                vec![Stats, Playlists, Friends],
+                vec![History, Sharing, Compare, League]
+            )
+        );
+        assert!(prefs.bar_has_room(everything()));
+        assert_eq!(Preferences::parse(&prefs.to_text()), prefs);
+
+        // It comes back at the end, before those that stay under “More”.
+        prefs.set_in_bar(everything(), League, true);
+        let (bar, more) = prefs.mobile_split(everything());
+        assert_eq!(bar, [Stats, Playlists, Friends, League]);
+        assert_eq!(more, [History, Sharing, Compare]);
+        assert!(!prefs.bar_has_room(everything()));
+    }
+
+    #[test]
+    fn a_full_bar_and_the_last_destination_stay_as_they_are() {
+        use Feature::*;
+        let mut prefs = Preferences::default();
+        prefs.set_in_bar(everything(), League, true);
+        assert_eq!(prefs, Preferences::default());
+
+        let can = only(true, false);
+        prefs.set_in_bar(can, Stats, false);
+        assert_eq!(prefs.mobile_split(can), (vec![History], vec![Stats]));
+        let before = prefs.clone();
+        prefs.set_in_bar(can, History, false);
+        assert_eq!(prefs, before);
+    }
+
+    /// With Spotify there are three destinations, and all of them fit.
+    #[test]
+    fn a_bar_with_room_for_everything_can_still_be_shorter() {
+        use Feature::*;
+        let can = only(true, true);
+        let mut prefs = Preferences::default();
+        prefs.set_in_bar(can, Stats, false);
+        assert_eq!(
+            prefs.mobile_split(can),
+            (vec![History, Playlists], vec![Stats])
+        );
+        prefs.set_in_bar(can, Stats, true);
+        assert_eq!(
+            prefs.mobile_split(can),
+            (vec![History, Playlists, Stats], vec![])
+        );
+        // The others were never taken out.
+        assert_eq!(prefs.mobile_split(everything()).0.len(), 4);
+    }
+
+    /// Without a fifth place for “More”, the fifth destination can have it.
+    #[test]
+    fn five_destinations_fit_without_more() {
+        use Feature::*;
+        let can = Capabilities {
+            online: true,
+            ..only(true, true)
+        };
+        let mut prefs = Preferences::default();
+        assert_eq!(prefs.mobile_split(can).0.len(), 5);
+        assert!(!prefs.bar_has_room(can));
+        prefs.set_in_bar(can, Playlists, false);
+        assert!(prefs.bar_has_room(can));
+        prefs.set_in_bar(can, Playlists, true);
+        assert_eq!(
+            prefs.mobile_split(can),
+            (vec![Stats, History, Friends, Sharing, Playlists], vec![])
+        );
+    }
+
+    /// Another source can offer only what was taken out before.
+    #[test]
+    fn the_bar_is_never_empty() {
+        let prefs = Preferences {
+            outside_bar: vec![Feature::Stats, Feature::History],
+            ..Default::default()
+        };
+        assert_eq!(
+            prefs.mobile_split(only(true, false)),
+            (vec![Feature::Stats], vec![Feature::History])
         );
     }
 
