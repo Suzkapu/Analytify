@@ -10,7 +10,7 @@ use analytify_storage::{
 };
 use analytify_sync::{self as sync, Centre, Done, Pending, Remote, Side, run};
 use common::*;
-use std::{path::PathBuf, rc::Rc};
+use std::{path::PathBuf, rc::Rc, time::Duration};
 
 fn wait<T>(work: impl Future<Output = T>) -> T {
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -367,8 +367,12 @@ fn a_new_permission_during_a_round_wins() {
     wait(async {
         tokio::join!(async { house.pull("id-mira").await.unwrap() }, async {
             tokio::task::yield_now().await;
-            // A second round at the same time would use the same key twice.
-            house.pull("id-mira").await.unwrap();
+            // A second round at the same time would use the same key twice. It has nothing to wait for.
+            let second = std::pin::pin!(house.pull("id-mira"));
+            assert_eq!(
+                tokio::time::timeout(Duration::ZERO, second).await,
+                Ok(Ok(()))
+            );
             assert!(house.due().await.unwrap().is_empty());
             fake.with(|w| w.paused = false);
             let grant = fake.grant("mira");
@@ -610,7 +614,14 @@ fn damaged_music_and_a_lost_permission_are_reported() {
     fake.later(5 * MINUTE - 1);
     assert_eq!(mira.pull_due(), 0);
     put(before.unwrap()).unwrap();
+    // Written by a version from the future. Nothing can be opened at all.
+    let format = |text: &str| vec![Change::Put("format".into(), text.into())];
+    at_once(engine.commit(format("99"))).unwrap();
     fake.later(1);
+    assert_eq!(mira.pull_due(), 1);
+    assert_eq!(mira.trouble().as_deref(), Some("later"));
+    at_once(engine.commit(format("1"))).unwrap();
+    fake.later(5 * MINUTE);
     assert_eq!(mira.pull_due(), 1);
     assert_eq!(mira.trouble(), None);
 
