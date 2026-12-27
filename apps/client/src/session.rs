@@ -188,8 +188,6 @@ impl Session {
                 spawn(session.round());
             }
         });
-        // Without a device time does not pass.
-        #[cfg(any(feature = "native", target_arch = "wasm32"))]
         use_future(move || async move {
             loop {
                 platform::pause(std::time::Duration::from_secs(60)).await;
@@ -455,7 +453,6 @@ impl Session {
         self.who.peek().as_deref() == Some(who)
     }
 
-    #[cfg(any(feature = "native", target_arch = "wasm32"))]
     async fn minute(mut self) {
         let rest = *self.rest.peek();
         self.rest.set(rest.saturating_sub(1));
@@ -492,8 +489,8 @@ impl Session {
                 state.synced = Some(platform::now());
                 state.problem = None;
                 drop(state);
-                if done.rankings + done.plays > 0 && kept.reread().await.is_ok() {
-                    self.show_arrivals(done.rankings > 0);
+                if (done.rankings, done.plays) != (0, 0) && kept.reread().await.is_ok() {
+                    self.show_arrivals();
                 }
             }
             Err(fault) => {
@@ -508,14 +505,12 @@ impl Session {
     }
 
     /// The open page reads its data again, without losing anything someone chose there.
-    fn show_arrivals(mut self, rankings: bool) {
+    fn show_arrivals(mut self) {
         let source = self.ui.source.peek().clone();
-        if rankings {
-            let stats = self.states.stats();
-            let days = source.ranking_dates(stats.period());
-            let start = self.ui.prefs.peek().compare_start;
-            stats.days_arrived(start, &days);
-        }
+        let stats = self.states.stats();
+        let days = source.ranking_dates(stats.period());
+        let start = self.ui.prefs.peek().compare_start;
+        stats.days_arrived(start, &days);
         self.ui.source.set(source);
     }
 
@@ -606,23 +601,23 @@ impl Session {
         let (Some(who), l) = (self.who.peek().clone(), self.ui.language()) else {
             return;
         };
-        let permit = match permit {
-            Ok(Some(permit)) => permit,
-            Ok(None) | Err(Fault::Denied) => {
-                return self.ui.say(l.t(
-                    "Ohne die Erlaubnis bleibt die Erfassung, wie sie war.",
-                    "Without the permission, collection stays as it was.",
-                ));
-            }
-            Err(fault) => return self.ui.say(fault.text(l)),
-        };
         let server = self.server.peek().clone();
-        if self.switch(server.start_collecting(&who, &permit)).await {
-            self.agree().await;
-            self.look().await;
-            self.ui
-                .say(l.t("Die Erfassung ist an.", "Collection is on."));
+        match permit {
+            Ok(Some(permit)) => {
+                if self.switch(server.start_collecting(&who, &permit)).await {
+                    self.agree().await;
+                    self.ui
+                        .say(l.t("Die Erfassung ist an.", "Collection is on."));
+                }
+            }
+            Ok(None) | Err(Fault::Denied) => self.ui.say(l.t(
+                "Ohne die Erlaubnis bleibt die Erfassung, wie sie war.",
+                "Without the permission, collection stays as it was.",
+            )),
+            Err(fault) => self.ui.say(fault.text(l)),
         }
+        // In an app the page with the switches was open all the time, so it does not look itself.
+        self.look().await;
     }
 
     async fn delete_online(mut self) {

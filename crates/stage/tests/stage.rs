@@ -1,7 +1,7 @@
 //! The stage has to refuse what a person could not do, or a test would pass on a broken screen.
 
 use analytify_core::{Capabilities, SourceError};
-use analytify_stage::{Page, Shelf, Stage, everything, note, playlist, song};
+use analytify_stage::{Page, Shelf, Stage, everything, note, open_app, playlist, song};
 use analytify_ui::{Confirm, LoadState, SaveCopy, SearchField, use_load, use_ui};
 use dioxus::prelude::*;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -261,4 +261,34 @@ fn preferences_and_limits_reach_the_page() {
     let nothing = Shelf::default().that_can(Capabilities::default());
     let page = Stage::new(screen, &nothing).open();
     assert_eq!(page.text(), format!("{:?}", Capabilities::default()));
+}
+
+#[test]
+fn a_page_hears_what_happens_outside() {
+    fn screen() -> Element {
+        let mut count = use_context_provider(|| Signal::new(0));
+        use_hook(|| COUNT.set(Some(count)));
+        rsx! {
+            button { onclick: move |_| count += 1, "Pressed {count} times" }
+        }
+    }
+    thread_local! {
+        static COUNT: std::cell::Cell<Option<Signal<i32>>> = const { std::cell::Cell::new(None) };
+    }
+    let mut page = Stage::new(screen, &Shelf::default()).open();
+    page.meanwhile(|| COUNT.get().unwrap().set(5));
+    assert_eq!(page.texts("button"), ["Pressed 5 times"]);
+}
+
+#[test]
+fn a_whole_app_brings_its_own_addresses() {
+    #[component]
+    fn App() -> Element {
+        rsx! {
+            p { {dioxus::history::history().current_route()} }
+        }
+    }
+    let page = open_app(App, "/there?open=1");
+    assert_eq!(page.texts("p"), ["/there?open=1"]);
+    assert_eq!(page.address(), "/there?open=1");
 }

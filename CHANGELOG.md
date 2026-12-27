@@ -4,6 +4,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 27 December 2026
 
+- In the apps, both switches for sync and automatic collection work again right after you say no to Spotify's question. Before, they stayed at “Checking…” until you left the page.
 - Scrolling in the Linux app follows the wheel at once, with about 60 pictures a second. The app now draws with the graphics card, and the glass is really blurred there. If that fails twice, the app starts without it.
 - The AppImage no longer shows an empty window on computers with new graphics drivers for AMD and Intel.
 - Sharing says when the chosen last day is already over. Before, the date was dropped and the share had no end.

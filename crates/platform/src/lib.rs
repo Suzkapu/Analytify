@@ -12,6 +12,8 @@ mod device;
 #[cfg(not(any(feature = "native", target_arch = "wasm32")))]
 #[path = "headless.rs"]
 mod device;
+#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
+pub mod pretend;
 
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 pub use device::folder;

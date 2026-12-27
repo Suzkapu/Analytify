@@ -22,5 +22,5 @@ mod page;
 mod shelf;
 
 pub use node::{Node, picture};
-pub use page::{Page, Stage, note};
+pub use page::{Page, Stage, note, open_app};
 pub use shelf::{Shelf, everything, playlist, song};

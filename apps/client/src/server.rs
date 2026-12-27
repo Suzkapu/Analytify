@@ -30,10 +30,6 @@ pub trait Server {
 pub use analytify_settings::OnlineProblem as Fault;
 
 /// What an answer means. A website without the server answers with its own page.
-#[cfg_attr(
-    not(any(test, feature = "native", target_arch = "wasm32")),
-    allow(dead_code)
-)]
 fn understood(status: u16, body: String) -> Result<String, Fault> {
     let json = serde_json::from_str::<serde_json::Value>(&body);
     let Ok(json) = json else {
@@ -59,82 +55,105 @@ fn understood(status: u16, body: String) -> Result<String, Fault> {
 /// The server of the website. Apps know the address of the website.
 pub struct Website;
 
-#[cfg(any(feature = "native", target_arch = "wasm32"))]
 fn address(path: &str) -> String {
     format!("{}/api/v1{path}", analytify_platform::origin())
 }
 
 #[cfg(target_arch = "wasm32")]
-impl Server for Website {
-    fn ask(&self, question: Question) -> Pending<String> {
-        use gloo_net::http::Method;
-        use gloo_net::http::RequestBuilder;
-        Box::pin(async move {
-            let method = match question.way {
-                Way::Get => Method::GET,
-                Way::Post => Method::POST,
-                Way::Put => Method::PUT,
-                Way::Delete => Method::DELETE,
-            };
-            let mut request = RequestBuilder::new(&address(&question.path)).method(method);
-            if let Some(key) = question.key {
-                request = request.header("Authorization", &format!("Bearer {key}"));
-            }
-            let request = match question.way {
-                Way::Get => request.build(),
-                _ => {
-                    let request = request.header("Content-Type", "application/json");
-                    request.body(question.body)
+mod web {
+    use super::*;
+
+    impl Server for Website {
+        fn ask(&self, question: Question) -> Pending<String> {
+            use gloo_net::http::Method;
+            use gloo_net::http::RequestBuilder;
+            Box::pin(async move {
+                let method = match question.way {
+                    Way::Get => Method::GET,
+                    Way::Post => Method::POST,
+                    Way::Put => Method::PUT,
+                    Way::Delete => Method::DELETE,
+                };
+                let mut request = RequestBuilder::new(&address(&question.path)).method(method);
+                if let Some(key) = question.key {
+                    request = request.header("Authorization", &format!("Bearer {key}"));
                 }
-            };
-            let request = request.map_err(|_| Fault::TryLater)?;
-            let answer = request.send().await.map_err(|_| Fault::Offline)?;
-            let text = answer.text().await.map_err(|_| Fault::Offline)?;
-            understood(answer.status(), text)
-        })
+                let request = match question.way {
+                    Way::Get => request.build(),
+                    _ => {
+                        let request = request.header("Content-Type", "application/json");
+                        request.body(question.body)
+                    }
+                };
+                let request = request.map_err(|_| Fault::TryLater)?;
+                let answer = request.send().await.map_err(|_| Fault::Offline)?;
+                let text = answer.text().await.map_err(|_| Fault::Offline)?;
+                understood(answer.status(), text)
+            })
+        }
     }
 }
 
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-impl Server for Website {
-    fn ask(&self, question: Question) -> Pending<String> {
-        use reqwest::{Client, Method};
-        use std::{sync::OnceLock, time::Duration};
-        static CLIENT: OnceLock<Client> = OnceLock::new();
-        Box::pin(async move {
-            let client = CLIENT.get_or_init(|| {
-                let client = Client::builder().https_only(true);
-                // A part of the music can be a few megabytes.
-                let client = client.timeout(Duration::from_secs(60)).build();
-                client.expect("the certificates are part of the app")
-            });
-            let method = match question.way {
-                Way::Get => Method::GET,
-                Way::Post => Method::POST,
-                Way::Put => Method::PUT,
-                Way::Delete => Method::DELETE,
-            };
-            let mut request = client.request(method, address(&question.path));
-            if let Some(key) = question.key {
-                request = request.bearer_auth(key);
-            }
-            if question.way != Way::Get {
-                request = request.header("Content-Type", "application/json");
-                request = request.body(question.body);
-            }
-            let answer = request.send().await.map_err(|_| Fault::Offline)?;
-            let status = answer.status().as_u16();
-            let text = answer.text().await.map_err(|_| Fault::Offline)?;
-            understood(status, text)
-        })
+mod native {
+    use super::*;
+
+    impl Server for Website {
+        fn ask(&self, question: Question) -> Pending<String> {
+            use reqwest::{Client, Method};
+            use std::{sync::OnceLock, time::Duration};
+            static CLIENT: OnceLock<Client> = OnceLock::new();
+            Box::pin(async move {
+                let client = CLIENT.get_or_init(|| {
+                    let client = Client::builder().https_only(true);
+                    // A part of the music can be a few megabytes.
+                    let client = client.timeout(Duration::from_secs(60)).build();
+                    client.expect("the certificates are part of the app")
+                });
+                let method = match question.way {
+                    Way::Get => Method::GET,
+                    Way::Post => Method::POST,
+                    Way::Put => Method::PUT,
+                    Way::Delete => Method::DELETE,
+                };
+                let mut request = client.request(method, address(&question.path));
+                if let Some(key) = question.key {
+                    request = request.bearer_auth(key);
+                }
+                if question.way != Way::Get {
+                    request = request.header("Content-Type", "application/json");
+                    request = request.body(question.body);
+                }
+                let answer = request.send().await.map_err(|_| Fault::Offline)?;
+                let status = answer.status().as_u16();
+                let text = answer.text().await.map_err(|_| Fault::Offline)?;
+                understood(status, text)
+            })
+        }
     }
 }
 
-/// Without a device there is nobody to ask.
+/// Without a device a test says what the server answers.
 #[cfg(not(any(feature = "native", target_arch = "wasm32")))]
 impl Server for Website {
-    fn ask(&self, _: Question) -> Pending<String> {
-        Box::pin(std::future::ready(Err(Fault::Offline)))
+    fn ask(&self, question: Question) -> Pending<String> {
+        use analytify_platform::pretend::{Request, ask};
+        Box::pin(async move {
+            let way = match question.way {
+                Way::Get => "GET",
+                Way::Post => "POST",
+                Way::Put => "PUT",
+                Way::Delete => "DELETE",
+            };
+            let request = Request {
+                way,
+                url: address(&question.path),
+                key: question.key,
+                body: question.body,
+            };
+            let (status, text) = ask(request).await.ok_or(Fault::Offline)?;
+            understood(status, text)
+        })
     }
 }
 
