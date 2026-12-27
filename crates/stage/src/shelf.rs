@@ -178,7 +178,7 @@ impl MusicSource for Shelf {
         self.note("refresh");
     }
     fn ranking_dates(&self, _: Period) -> Vec<Date> {
-        Vec::new()
+        vec![]
     }
     fn top_songs(&self, _: Period, _: Date) -> Pending<Ranking<Track>> {
         ready(Err(SourceError::Unsupported))

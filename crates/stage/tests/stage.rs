@@ -1,7 +1,7 @@
 //! The stage has to refuse what a person could not do, or a test would pass on a broken screen.
 
-use analytify_core::SourceError;
-use analytify_stage::{Page, Shelf, Stage, note, playlist, song};
+use analytify_core::{Capabilities, SourceError};
+use analytify_stage::{Page, Shelf, Stage, everything, note, playlist, song};
 use analytify_ui::{Confirm, LoadState, SaveCopy, SearchField, use_load, use_ui};
 use dioxus::prelude::*;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -200,4 +200,65 @@ fn a_page_that_draws_itself_forever_fails() {
         rsx! { "{count}" }
     }
     Stage::new(screen, &Shelf::default()).open();
+}
+
+#[test]
+fn a_picture_shows_what_a_browser_would_receive() {
+    fn screen() -> Element {
+        let (whole, part) = (3, 1.5);
+        rsx! {
+            p { class: "first", class: if whole > 2 { "second" }, id: "old", "data-whole": whole, "data-part": part,
+                b { "Deep" }
+            }
+            input { value: "a" }
+            i { onclick: |_| (), "Loud" }
+            i { "Quiet" }
+        }
+    }
+    let page = Stage::new(screen, &Shelf::default()).open();
+    let first = page.one("p.first.second");
+    assert_eq!(first.get("data-whole"), "3");
+    assert_eq!(first.get("data-part"), "1.5");
+    assert_eq!(
+        (page.listeners("i", "onclick"), page.all("i").len()),
+        (1, 2)
+    );
+    assert_eq!(page.listeners("p", "onclick"), 0);
+    assert!(page.place("p") < page.place("b") && page.place("b") < page.place("input"));
+}
+
+#[test]
+fn a_press_also_reaches_what_is_around_it() {
+    fn screen() -> Element {
+        rsx! {
+            div { onclick: |_| note("around"), onmounted: |_| note("arrived"),
+                button { onclick: |_| note("button"), onmounted: |_| (), "Press" }
+            }
+        }
+    }
+    let mut page = Stage::new(screen, &Shelf::default()).open();
+    // Only its own arrival, not the one of the button.
+    assert_eq!(page.notes(), ["arrived"]);
+    page.press_in("button", "Press");
+    assert_eq!(page.notes(), ["button", "around"]);
+}
+
+#[test]
+fn preferences_and_limits_reach_the_page() {
+    fn screen() -> Element {
+        let can = use_ui().source.read().capabilities();
+        rsx! { "{can:?}" }
+    }
+    let page = Stage::new(screen, &Shelf::default())
+        .prefers(|prefs| prefs.highlight_first = !prefs.highlight_first)
+        .open();
+    let usual = Stage::new(screen, &Shelf::default()).open().prefs();
+    assert_ne!(page.prefs().highlight_first, usual.highlight_first);
+    assert_eq!(page.text(), format!("{:?}", everything()));
+    // The only thing that stays off is saving, which every source decides for itself.
+    let rules = format!("{:?}", everything().storage);
+    assert!(!page.text().replace(&rules, "").contains("false"));
+    let nothing = Shelf::default().that_can(Capabilities::default());
+    let page = Stage::new(screen, &nothing).open();
+    assert_eq!(page.text(), format!("{:?}", Capabilities::default()));
 }

@@ -91,11 +91,10 @@ impl Node {
         });
     }
 
-    /// Several classes on one element add up, everything else is replaced.
+    /// Several classes on one element add up. Dioxus gives nothing else twice.
     fn set(&mut self, name: &str, value: String) {
         match self.attributes.iter_mut().find(|(n, _)| n == name) {
-            Some((_, old)) if name == "class" => *old = format!("{old} {value}"),
-            Some((_, old)) => *old = value,
+            Some((_, old)) => *old = format!("{old} {value}"),
             None => self.attributes.push((name.into(), value)),
         }
     }

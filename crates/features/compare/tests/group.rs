@@ -220,6 +220,7 @@ fn ending_needs_a_yes_and_forgets_my_choice() {
     let mut page = agreed();
     page.press("End comparison");
     page.press("Cancel");
+    assert_eq!(page.dialog(), "");
     assert!(result(&page).is_some());
     page.press("End comparison");
     page.press("End");

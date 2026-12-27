@@ -153,19 +153,18 @@ fn name(node: &Node) -> String {
 impl Page {
     /// Lets everything run that does not wait, then looks at the page again.
     pub fn settle(&mut self) {
-        let mut rounds = 0;
-        loop {
+        for _ in 0..1000 {
             let mut context = Context::from_waker(Waker::noop());
-            while pin!(self.dom.wait_for_work()).poll(&mut context).is_ready() {
-                rounds += 1;
-                assert!(rounds < 1000, "the page never comes to rest");
+            if pin!(self.dom.wait_for_work()).poll(&mut context).is_ready() {
                 self.dom.render_immediate(&mut NoOpMutations);
+                continue;
             }
             self.shown = picture(&self.dom);
             if !self.greet() {
                 return;
             }
         }
+        panic!("the page never comes to rest");
     }
 
     /// A browser reports elements that arrived. Says whether there was a new one.

@@ -72,6 +72,11 @@ fn nothing_is_compared_before_both_playlists_are_chosen() {
         page.texts(".notice strong"),
         ["What do two playlists have in common?"]
     );
+    // Closing the list chooses nothing.
+    page.press_nth(".sources button", 0);
+    page.escape();
+    assert_eq!(page.dialog(), "");
+    assert_eq!(page.texts(".sources button"), sources);
     pick(&mut page, 0, "Morning");
     assert_eq!(page.texts(".sources button")[0], "Morning By you");
     assert!(page.all(".venn").is_empty());
