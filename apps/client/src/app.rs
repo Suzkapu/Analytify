@@ -1,9 +1,10 @@
 use crate::{
     connection::Connection,
     features::{STYLES, States},
+    frame::{WindowCorner, WindowEdges},
     pages::Route,
     provider,
-    session::{Session, SpotifyAnswer},
+    session::{Phase, Session, SpotifyAnswer},
     shell::place_of,
 };
 use analytify_core::Source;
@@ -49,6 +50,8 @@ pub fn App() -> Element {
     }
     #[cfg(all(feature = "native", not(feature = "mobile")))]
     crate::native::use_fitting_window();
+    #[cfg(all(feature = "native", not(feature = "mobile"), target_os = "linux"))]
+    crate::native::use_frame();
     #[cfg(feature = "mobile")]
     crate::native::use_text_menu();
     use_effect(move || {
@@ -96,6 +99,7 @@ pub fn App() -> Element {
             Connection {}
             Features {}
             ToastArea {}
+            WindowEdges {}
         }
     }
 }
@@ -118,7 +122,10 @@ pub fn WithSession() -> Element {
     #[cfg(feature = "mobile")]
     crate::native::use_back_button();
     let ui = use_ui();
-    let path = use_route::<Route>().to_string();
+    let route = use_route::<Route>();
+    let signed_in = matches!((session.phase)(), Phase::Sample | Phase::Spotify);
+    let has_bar = signed_in && route.belongs_to_shell();
+    let path = route.to_string();
     let moved = trail.arrive(&path);
     #[cfg(feature = "native")]
     crate::native::use_places(path.clone(), moved);
@@ -131,6 +138,9 @@ pub fn WithSession() -> Element {
             Dots { across, deep }
         }
         Outlet::<Route> {}
+        if !has_bar {
+            WindowCorner {}
+        }
         CopyArea { onallow: move |(from, name): (String, String)| session.allow_saving(&from, &name) }
     }
 }
