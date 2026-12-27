@@ -241,6 +241,11 @@ fn damage_does_not_stop_it_but_is_reported() {
         damaged.contains("The data of the people could not be read"),
         "{damaged}"
     );
+    // Everyone can read the log of an import, so it doesn't say whose record it was.
+    let import = data.import(&old_data(&["mira"]));
+    let log = String::from_utf8(import.stderr).unwrap();
+    assert!(!import.status.success() && log.contains("stopped early"));
+    assert!(!log.contains("server/"), "{log}");
 }
 
 #[test]

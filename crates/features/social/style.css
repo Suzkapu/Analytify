@@ -10,7 +10,7 @@
 .share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 34rem) { .share-actions > * { flex: 1; } }
 .contacts > .panel-head { padding-bottom: .5rem; border-bottom: 1px solid var(--divider); }
-.contacts .anchor > button { color: var(--accent); background: var(--tint); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.contacts .anchor > button { color: var(--accent); background: var(--tint); border-color: color-mix(in srgb, var(--mark) 70%, transparent); }
 .decision { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding-block: .75rem; border-bottom: 1px solid var(--divider); }
 .decision:last-child { border-bottom: 0; padding-bottom: .1rem; }
 .decision .grow { flex: 1 1 9rem; }

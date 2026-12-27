@@ -9,7 +9,7 @@
 | App packages | Pushes with code changes | Linux and Android apps. Publishes them from `main`. |
 | Test strength | Saturdays | Breaks every rule in the project once and lists what no test noticed. Only a report. |
 | Publish website | Pushes to `main` | Runs Checks and Quality, publishes the website and opens every page. Goes back to the previous version if one fails |
-| Song League | By hand | Runs Checks and Quality, then installs or updates the [Song League](song-league-server.md#before-it-goes-online) on the server |
+| Song League | By hand | Runs Checks and Quality, then installs or updates the [Song League](song-league-server.md#install-or-update-it) on the server |
 | Sync server | By hand | Runs Checks and Quality, then installs or updates the [server for sync and collecting](sync-server.md) next to the website |
 | Old data | By hand | Copies the plays and lists of the previous Analytify to that server. It only reads the old database |
 

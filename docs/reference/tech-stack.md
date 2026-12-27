@@ -10,9 +10,9 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.
 - **QR codes:** plan for device linking and invitations. The library remains open.
 
-### Proposed for the website and the apps
+### Approved libraries
 
-These need approval with the pull request that adds them.
+The maintainer approved this list on 27 December 2026. Every further library still needs its own approval, in the pull request that adds it at the latest.
 
 | Library | Used for |
 | --- | --- |

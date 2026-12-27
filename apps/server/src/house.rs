@@ -31,6 +31,8 @@ pub enum Problem {
     /// Everything was deleted since the device was here last.
     StartedOver,
     Unreadable,
+    /// There is no room left for more music.
+    Full,
     Source(SourceError),
     Storage(StoreError),
 }
@@ -64,9 +66,9 @@ pub(crate) struct Person {
     pub former: Option<String>,
     pub generation: String,
     pub collecting: Option<Collecting>,
-    /// They deleted everything, so the old service brings nothing back.
+    /// How much each part of the music takes.
     #[serde(default)]
-    pub emptied: bool,
+    pub sizes: BTreeMap<String, usize>,
 }
 
 impl Person {
@@ -99,6 +101,19 @@ pub struct Found {
     pub skipped: usize,
 }
 
+/// How many characters of music there may be, for each person and for all together. Everyone with a
+/// Spotify account can come here, and the website lives on the same computer.
+#[derive(Clone, Copy)]
+pub struct Room {
+    pub each: usize,
+    pub all: usize,
+}
+
+const ROOM: Room = Room {
+    each: 32 * 1024 * 1024,
+    all: 256 * 1024 * 1024,
+};
+
 /// Everything the server knows and does. Music is saved the same way as on a device, separately for
 /// each account.
 pub struct House {
@@ -107,6 +122,7 @@ pub struct House {
     pub(crate) clock: Rc<dyn Fn() -> Moment>,
     /// Rounds on their way. Closing the gate of one stops it from saving anything.
     pub(crate) rounds: RefCell<BTreeMap<String, Rc<Gate>>>,
+    room: Room,
 }
 
 const PEOPLE: &str = "server/account/";
@@ -127,6 +143,12 @@ pub(crate) fn put(key: String, value: &impl Serialize) -> Change {
 
 fn read_as<T: DeserializeOwned>(key: &str, text: &str) -> Result<T, StoreError> {
     serde_json::from_str(text).map_err(|_| StoreError::Damaged(key.into()))
+}
+
+/// Whoever deleted everything gets nothing back from the old service. Only a mark of the older ID
+/// stays, also if they are forgotten here.
+fn emptied_key(former: &str) -> String {
+    format!("server/emptied/{}", mark(former))
 }
 
 /// Where data of someone waits who was never here.
@@ -162,7 +184,12 @@ impl House {
             provider,
             clock,
             rounds: RefCell::default(),
+            room: ROOM,
         }
+    }
+
+    pub fn with_room(self, room: Room) -> Self {
+        Self { room, ..self }
     }
 
     async fn get<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>, StoreError> {
@@ -218,7 +245,7 @@ impl House {
                 former: account.former,
                 generation: generation(),
                 collecting: None,
-                emptied: false,
+                sizes: BTreeMap::new(),
             },
         };
         let secret = Secret::new(chance());
@@ -308,11 +335,30 @@ impl House {
         if person.generation != generation {
             return Err(Problem::StartedOver);
         }
-        if sent.is_some_and(|sent| Archive::parse(sent).is_err()) {
-            return Err(Problem::Unreadable);
+        if let Some(sent) = sent {
+            if Archive::parse(sent).is_err() {
+                return Err(Problem::Unreadable);
+            }
+            self.make_room(&person, sent.len()).await?;
         }
         let library = self.own_library(&person).await?;
-        Ok(analytify_sync::exchange(&library, part, sent).await?)
+        let answer = analytify_sync::exchange(&library, part, sent).await?;
+        if person.sizes.get(part) != Some(&answer.len()) {
+            let mut person = person;
+            person.sizes.insert(part.into(), answer.len());
+            self.save(&person, Vec::new()).await?;
+        }
+        Ok(answer)
+    }
+
+    /// Nothing of what arrives may be new, but nobody knows that yet. So all of it needs room.
+    async fn make_room(&self, person: &Person, more: usize) -> Result<(), Problem> {
+        let used = |person: &Person| person.sizes.values().sum::<usize>();
+        let all: usize = self.people().await?.iter().map(used).sum();
+        if used(person) + more > self.room.each || all + more > self.room.all {
+            return Err(Problem::Full);
+        }
+        Ok(())
     }
 
     /// Ends a round on its way. What it still gets is not saved.
@@ -362,31 +408,34 @@ impl House {
     /// Forgets the permission. What was collected stays.
     pub async fn stop_collecting(&self, key: &str) -> Result<(), Problem> {
         let person = self.by_key(key).await?;
-        self.stop(Person {
+        let person = Person {
             collecting: None,
             ..person
-        })
-        .await
+        };
+        self.stop(person, Vec::new()).await
     }
 
-    async fn stop(&self, person: Person) -> Result<(), Problem> {
+    async fn stop(&self, person: Person, more: Vec<Change>) -> Result<(), Problem> {
         self.end_round(&person.id);
-        let grant = Change::Remove(grant_key(&person.id));
-        self.save(&person, vec![grant]).await?;
+        let mut changes = vec![Change::Remove(grant_key(&person.id))];
+        changes.extend(more);
+        self.save(&person, changes).await?;
         Ok(self.engine.erase().await?)
     }
 
     /// Deletes all music of this person and stops collecting. Their devices keep what they have.
     pub async fn delete(&self, key: &str) -> Result<(), Problem> {
         let person = self.by_key(key).await?;
+        let former = person.former.as_deref();
+        let emptied = former.map(|former| put(emptied_key(former), &true));
         // First the new generation, so that no device brings anything back in between.
-        self.stop(Person {
+        let next = Person {
             generation: generation(),
             collecting: None,
-            emptied: true,
+            sizes: BTreeMap::new(),
             ..person.clone()
-        })
-        .await?;
+        };
+        self.stop(next, emptied.into_iter().collect()).await?;
         Ok(self.own_library(&person).await?.clear().await?)
     }
 
@@ -397,13 +446,13 @@ impl House {
         let mut found = Found::default();
         for (archive, _) in all {
             found.people += 1;
+            if self.get::<bool>(&emptied_key(&archive.account)).await? == Some(true) {
+                found.refused += 1;
+                continue;
+            }
             let former = Some(&archive.account);
             let person = people.iter().find(|p| p.former.as_ref() == former);
             let account = match person {
-                Some(person) if person.emptied => {
-                    found.refused += 1;
-                    continue;
-                }
                 Some(person) => person.account(),
                 None => {
                     found.waiting += 1;

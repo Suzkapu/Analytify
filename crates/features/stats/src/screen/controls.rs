@@ -1,7 +1,7 @@
 use super::StatsState;
 use crate::compare::nearest_before;
 use analytify_core::{Date, Period};
-use analytify_ui::{Calendar, Icon, Popover, Symbol, use_ui};
+use analytify_ui::{Calendar, Dropdown, Icon, Popover, Symbol, use_ui};
 use dioxus::prelude::*;
 
 /// Period, day and comparison. The three questions stay separate because each means something else.
@@ -22,16 +22,12 @@ pub fn DateControls(saved: Vec<Date>, current: Option<Date>, earlier: Option<Dat
     let previous = current.and_then(|c| nearest_before(&saved, c));
 
     rsx! {
-        select {
-            "aria-label": l.t("Zeitraum des Rankings", "Period of the ranking"),
-            onchange: move |event| {
-                if let Some(period) = event.value().parse().ok().and_then(|i: usize| Period::ALL.get(i)) {
-                    state.period.set(*period);
-                }
-            },
-            for (index, option) in Period::ALL.into_iter().enumerate() {
-                option { key: "{index}", value: "{index}", selected: option == period, "{l.period(option)}" }
-            }
+        Dropdown {
+            class: "start",
+            title: l.t("Zeitraum des Rankings", "Period of the ranking"),
+            options: Period::ALL.map(|option| (option, l.period(option).to_string())).to_vec(),
+            value: period,
+            onchange: move |period| state.period.set(period),
         }
         if can.saved_rankings {
             Popover {

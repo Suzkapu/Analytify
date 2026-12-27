@@ -10,7 +10,7 @@ mod round;
 mod spotify;
 mod web;
 
-pub use house::{Collecting, Found, House, Problem, Status};
+pub use house::{Collecting, Found, House, Problem, Room, Status};
 pub use office::{Office, here};
 pub use provider::{Keep, Provider};
 pub use spotify::Spotify;

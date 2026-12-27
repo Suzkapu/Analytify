@@ -26,7 +26,7 @@ Start the workflow **Old data**. It reads the old database, which it can't chang
 - Someone who already uses the new server gets their data at once. For everyone else it waits until they connect a device for the first time.
 - It can run as often as needed. A second run has to say `New: 0 plays and 0 lists`. Then everything from the old database is there.
 - Lists of today can still change in the old database. Run it once more on the day after the old service stopped.
-- Whoever deleted their data on the new server does not get it back this way.
+- Whoever deleted their data on the new server does not get it back this way. For this the server keeps a mark of the older Spotify ID, also after they signed out everywhere.
 
 ## Backups
 
@@ -50,6 +50,8 @@ All of them start with `/api/v1`. A device shows its key as `Authorization: Bear
 | `DELETE /data` | Deletes all music of this account on the server and stops collecting |
 
 `GET /health` answers `ok`.
+
+There is room for 32 MB of music per account and 256 MB for all together. After that new music from devices is refused with `full`. Reading and collecting go on.
 
 `problem` in the status is one of these:
 

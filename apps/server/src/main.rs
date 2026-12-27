@@ -3,8 +3,8 @@
 //!
 //! Settings come from the environment, see docs/how-to/sync-server.md.
 
-use analytify_server::{House, Office, Spotify, here, serve};
-use analytify_storage::FileEngine;
+use analytify_server::{House, Office, Problem, Spotify, here, serve};
+use analytify_storage::{FileEngine, StoreError};
 use std::{env, fs, io, process::ExitCode, rc::Rc, time::Duration};
 
 const DAY: Duration = Duration::from_secs(86_400);
@@ -21,7 +21,17 @@ fn open() -> Result<Office, String> {
         let engine = Rc::new(FileEngine::open(file)?);
         Ok(House::new(engine, Rc::new(spotify), Rc::new(here)))
     });
-    office.map_err(|error| format!("the data can't be opened: {error:?}"))
+    office.map_err(|error| format!("the data can't be opened, {}", reason(&error)))
+}
+
+/// Everyone can read the log of an import, so nothing in it may name an account.
+fn reason(error: &StoreError) -> &'static str {
+    match error {
+        StoreError::Blocked => "it is in use or the disk refuses",
+        StoreError::Damaged(_) => "it is damaged",
+        StoreError::Newer => "a newer version wrote it",
+        StoreError::OtherAccount => "it belongs to someone else",
+    }
 }
 
 async fn import(file: &str) -> Result<(), String> {
@@ -33,7 +43,8 @@ async fn import(file: &str) -> Result<(), String> {
     let office = open()?;
     let found = office.ask(|house| async move { house.import(&text).await });
     let found = found.await.ok_or("the data is closed")?;
-    let found = found.map_err(|error| format!("Nothing was imported: {error:?}"))?;
+    let found = found
+        .map_err(|_| "The import stopped early. What is there stays, and doing it again is safe")?;
     println!(
         "{} people, {} of them were never here, {} deleted their data here",
         found.people, found.waiting, found.refused

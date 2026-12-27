@@ -241,6 +241,8 @@ impl Browser {
           const range=document.createRange(); range.selectNodeContents(node);
           const box=range.getBoundingClientRect();
           const text=getComputedStyle(node).color;
+          // A colour that changes slowly would still show the letters.
+          node.style.setProperty('transition','none','important');
           node.style.setProperty('color','transparent','important');
           return {{text, clip:{{x:box.x+scrollX,y:box.y+scrollY,width:box.width,height:box.height,scale:1}}}};
         }})()"#
@@ -252,7 +254,7 @@ impl Browser {
         let colors = self.call(
             "Runtime.evaluate",
             json!({"returnByValue":true,"awaitPromise":true,"expression":format!(r#"(async()=>{{
-              document.querySelector({selector:?}).style.removeProperty('color');
+              for(const name of ['color','transition']) document.querySelector({selector:?}).style.removeProperty(name);
               const image=new Image(); image.src='data:image/png;base64,'+{};
               await image.decode();
               const canvas=new OffscreenCanvas(image.width,image.height).getContext('2d');

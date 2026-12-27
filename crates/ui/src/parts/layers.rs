@@ -1,4 +1,4 @@
-use super::{Icon, Symbol};
+use super::{Choice, Icon, Symbol};
 use crate::{use_lang, use_ui};
 use dioxus::prelude::*;
 use std::{cell::Cell, rc::Rc};
@@ -225,6 +225,63 @@ pub fn Popover(
                         focus(trigger);
                     },
                     {children}
+                }
+            }
+        }
+    }
+}
+
+/// A field to pick one of several values. It opens the menu of the app, because the one a system draws
+/// for `select` knows neither the colours nor the shapes of the app.
+#[component]
+pub fn Dropdown<T: Clone + PartialEq + 'static>(
+    /// Read aloud together with the value, and shown as the heading of the menu.
+    title: String,
+    options: Vec<(T, String)>,
+    value: T,
+    #[props(default)] class: String,
+    onchange: EventHandler<T>,
+) -> Element {
+    let mut open = use_signal(|| false);
+    let (trigger, way_back) = use_way_back(open());
+    let mut close = move || {
+        open.set(false);
+        focus(trigger);
+    };
+    let text = options
+        .iter()
+        .find(|(option, _)| *option == value)
+        .map(|(_, text)| text.clone())
+        .unwrap_or_default();
+    let label = format!("{title}: {text}");
+    rsx! {
+        span { class: "anchor {class}",
+            button {
+                class: "dropdown",
+                r#type: "button",
+                "aria-haspopup": "dialog",
+                "aria-expanded": open(),
+                "aria-label": label,
+                onclick: move |_| open.toggle(),
+                ..way_back,
+                span { "{text}" }
+                Symbol { icon: Icon::Down }
+            }
+            if open() {
+                Layer { class: "layer popover", title, onclose: move |()| close(),
+                    div {
+                        for (index, (option, text)) in options.into_iter().enumerate() {
+                            Choice {
+                                key: "{index}",
+                                chosen: option == value,
+                                onclick: move |()| {
+                                    close();
+                                    onchange.call(option.clone());
+                                },
+                                "{text}"
+                            }
+                        }
+                    }
                 }
             }
         }

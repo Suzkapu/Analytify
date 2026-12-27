@@ -3,9 +3,9 @@
 mod common;
 
 use analytify_core::{Date, Period, Retention, SourceError, StorageRules};
-use analytify_server::{Found, House, Problem};
+use analytify_server::{Found, House, Problem, Room};
 use analytify_storage::{
-    Change, DeletionRecord, Engine, FileEngine, Library, List, MemoryEngine, StoreError,
+    Archive, Change, DeletionRecord, Engine, FileEngine, Library, List, MemoryEngine, StoreError,
     contract::now as at_once,
 };
 use analytify_sync::{self as sync, Centre, Done, Pending, Remote, Side, run};
@@ -631,4 +631,59 @@ fn damaged_music_and_a_lost_permission_are_reported() {
     fake.later(HOUR);
     mira.pull_due();
     assert_eq!(mira.trouble().as_deref(), Some("reconnect"));
+}
+
+/// Also if nothing else is left of them here.
+#[test]
+fn deleted_music_stays_away_after_signing_out() {
+    let (house, _, engine) = start();
+    let old = old_data(&["mira"]);
+    wait(house.import(&old)).unwrap();
+    let mira = Device::new(&house, "mira");
+    wait(house.delete(&mira.key)).unwrap();
+    wait(house.disconnect(&mira.key)).unwrap();
+    let left = saved(&*engine);
+    assert!(
+        !left.contains("old-mira") && !left.contains("id-mira"),
+        "{left}"
+    );
+    let found = wait(house.import(&old)).unwrap();
+    assert_eq!((found.refused, found.waiting, found.plays), (1, 0, 0));
+    let again = Device::new(&house, "mira");
+    assert_eq!(again.sync().unwrap().plays, 0);
+}
+
+/// Everyone with a Spotify account can send something, but the disk is shared.
+#[test]
+fn nobody_can_fill_the_server() {
+    let fake = Fake::default();
+    let clock = fake.clone();
+    let clock = Rc::new(move || clock.moment());
+    let empty = |from: &str| Archive::new("spotify", from).to_text();
+    // The answer to an empty part takes as much as the part itself.
+    let size = empty("id-mira").len();
+    let room = Room {
+        each: 2 * size,
+        all: 3 * size,
+    };
+    let engine = Rc::<MemoryEngine>::default();
+    let house = House::new(engine, Rc::new(fake.clone()), clock).with_room(room);
+    let house = Rc::new(house);
+    let send = |name: &str, device: &Device, part: &str| {
+        let generation = device.status().generation;
+        let text = empty(name);
+        wait(house.exchange(&device.key, &generation, part, Some(&text))).map(|_| ())
+    };
+    let (mira, eva) = (Device::new(&house, "mira"), Device::new(&house, "eva"));
+    assert_eq!(send("id-mira", &mira, "2026-01"), Ok(()));
+    assert_eq!(send("id-mira", &mira, "2026-02"), Ok(()));
+    assert_eq!(send("id-mira", &mira, "2026-03"), Err(Problem::Full));
+    // Reading still works, and others have room until all of it is used.
+    let generation = mira.status().generation;
+    assert!(wait(house.exchange(&mira.key, &generation, "2026-01", None)).is_ok());
+    assert_eq!(send("id-eva", &eva, "2026-01"), Ok(()));
+    assert_eq!(send("id-eva", &eva, "2026-01"), Err(Problem::Full));
+    wait(house.delete(&mira.key)).unwrap();
+    assert_eq!(send("id-eva", &eva, "2026-01"), Ok(()));
+    assert_eq!(send("id-mira", &mira, "2026-01"), Ok(()));
 }

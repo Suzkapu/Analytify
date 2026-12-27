@@ -67,6 +67,7 @@ impl IntoResponse for Problem {
         let (code, name) = match self {
             Self::SignedOut => (StatusCode::UNAUTHORIZED, "signed-out"),
             Self::StartedOver => (StatusCode::CONFLICT, "started-over"),
+            Self::Full => (StatusCode::INSUFFICIENT_STORAGE, "full"),
             Self::Unreadable => (StatusCode::BAD_REQUEST, "unreadable"),
             Self::Source(SourceError::Reconnect) => (StatusCode::FORBIDDEN, "reconnect"),
             Self::Source(SourceError::Denied) => (StatusCode::FORBIDDEN, "denied"),
