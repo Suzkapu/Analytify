@@ -42,13 +42,13 @@
 4 crates/features/playlists/src/library.rs
 6 crates/features/settings/src/account.rs
 61 crates/features/settings/src/admin.rs
-18 crates/features/settings/src/appearance.rs
-19 crates/features/settings/src/device.rs
+19 crates/features/settings/src/appearance.rs
+18 crates/features/settings/src/device.rs
 24 crates/features/settings/src/navigation.rs
 11 crates/features/settings/src/notifications.rs
 11 crates/features/settings/src/online.rs
 34 crates/features/settings/src/saved.rs
-4 crates/features/settings/src/screen.rs
+5 crates/features/settings/src/screen.rs
 3 crates/features/social/src/sharing.rs
 15 crates/features/stats/src/screen/controls.rs
 6 crates/features/stats/src/screen/details.rs
