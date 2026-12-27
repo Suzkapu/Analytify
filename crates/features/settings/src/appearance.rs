@@ -1,6 +1,6 @@
 use crate::{navigation::NavigationSettings, screen::Section};
 use analytify_ui::{
-    Background, CompareStart, Density, Dropdown, Feature, Language, Layout, Palette, PerRow,
+    Background, CompareStart, Density, Dropdown, Feature, Glass, Language, Layout, Palette, PerRow,
     Segmented, Switch, highlight_label, per_row_label, use_ui,
 };
 use dioxus::prelude::*;
@@ -96,6 +96,29 @@ fn Swatch(name: String, color: String, active: bool, onclick: EventHandler<()>) 
     }
 }
 
+/// How see-through everything is.
+#[component]
+pub fn GlassSettings() -> Element {
+    let ui = use_ui();
+    let l = ui.language();
+    let mut prefs = ui.prefs;
+    let current = prefs.read().glass;
+    rsx! {
+        Section { title: l.t("Glas", "Glass"), scope: l.t("Dieses Gerät", "This device"),
+            Segmented {
+                label: l.t("Glas", "Glass"),
+                options: vec![
+                    (Glass::Full, l.t("Voll", "Full").to_string()),
+                    (Glass::Soft, l.t("Wenig", "Soft").to_string()),
+                    (Glass::Off, l.t("Aus", "Off").to_string()),
+                ],
+                value: current,
+                onchange: move |glass| prefs.write().glass = glass,
+            }
+        }
+    }
+}
+
 #[component]
 pub fn AppearanceSettings() -> Element {
     let ui = use_ui();
@@ -112,6 +135,7 @@ pub fn AppearanceSettings() -> Element {
         Section { title: l.t("Farben", "Colours"), scope: device,
             AppearancePanel {}
         }
+        GlassSettings {}
         Section { title: l.t("Sprache", "Language"), scope: device,
             Segmented {
                 label: l.t("Sprache", "Language"),

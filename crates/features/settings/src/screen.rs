@@ -1,7 +1,7 @@
 use crate::{
     account::{AccountSettings, Connection},
     admin::AdminScreen,
-    appearance::AppearanceSettings,
+    appearance::{AppearanceSettings, GlassSettings},
     device::{AccessibilitySettings, PrivacySettings},
     legal::LegalTopics,
     navigation::NavigationSettings,
@@ -10,7 +10,7 @@ use crate::{
     saved::SavedData,
     tiles::{Tile, Tiles},
 };
-use analytify_ui::{Glass, Icon, Language, Link, Preferences, Symbol, TabTitle, TextSize, use_ui};
+use analytify_ui::{Icon, Language, Link, Preferences, Symbol, TabTitle, TextSize, use_ui};
 use dioxus::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -94,9 +94,7 @@ impl Category {
                 format!("{}, {}", prefs.palette.name(), prefs.background.name())
             }
             Self::Accessibility => {
-                let untouched = !prefs.less_motion
-                    && prefs.glass == Glass::Soft
-                    && prefs.text_size == TextSize::Normal;
+                let untouched = !prefs.less_motion && prefs.text_size == TextSize::Normal;
                 if untouched {
                     l.t("Systemvorgaben", "System defaults").to_string()
                 } else {
@@ -119,12 +117,14 @@ impl Category {
 
 /// The part of Appearance that the menu on a phone leads to.
 const NAVIGATION: &str = "navigation";
+/// The part of Appearance that Accessibility leads to.
+const GLASS: &str = "glass";
 
 /// All settings. Without a category it shows the overview.
 #[component]
 pub fn SettingsScreen(
     category: Option<String>,
-    /// The open question under Legal, or [`NAVIGATION`] under Appearance.
+    /// The open question under Legal, or [`NAVIGATION`] or [`GLASS`] under Appearance.
     #[props(default)]
     topic: String,
     connection: Connection,
@@ -168,7 +168,8 @@ pub fn SettingsScreen(
         ),
     ];
 
-    let only_navigation = open == Some(Category::Appearance) && topic == NAVIGATION;
+    let part = |name| open == Some(Category::Appearance) && topic == name;
+    let (only_navigation, only_glass) = (part(NAVIGATION), part(GLASS));
 
     let Some(open) = open else {
         return rsx! {
@@ -197,6 +198,8 @@ pub fn SettingsScreen(
 
     let title = if only_navigation {
         "Navigation"
+    } else if only_glass {
+        l.t("Glas", "Glass")
     } else {
         open.name(l)
     };
@@ -221,6 +224,7 @@ pub fn SettingsScreen(
                 h1 { "{title}" }
                 match open {
                     Category::Appearance if only_navigation => rsx! { NavigationSettings {} },
+                    Category::Appearance if only_glass => rsx! { GlassSettings {} },
                     Category::Appearance => rsx! { AppearanceSettings {} },
                     Category::Accessibility => rsx! { AccessibilitySettings {} },
                     Category::Account => rsx! { AccountSettings { connection } },
@@ -254,6 +258,7 @@ pub fn Section(title: String, #[props(default)] scope: String, children: Element
 #[cfg(test)]
 mod tests {
     use super::*;
+    use analytify_ui::Glass;
 
     #[test]
     fn categories_have_the_short_names_of_the_design() {
@@ -286,12 +291,8 @@ mod tests {
 
     #[test]
     fn any_change_to_accessibility_is_noticed() {
-        let changes: [fn(&mut Preferences); 4] = [
-            |p| p.less_motion = true,
-            |p| p.glass = Glass::Off,
-            |p| p.glass = Glass::Full,
-            |p| p.text_size = TextSize::Large,
-        ];
+        let changes: [fn(&mut Preferences); 2] =
+            [|p| p.less_motion = true, |p| p.text_size = TextSize::Large];
         for change in changes {
             let mut prefs = Preferences::default();
             change(&mut prefs);
@@ -303,5 +304,17 @@ mod tests {
             );
             assert_eq!(text, "Customised");
         }
+        // Glass is chosen under Appearance.
+        let prefs = Preferences {
+            glass: Glass::Off,
+            ..Default::default()
+        };
+        let text = Category::Accessibility.summary(
+            &prefs,
+            "Spotify",
+            &OnlineState::default(),
+            Language::En,
+        );
+        assert_eq!(text, "System defaults");
     }
 }

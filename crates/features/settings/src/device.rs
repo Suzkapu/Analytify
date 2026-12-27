@@ -4,7 +4,7 @@ use crate::{
     screen::Section,
 };
 use analytify_platform as platform;
-use analytify_ui::{Confirm, Glass, Link, Preferences, Segmented, Switch, TextSize, use_ui};
+use analytify_ui::{Confirm, Link, Preferences, Segmented, Switch, TextSize, use_ui};
 use dioxus::prelude::*;
 
 #[component]
@@ -48,16 +48,9 @@ pub fn AccessibilitySettings() -> Element {
                 checked: current.dots,
                 onchange: move |on| prefs.write().dots = on,
             }
-            h3 { {l.t("Glas", "Glass")} }
-            Segmented {
-                label: l.t("Glas", "Glass"),
-                options: vec![
-                    (Glass::Full, l.t("Voll", "Full").to_string()),
-                    (Glass::Soft, l.t("Wenig", "Soft").to_string()),
-                    (Glass::Off, l.t("Aus", "Off").to_string()),
-                ],
-                value: current.glass,
-                onchange: move |glass| prefs.write().glass = glass,
+            p { {l.t("Wie durchsichtig alles ist, stellst du unter „Darstellung“ ein.", "How see-through everything is can be set under “Appearance”.")} }
+            div { class: "actions",
+                Link { class: "button", to: "/settings/appearance?topic=glass", {l.t("Glaseffekt ändern", "Change the glass effect")} }
             }
         }
     }
