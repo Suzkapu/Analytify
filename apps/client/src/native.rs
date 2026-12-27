@@ -1,5 +1,7 @@
 //! The window of the desktop and Android apps.
 
+#[cfg(all(not(feature = "mobile"), target_os = "linux"))]
+use crate::frame::{Edge, Frame, WATCH, Wish};
 use analytify_ui::{Move, Theme};
 use dioxus::prelude::*;
 use std::{cell::Cell, rc::Rc};
@@ -19,6 +21,10 @@ pub fn launch() {
     let window = window
         .with_inner_size(SIZE)
         .with_min_inner_size(LogicalSize::new(320.0, 480.0));
+    // The title bar of the window library is tall and takes its icons from the computer, which not
+    // every one has. See `frame.rs` for the buttons.
+    #[cfg(all(not(feature = "mobile"), target_os = "linux"))]
+    let window = window.with_decorations(false);
     // What shows before the page itself. It can't ask the system for light or dark yet.
     let prefs = crate::app::saved_preferences();
     let background = prefs.active_background(analytify_platform::prefers_dark());
@@ -46,6 +52,57 @@ pub fn use_fitting_window() {
         let screen = window.current_monitor();
         if screen.is_some_and(|screen| !has_room(screen.size().to_logical(screen.scale_factor()))) {
             window.set_maximized(true);
+        }
+    });
+}
+
+/// Lets the buttons and edges in the page act on the window.
+#[cfg(all(not(feature = "mobile"), target_os = "linux"))]
+pub fn use_frame() {
+    use dioxus::desktop::{WindowEvent, tao, use_wry_event_handler, window};
+    use tao::window::ResizeDirection;
+
+    fn act(wish: Wish) {
+        let window = window();
+        // The desktop may refuse to move a window, for example one that is tiled.
+        let _ = match wish {
+            Wish::Minimise => return window.set_minimized(true),
+            Wish::Maximise => return window.toggle_maximized(),
+            Wish::Close => return window.close(),
+            Wish::Move => window.drag_window(),
+            Wish::Resize(edge) => window.drag_resize_window(match edge {
+                Edge::North => ResizeDirection::North,
+                Edge::East => ResizeDirection::East,
+                Edge::South => ResizeDirection::South,
+                Edge::West => ResizeDirection::West,
+                Edge::NorthEast => ResizeDirection::NorthEast,
+                Edge::SouthEast => ResizeDirection::SouthEast,
+                Edge::SouthWest => ResizeDirection::SouthWest,
+                Edge::NorthWest => ResizeDirection::NorthWest,
+            }),
+        };
+    }
+
+    let mut maximised = use_hook(|| Frame::provide(act)).maximised;
+    // The desktop can change the size too, for example with a shortcut.
+    use_wry_event_handler(move |event, _| {
+        if let tao::event::Event::WindowEvent {
+            event: WindowEvent::Resized(_),
+            ..
+        } = event
+        {
+            let now = window().is_maximized();
+            if *maximised.peek() != now {
+                maximised.set(now);
+            }
+        }
+    });
+    use_future(|| async {
+        let mut page = document::eval(WATCH);
+        while let Ok(text) = page.recv::<String>().await {
+            if let Some(wish) = Wish::parse(&text) {
+                act(wish);
+            }
         }
     });
 }

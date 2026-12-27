@@ -5,6 +5,12 @@ mod app;
 mod cache;
 mod connection;
 mod features;
+// Only the Linux app has a window of this kind. Everywhere else the parts stay empty.
+#[cfg_attr(
+    not(all(feature = "native", not(feature = "mobile"), target_os = "linux")),
+    allow(dead_code)
+)]
+mod frame;
 #[cfg(any(feature = "native", test))]
 mod installed;
 #[cfg(feature = "native")]
