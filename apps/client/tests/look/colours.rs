@@ -2,23 +2,25 @@
 use super::{DESKTOP, PHONE, sample, style};
 use crate::support::Browser;
 
-/// A tint of the colour was too weak to see at a glance.
+/// The solid colour is for main actions. What is chosen has a tint of it, also on the settings button.
 #[test]
 #[ignore = "requires Chrome and a release web build"]
-fn the_current_choice_is_filled_with_the_colour() {
+fn the_current_choice_has_a_tint_of_the_colour() {
     let mut page = sample(PHONE);
-    page.settle();
-    for bar in [".bottom", ".segmented"] {
+    let check = |page: &mut Browser, chosen: &str| {
+        page.settle();
         let spot = format!(
-            "(r=>[r.x+r.width/2, r.bottom-5])(document.querySelector('{bar} > :is([aria-current],[aria-pressed=true])').getBoundingClientRect())"
+            "(r=>[r.x+r.width/2, r.bottom-5])(document.querySelector('{chosen}').getBoundingClientRect())"
         );
-        let shown = page.pixel(&spot);
-        let off = shown
-            .iter()
-            .zip([30.0, 215.0, 96.0])
-            .map(|(a, b)| (a - b).abs());
-        assert!(off.fold(0.0, f64::max) <= 12.0, "{bar}: {shown:?}");
-    }
+        let [red, green, blue] = page.pixel(&spot);
+        assert!(green < 110.0, "{chosen} is filled: {red} {green} {blue}");
+        assert!(green > red + 8.0, "{chosen} is grey: {red} {green} {blue}");
+    };
+    check(&mut page, ".bottom > [aria-current]");
+    check(&mut page, ".segmented > [aria-pressed=true]");
+    page.js("document.querySelector('.top-end a').click()");
+    page.wait("!!document.querySelector('.top-end [aria-current]')");
+    check(&mut page, ".top-end [aria-current]");
 }
 
 #[test]
@@ -71,7 +73,7 @@ fn settings_look_chosen_like_every_other_page() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
-fn the_name_of_the_current_page_is_readable_on_the_filled_colour() {
+fn the_name_of_the_current_page_is_readable_on_its_tint() {
     let mut page = sample(PHONE);
     page.contrast_in_place(".bottom .destination[aria-current] span");
     page.contrast_in_place(".segmented [aria-pressed=true]");
