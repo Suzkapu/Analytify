@@ -5,7 +5,7 @@
 | Workflow | When | What it does |
 | --- | --- | --- |
 | Checks | Every push | Unit tests, formatting, Clippy and the web build |
-| Quality | Every push, Mondays | Licences and known security problems, spelling and links, and whether a test notices when a rule is broken |
+| Quality | Every push, Mondays | Licences and known security problems, spelling and links, whether a test notices when a rule or a page is broken, and whether a line was added that no test runs |
 | App packages | Pushes with code changes | Linux and Android apps. Publishes them from `main`. |
 | Test strength | Saturdays | Breaks every rule in the project once and lists what no test noticed. Only a report. |
 | Publish website | Pushes to `main` | Runs Checks and Quality, publishes the website and opens every page. Goes back to the previous version if one fails |
@@ -21,6 +21,7 @@ GitHub only runs the weekly ones, the updates from Dependabot and manual starts 
 | --- | --- |
 | Licences and security | Read the named library and reason. Update or replace it. An exception in `deny.toml` needs a reason and the maintainer's approval. |
 | Spelling and links | Correct the text. Put a real word or name that is unknown into `typos.toml`. |
+| No new line without a test | The log names a file and its lines that no test runs. Test them, see [how](test.md#test-a-page-by-using-it). If a file was renamed, rename it in `tools/coverage/gaps.txt` too. |
 | Every rule tested, Changed rules tested | The log names a line and a change such as `replace > with >=` that no test noticed. Add a test that fails with it. If the change makes no difference, simplify the code, or exclude it in `.cargo/mutants.toml` with a reason. |
 | Import of old data | The export query or the conversion in `crates/legacy` no longer fits the old tables. The job runs both on invented data in a real PostgreSQL. |
 | Quality gate | Only sums up the others. Require this one in the branch protection, together with Unit tests, Format and lint, and Web build. |

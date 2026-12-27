@@ -1,9 +1,9 @@
 # cargo-mutants breaks one rule at a time and expects a test to notice.
-# Screens are checked in the browser instead, so only rules are listed here.
+# Pages count as well. They were left out once, and nobody saw that no test used them.
 exclude_re = [
-    "-> Element",
-    # Components are the only functions that start with a capital letter.
-    " in [A-Z][A-Za-z]*$",
+    # Starts other programs. The check "No new line without a test" does nothing else, and without
+    # their numbers it names every file as untested.
+    "coverage/src/run.rs.* (output|files|tools|lcov)",
     # Makes a saved file survive a power cut. No test can pull the plug.
     "replace sync_folder with \\(\\)",
     # The check builds neither of the two. Chrome covers `web`, and Checks runs the tests of `native`
@@ -22,6 +22,8 @@ exclude_globs = [
     # What a browser adds to every event, such as where the mouse was. Dioxus demands an answer, but
     # no page asks. The rest of the crate is checked.
     "crates/stage/src/event.rs",
+    # Only connects the parts that are tested.
+    "tools/coverage/src/main.rs",
     # Only exists in a browser. Chrome runs the same checks as for every other engine.
     "crates/storage/src/browser.rs",
     "crates/ui/src/parts/**",
