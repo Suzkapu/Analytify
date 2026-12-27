@@ -55,6 +55,7 @@ pub struct Fixtures {
     token_to_save: Value,
     profile: Value,
     songs: Value,
+    top_artists: Value,
     plays: Value,
     playlists: Value,
     content: Value,
@@ -99,6 +100,7 @@ impl Browser {
             ),
             ..Default::default()
         };
+        self.top_artists(true);
         self.call(
             "Fetch.enable",
             json!({"patterns":[{"urlPattern":"https://*"}]}),
@@ -111,6 +113,21 @@ impl Browser {
         let artists = json!({ "artists": [artist] });
         self.fixtures.artists = self.js(&format!("btoa({})", json!(artists.to_string())));
         self.fixtures.artist = self.js(&format!("btoa({})", json!(artist.to_string())));
+    }
+
+    /// Two artists, one of them without any genre. Spotify can also leave the whole field out.
+    pub fn top_artists(&mut self, with_genres: bool) {
+        let mut items = json!([
+            {"id":"a1","name":"Mira Vale","genres":["dream pop","indie"]},
+            {"id":"a2","name":"Juno Falk","genres":[]}
+        ]);
+        if !with_genres {
+            for artist in items.as_array_mut().unwrap() {
+                artist.as_object_mut().unwrap().remove("genres");
+            }
+        }
+        let page = json!({"items":items,"next":null,"total":2});
+        self.fixtures.top_artists = self.js(&format!("btoa({})", json!(page.to_string())));
     }
 
     pub fn like_songs(&mut self, count: usize) {
@@ -298,6 +315,7 @@ impl Browser {
             ("GET", "https://api.spotify.com/v1/artists/a1") => fixtures.artist.clone(),
             ("GET", "https://api.spotify.com/v1/me") => self.fixtures.profile.clone(),
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
+            ("GET", "https://api.spotify.com/v1/me/top/artists") => fixtures.top_artists.clone(),
             ("GET", "https://api.spotify.com/v1/me/player/recently-played") => {
                 fixtures.plays.clone()
             }

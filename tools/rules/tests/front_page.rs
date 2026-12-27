@@ -48,10 +48,11 @@ fn the_readme_says_what_is_only_a_sample() {
     let (works, sample) = readme
         .split_once("## Not ready yet")
         .expect("a part about what is not ready");
-    for feature in ["Song League", "Friends", "Genres"] {
+    for feature in ["Song League", "Friends"] {
         assert!(!works.contains(feature), "{feature} does not work yet");
         assert!(sample.contains(feature), "{feature} is not mentioned");
     }
+    assert!(works.contains("**Genres:**") && !sample.contains("Genres"));
 }
 
 #[test]

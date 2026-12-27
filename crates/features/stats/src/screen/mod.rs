@@ -138,7 +138,7 @@ pub fn StatsScreen(selected: Option<String>, onselect: EventHandler<Option<Strin
         (Kind::Songs, "Songs".to_string()),
         (Kind::Artists, "Artists".to_string()),
     ];
-    if can.analysis {
+    if can.genres {
         kinds.push((Kind::Genres, "Genres".to_string()));
     }
     let note = match latest {

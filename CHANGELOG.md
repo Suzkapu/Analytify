@@ -4,6 +4,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 27 December 2026
 
+- Genres are back in Stats, also with your own Spotify account. They show how your top artists spread across genres.
 - On a computer the choices and the search above Stats and Playlists share one row, so the music starts higher.
 - The Linux app no longer has a grey title bar. The buttons to minimise, maximise and close stand in the bar of the app. Drag that bar to move the window, or click it twice to fill the screen.
 - On a phone you choose what is in the bottom bar. The settings for it show the same symbols as the bar, and the menu leads straight to them.

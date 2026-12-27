@@ -218,6 +218,7 @@ impl MusicSource for SpotifySource {
             playlists: true,
             copies: true,
             saved_rankings: false,
+            genres: true,
             analysis: false,
             online: false,
             games: false,
@@ -458,8 +459,9 @@ mod tests {
     }
 
     #[test]
-    fn spotify_data_is_never_analysed_or_used_in_games() {
+    fn genres_are_the_only_numbers_made_from_spotify_data() {
         let can = SpotifySource.capabilities();
+        assert!(can.genres);
         assert!(!can.analysis && !can.games && !can.online);
     }
 
