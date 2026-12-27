@@ -4,7 +4,7 @@ use crate::{
     picture,
 };
 use analytify_core::Source;
-use analytify_ui::{CopyArea, Language, Preferences, Toast, ToastArea, Ui, provide_ui};
+use analytify_ui::{CopyArea, Language, Preferences, ToastArea, Ui, provide_ui};
 use dioxus::{
     core::{ElementId, NoOpMutations, VirtualDom},
     history::{History, MemoryHistory},
@@ -106,22 +106,19 @@ impl Stage {
     }
 
     pub fn open(self) -> Page {
-        prepare();
-        let mut dom = VirtualDom::new(theatre).with_root_context(self.set.clone());
-        let history = Rc::new(MemoryHistory::with_initial_path(&self.path));
-        dom.provide_root_context(history.clone() as Rc<dyn History>);
-        dom.rebuild_in_place();
-        let mut page = Page {
-            dom,
-            history,
-            set: self.set,
-            shown: Node::default(),
-            arrived: HashSet::new(),
-            focus: Rc::default(),
-        };
-        page.settle();
-        page
+        let dom = VirtualDom::new(theatre).with_root_context(self.set.clone());
+        Page::open(dom, &self.path, self.set)
     }
+}
+
+/// Opens a whole app at an address. It brings everything itself, so the test has to say what the
+/// device and the internet answer.
+pub fn open_app(app: fn() -> Element, path: &str) -> Page {
+    Page::open(
+        VirtualDom::new(app),
+        path,
+        Stage::new(app, &Shelf::default()).set,
+    )
 }
 
 /// An open screen. Whatever a person could not do on a real page fails the test, such as pressing a
@@ -151,6 +148,23 @@ fn name(node: &Node) -> String {
 }
 
 impl Page {
+    fn open(mut dom: VirtualDom, path: &str, set: Set) -> Self {
+        prepare();
+        let history = Rc::new(MemoryHistory::with_initial_path(path));
+        dom.provide_root_context(history.clone() as Rc<dyn History>);
+        dom.rebuild_in_place();
+        let mut page = Self {
+            dom,
+            history,
+            set,
+            shown: Node::default(),
+            arrived: HashSet::new(),
+            focus: Rc::default(),
+        };
+        page.settle();
+        page
+    }
+
     /// Lets everything run that does not wait, then looks at the page again.
     pub fn settle(&mut self) {
         for _ in 0..1000 {
@@ -165,6 +179,12 @@ impl Page {
             }
         }
         panic!("the page never comes to rest");
+    }
+
+    /// Something happens outside the page that it may hear of.
+    pub fn meanwhile(&mut self, happens: impl FnOnce()) {
+        self.dom.in_runtime(happens);
+        self.settle();
     }
 
     /// A browser reports elements that arrived. Says whether there was a new one.
@@ -318,11 +338,7 @@ impl Page {
 
     /// The short message at the bottom.
     pub fn message(&self) -> String {
-        let ui = self.set.ui.get().expect("an open page");
-        self.dom.in_runtime(|| match &*ui.toast.peek() {
-            Some(Toast { text, .. }) => text.clone(),
-            None => String::new(),
-        })
+        self.shown.texts(".toast .grow").concat()
     }
 
     /// `id` or name of the element that got the focus last.
@@ -340,6 +356,7 @@ impl Page {
         self.set.notes.take()
     }
 
+    /// What was chosen on a screen of a [`Stage`]. An app keeps it on the device.
     pub fn prefs(&self) -> Preferences {
         let ui = self.set.ui.get().expect("an open page");
         self.dom.in_runtime(|| ui.prefs.peek().clone())

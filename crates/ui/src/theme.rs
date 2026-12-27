@@ -118,6 +118,10 @@ pub struct Theme {
     pub tint: Rgb,
     /// Where the light falls on the first place.
     pub glow: Rgb,
+    /// Where the light falls on the current choice, and the accent that is readable there. With more
+    /// colour in it only a pale accent would be.
+    pub choice: Rgb,
+    pub bright: Rgb,
     /// Main action and the text on it.
     pub fill: Rgb,
     pub on_fill: Rgb,
@@ -170,12 +174,13 @@ impl Theme {
         let strong = seed.strong(PURE);
         let tint = surface.mix(seed, if light { 0.2 } else { 0.06 });
         // On the middle grey of Ash more colour would leave no accent that is readable on it.
-        let shine = match background {
-            Background::Light => 0.55,
-            Background::Ash => 0.22,
-            Background::Dark | Background::Onyx => 0.3,
+        let (shine, lit) = match background {
+            Background::Light => (0.55, 0.42),
+            Background::Ash => (0.22, 0.16),
+            Background::Dark | Background::Onyx => (0.3, 0.22),
         };
         let glow = surface.mix(seed, shine);
+        let choice = surface.mix(seed, lit);
         // Move the accent towards black or white until it is readable on every surface. A dark one
         // starts from the strong colour, or it turns grey. A light one gets as bright as its colour
         // allows before any white is mixed in.
@@ -193,6 +198,7 @@ impl Theme {
                 .unwrap_or(end)
         };
         let accent = readable(&[page, surface, raised, tint]);
+        let bright = readable(&[surface, raised, tint, choice]);
         // Everything that is no text stays closer to the colour itself.
         let mark = [seed]
             .into_iter()
@@ -214,6 +220,8 @@ impl Theme {
             mark,
             tint,
             glow,
+            choice,
+            bright,
             fill: seed,
             on_fill: Rgb::hex(0x0a0a0a),
             dot: if light { mark } else { seed.strong(0.7) },
@@ -317,6 +325,8 @@ impl Theme {
             ("mark", self.mark),
             ("tint", self.tint),
             ("glow", self.glow),
+            ("choice", self.choice),
+            ("bright", self.bright),
             ("fill", self.fill),
             ("on-fill", self.on_fill),
             ("dot", self.dot),
@@ -475,6 +485,10 @@ mod tests {
                     check("accent", t.accent, surface, 7.0);
                 }
                 check("main action", t.on_fill, t.fill, 7.0);
+                // The name of the current choice, from its lit corner to the other end.
+                for surface in [t.choice, t.tint, t.raised] {
+                    check("current choice", t.bright, surface, 7.0);
+                }
                 // The logo, icons, marks and lines are no text and may have more colour.
                 for surface in [t.page, t.surface, t.raised, t.tint] {
                     check("mark", t.mark, surface, 3.0);
@@ -493,7 +507,10 @@ mod tests {
         assert_eq!(t.page.css(), "#1c1c1c");
         assert_eq!(t.surface.css(), "#262626");
         assert_eq!(t.accent.css(), "#1ed760");
-        // The current tab is filled, the tint of the sketches (#22432e) looked washed out.
+        // The lit corner of the current choice is greener than in the sketches (#22432e), which looked
+        // washed out.
+        assert_eq!(t.choice.css(), "#244d33");
+        assert_eq!(t.bright.css(), "#24fd71");
         assert_eq!(t.fill.css(), "#1ed760");
     }
 
@@ -641,8 +658,11 @@ mod tests {
             Palette::Ocean,
         ] {
             for background in [Background::Dark, Background::Onyx] {
-                let strong = Theme::new(palette, background).accent.saturation();
+                let t = Theme::new(palette, background);
+                let strong = t.accent.saturation();
                 assert!(strong >= 0.7, "{palette:?} {background:?}: {strong:.2}");
+                let chosen = t.bright.saturation();
+                assert!(chosen >= 0.55, "{palette:?} {background:?}: {chosen:.2}");
             }
         }
     }
