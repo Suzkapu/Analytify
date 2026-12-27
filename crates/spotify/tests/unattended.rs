@@ -274,6 +274,7 @@ fn a_grant_survives_a_restart_and_is_never_shown() {
     let new = serde_json::from_str::<Grant>(r#"{"client":"c","refresh":"r"}"#);
     assert_eq!(new.unwrap(), Grant::new("c".into(), "r".into()));
     let shown = format!("{:?}", fresh());
+    assert!(shown.starts_with("Grant"));
     assert!(
         !shown.contains("open") && !shown.contains("first"),
         "{shown}"

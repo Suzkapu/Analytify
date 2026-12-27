@@ -5,7 +5,8 @@ mod common;
 use analytify_core::{Date, Period, Retention, SourceError, StorageRules};
 use analytify_server::{Found, House, Problem};
 use analytify_storage::{
-    Engine, FileEngine, Library, List, MemoryEngine, StoreError, contract::now as at_once,
+    Change, DeletionRecord, Engine, FileEngine, Library, List, MemoryEngine, StoreError,
+    contract::now as at_once,
 };
 use analytify_sync::{self as sync, Centre, Done, Pending, Remote, Side, run};
 use common::*;
@@ -466,6 +467,19 @@ fn devices_nobody_uses_are_forgotten() {
     assert_eq!(laptop.sync().err(), Some(sync::Problem::SignedOut));
 }
 
+/// A year has up to 366 days, and someone may come back on the same day.
+#[test]
+fn a_device_is_known_for_a_whole_year() {
+    let (house, fake, _) = start();
+    let phone = Device::new(&house, "mira");
+    fake.later(366 * DAY);
+    wait(house.tidy()).unwrap();
+    assert!(phone.sync().is_ok());
+    fake.later(366 * DAY + 1);
+    wait(house.tidy()).unwrap();
+    assert_eq!(phone.sync().err(), Some(sync::Problem::SignedOut));
+}
+
 /// A file that is gone after the test.
 struct Place(PathBuf);
 impl Drop for Place {
@@ -547,4 +561,63 @@ fn someone_stays_known_while_anything_is_left() {
     wait(house.start_collecting(&jon.key, fake.grant("jon"))).unwrap();
     wait(house.disconnect(&jon.key)).unwrap();
     assert!(Device::new(&house, "jon").status().collecting.is_some());
+}
+
+/// Keys of the saved music of this person, as in their library.
+fn music(engine: &MemoryEngine, name: &str) -> Vec<String> {
+    let start = format!("spotify/id-{name}/");
+    let keys = at_once(engine.keys(start.clone())).unwrap();
+    let own = keys.iter().filter_map(|key| key.strip_prefix(&start));
+    own.map(String::from).collect()
+}
+
+/// Otherwise a second import would bring back what someone removed on their device.
+#[test]
+fn a_play_that_someone_removed_does_not_come_back_with_the_old_data() {
+    let (house, _, engine) = start();
+    let mira = Device::new(&house, "mira");
+    wait(house.import(&old_data(&["mira"]))).unwrap();
+    mira.sync().unwrap();
+    let mut removal = at_once(mira.library.export()).unwrap();
+    let plays = music(&engine, "mira").into_iter();
+    let play = plays.filter(|key| key.starts_with("play/")).min().unwrap();
+    removal.plays.clear();
+    removal.deleted.push(DeletionRecord {
+        record: play,
+        ..Default::default()
+    });
+    at_once(mira.library.import(removal)).unwrap();
+    mira.sync().unwrap();
+    let again = wait(house.import(&old_data(&["mira"]))).unwrap();
+    assert_eq!((again.plays, again.already, again.skipped), (0, 3, 1));
+    assert_eq!(mira.plays(), 2);
+}
+
+#[test]
+fn damaged_music_and_a_lost_permission_are_reported() {
+    let (house, fake, engine) = start();
+    let mira = Device::new(&house, "mira");
+    mira.collect(&fake, "mira");
+    let keys = music(&engine, "mira").into_iter();
+    let key = keys.filter(|key| key.starts_with("play/")).min().unwrap();
+    let key = format!("spotify/id-mira/{key}");
+    let before = at_once(engine.read(vec![key.clone()])).unwrap().remove(0);
+    let put = |text: String| at_once(engine.commit(vec![Change::Put(key.clone(), text)]));
+    put("?".into()).unwrap();
+    fake.later(HOUR);
+    mira.pull_due();
+    assert_eq!(mira.trouble().as_deref(), Some("later"));
+    fake.later(5 * MINUTE - 1);
+    assert_eq!(mira.pull_due(), 0);
+    put(before.unwrap()).unwrap();
+    fake.later(1);
+    assert_eq!(mira.pull_due(), 1);
+    assert_eq!(mira.trouble(), None);
+
+    let grants = at_once(engine.keys("server/grant/".into())).unwrap();
+    let lost = grants.into_iter().map(Change::Remove).collect();
+    at_once(engine.commit(lost)).unwrap();
+    fake.later(HOUR);
+    mira.pull_due();
+    assert_eq!(mira.trouble().as_deref(), Some("reconnect"));
 }

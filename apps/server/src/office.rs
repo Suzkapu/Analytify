@@ -95,3 +95,16 @@ impl Office {
         matches!(started.await, Some(Ok(())))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_time_of_a_play_is_read_and_nonsense_is_not() {
+        let at = local("2026-05-14T10:00:00.250Z").unwrap();
+        assert_eq!(at.utc_ms, 1_778_752_800_250);
+        assert_eq!(at.offset_minutes, moment(Local::now()).offset_minutes);
+        assert_eq!(local("yesterday"), None);
+    }
+}

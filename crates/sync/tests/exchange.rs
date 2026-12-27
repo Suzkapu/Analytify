@@ -2,7 +2,8 @@
 
 use analytify_core::{Account, Moment, Retention, SourceId, StorageRules};
 use analytify_storage::{
-    Archive, Item, Library, MemoryEngine, PlayRecord, SongRecord, StoreError, contract::now as wait,
+    Archive, Item, Library, MemoryEngine, PlayRecord, RankingRecord, SongRecord, StoreError,
+    contract::now as wait,
 };
 use analytify_sync::{Centre, Done, Pending, Problem, Remote, Side, exchange, run};
 use std::{cell::RefCell, rc::Rc};
@@ -18,6 +19,7 @@ fn library(id: &str) -> Library {
     };
     let rules = StorageRules {
         plays: Retention::Unlimited,
+        song_rankings: Retention::Unlimited,
         ..Default::default()
     };
     wait(Library::open(Rc::<MemoryEngine>::default(), account, rules)).unwrap()
@@ -225,4 +227,24 @@ fn the_state_of_the_middle_survives_the_way() {
     let text = serde_json::to_string(&centre).unwrap();
     assert_eq!(text, r#"{"generation":"g","marks":{"2026-05":"ab"}}"#);
     assert_eq!(serde_json::from_str::<Centre>(&text).unwrap(), centre);
+}
+
+/// Every one counts, also when they come with several parts.
+#[test]
+fn lists_travel_like_plays() {
+    let middle = Middle::new();
+    let mut lists = archive(&[]);
+    let list = |days: i64| RankingRecord {
+        list: "songs".into(),
+        period: "4-weeks".into(),
+        at: Moment::from_utc(START + days * DAY, 0).into(),
+        completeness: "complete".into(),
+        basis: "reported".into(),
+        origin: Default::default(),
+        entries: vec!["a".into()],
+    };
+    lists.rankings = vec![list(0), list(1), list(40)];
+    wait(middle.library.import(lists)).unwrap();
+    let device = library("me");
+    assert_eq!(sync(&device, &middle).unwrap().rankings, 3);
 }
