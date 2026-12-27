@@ -637,7 +637,7 @@ fn damaged_music_and_a_lost_permission_are_reported() {
 #[test]
 fn deleted_music_stays_away_after_signing_out() {
     let (house, _, engine) = start();
-    let old = old_data(&["mira"]);
+    let old = old_data(&["mira", "jon"]);
     wait(house.import(&old)).unwrap();
     let mira = Device::new(&house, "mira");
     wait(house.delete(&mira.key)).unwrap();
@@ -648,7 +648,7 @@ fn deleted_music_stays_away_after_signing_out() {
         "{left}"
     );
     let found = wait(house.import(&old)).unwrap();
-    assert_eq!((found.refused, found.waiting, found.plays), (1, 0, 0));
+    assert_eq!((found.refused, found.waiting, found.plays), (1, 1, 0));
     let again = Device::new(&house, "mira");
     assert_eq!(again.sync().unwrap().plays, 0);
 }
@@ -674,16 +674,16 @@ fn nobody_can_fill_the_server() {
         let text = empty(name);
         wait(house.exchange(&device.key, &generation, part, Some(&text))).map(|_| ())
     };
-    let (mira, eva) = (Device::new(&house, "mira"), Device::new(&house, "eva"));
+    let (mira, nora) = (Device::new(&house, "mira"), Device::new(&house, "nora"));
     assert_eq!(send("id-mira", &mira, "2026-01"), Ok(()));
     assert_eq!(send("id-mira", &mira, "2026-02"), Ok(()));
     assert_eq!(send("id-mira", &mira, "2026-03"), Err(Problem::Full));
     // Reading still works, and others have room until all of it is used.
     let generation = mira.status().generation;
     assert!(wait(house.exchange(&mira.key, &generation, "2026-01", None)).is_ok());
-    assert_eq!(send("id-eva", &eva, "2026-01"), Ok(()));
-    assert_eq!(send("id-eva", &eva, "2026-01"), Err(Problem::Full));
+    assert_eq!(send("id-nora", &nora, "2026-01"), Ok(()));
+    assert_eq!(send("id-nora", &nora, "2026-01"), Err(Problem::Full));
     wait(house.delete(&mira.key)).unwrap();
-    assert_eq!(send("id-eva", &eva, "2026-01"), Ok(()));
+    assert_eq!(send("id-nora", &nora, "2026-01"), Ok(()));
     assert_eq!(send("id-mira", &mira, "2026-01"), Ok(()));
 }

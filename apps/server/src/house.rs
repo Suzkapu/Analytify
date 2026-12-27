@@ -110,8 +110,8 @@ pub struct Room {
 }
 
 const ROOM: Room = Room {
-    each: 32 * 1024 * 1024,
-    all: 256 * 1024 * 1024,
+    each: 32_000_000,
+    all: 256_000_000,
 };
 
 /// Everything the server knows and does. Music is saved the same way as on a device, separately for

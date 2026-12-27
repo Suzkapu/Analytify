@@ -258,6 +258,7 @@ fn a_wrong_setting_is_named() {
         String::from_utf8(output.stderr).unwrap()
     };
     assert!(without("ANALYTIFY_DATA", "", &[]).contains("ANALYTIFY_DATA"));
+    assert!(without("ANALYTIFY_DATA", "/", &[]).contains("the disk refuses"));
     assert!(without("ANALYTIFY_LISTEN", "nowhere", &[]).contains("nowhere"));
     // Keys of real people never go to another address.
     let far = without("ANALYTIFY_SPOTIFY", "http://elsewhere.example", &[]);
