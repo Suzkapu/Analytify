@@ -15,9 +15,9 @@ mod turn;
 mod unattended;
 
 pub use session::{
-    Access, AuthError, Draft, draft, finish_sign_in, forget_connection, has_session, is_client_id,
-    owner, redirect_address, resume_sign_in, save_draft, saved_client_id, sign_in, sign_out,
-    take_answer,
+    Access, AuthError, Draft, Permit, access_token, asks_for_server, draft, finish_sign_in,
+    forget_connection, has_session, is_client_id, owner, redirect_address, resume_sign_in,
+    save_draft, saved_client_id, sign_in, sign_out, take_answer,
 };
 pub use source::SpotifySource;
 #[cfg(not(target_arch = "wasm32"))]
