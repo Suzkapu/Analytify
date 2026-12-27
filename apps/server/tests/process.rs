@@ -3,7 +3,7 @@
 
 mod common;
 
-use analytify_storage::{Engine, FileEngine, contract::now as wait};
+use analytify_storage::{Change, Engine, FileEngine, contract::now as wait};
 use common::old_data;
 use serde_json::{Value, json};
 use std::{
@@ -215,6 +215,32 @@ fn old_data_new_data_and_a_restart() {
     let server = Running::start(&data);
     let again = server.send("GET /api/v1/marks", key, "");
     assert_eq!(again["marks"].as_object().unwrap().len(), months);
+}
+
+/// Whoever looks after the server can see it in the log.
+#[test]
+fn damage_does_not_stop_it_but_is_reported() {
+    let data = Data::new("damage");
+    let words = |broken: &[&str]| {
+        let engine = FileEngine::open(&data.path).unwrap();
+        let put = |key: &&str| Change::Put((*key).into(), "{}".into());
+        wait(engine.commit(broken.iter().map(put).collect())).unwrap();
+        drop(engine);
+        let mut child = data.program().spawn().unwrap();
+        thread::sleep(Duration::from_millis(700));
+        child.kill().unwrap();
+        String::from_utf8(child.wait_with_output().unwrap().stderr).unwrap()
+    };
+    assert_eq!(words(&[]).lines().count(), 1);
+    let damaged = words(&["server/device/x", "server/account/x"]);
+    assert!(
+        damaged.contains("Old devices could not be cleared away"),
+        "{damaged}"
+    );
+    assert!(
+        damaged.contains("The data of the people could not be read"),
+        "{damaged}"
+    );
 }
 
 #[test]
