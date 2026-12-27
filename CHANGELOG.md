@@ -4,6 +4,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 27 December 2026
 
+- On a phone you choose what is in the bottom bar. The settings for it show the same symbols as the bar, and the menu leads straight to them.
 - Sync and automatic collection can be turned on in the settings. Both are off at the start. Rankings and plays from the earlier Analytify come along, and Stats shows what has changed since.
 - Choosing a period, a layout or a time zone opens a menu that looks like the rest of the app, no longer the grey one of the phone.
 

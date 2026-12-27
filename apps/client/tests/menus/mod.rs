@@ -148,3 +148,38 @@ fn a_menu_inside_a_dialog_can_be_reached_completely() {
         assert_eq!(page.js("!!document.querySelector('.dialog input')"), true);
     }
 }
+
+/// Under a phone's thumb there is only what the person wants there.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_bottom_bar_shows_what_was_chosen_for_it() {
+    const BAR: &str = "[...document.querySelectorAll('.bottom .destination span:not(.badge)')].map(e=>e.innerText).join()";
+    let mut page = Browser::open();
+    page.resize(PHONE.0, PHONE.1);
+    page.simulate_spotify();
+    page.fixtures.denied.clear();
+    connect(&mut page, false);
+    page.expect_page("/stats", "Stats");
+    page.wait(&format!("{BAR}==='Stats,History,Playlists'"));
+    page.click("Open menu");
+    page.click("Customise bottom bar");
+    page.expect_page("/settings/appearance", "Navigation");
+
+    page.click("Stats: remove from the bar");
+    page.wait(&format!("{BAR}==='History,Playlists,More'"));
+    page.click("Playlists: move up");
+    page.wait(&format!("{BAR}==='Playlists,History,More'"));
+    page.reload();
+    page.wait(&format!("{BAR}==='Playlists,History,More'"));
+    page.click("Playlists: remove from the bar");
+    page.wait(&format!("{BAR}==='History,More'"));
+    page.wait("document.querySelector('[aria-label=\"History: remove from the bar\"]').disabled");
+    page.click("Stats: Add");
+    page.wait(&format!("{BAR}==='History,Stats,More'"));
+    // What is not in the bar can still be opened.
+    page.click("More");
+    page.wait("document.querySelector('.menu nav')?.innerText.includes('Playlists')");
+    page.click("Close");
+    page.click("Restore defaults");
+    page.wait(&format!("{BAR}==='Stats,History,Playlists'"));
+}

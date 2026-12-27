@@ -5,6 +5,7 @@ mod admin;
 mod appearance;
 mod device;
 mod legal;
+mod navigation;
 mod notifications;
 mod online;
 mod saved;
