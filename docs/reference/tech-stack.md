@@ -10,9 +10,9 @@ Every addition or change to the tech stack needs explicit developer approval.
 - **Charts:** use a Rust-compatible chart or drawing solution. The library is not chosen yet.
 - **QR codes:** plan for device linking and invitations. The library remains open.
 
-### Proposed for the website and the apps
+### Approved libraries
 
-These need approval with the pull request that adds them.
+The maintainer approved this list on 27 December 2026. Every further library still needs its own approval, in the pull request that adds it at the latest.
 
 | Library | Used for |
 | --- | --- |
@@ -21,7 +21,7 @@ These need approval with the pull request that adds them.
 | `gloo-net` | Requests from the browser |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
 | `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files and marks the sessions, links and keys of the Song League |
-| `axum` | Answering requests in the server of the Song League. Approved on 26 December 2026 |
+| `axum` | Answering requests in the server of the Song League. |
 | `qrcodegen` | QR code for invitations |
 | `reqwest` | Requests from the Linux and Android apps |
 | `tokio` | Waiting for the browser to come back in the apps, and the server of the Song League |
