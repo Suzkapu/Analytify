@@ -2,7 +2,7 @@
 
 mod common;
 
-use analytify_core::{Account, Date, Period, Retention, SourceError, StorageRules};
+use analytify_core::{Date, Period, Retention, SourceError, StorageRules};
 use analytify_server::{Found, House, Problem};
 use analytify_storage::{
     Engine, FileEngine, Library, List, MemoryEngine, StoreError, contract::now as at_once,
@@ -499,10 +499,52 @@ fn a_restart_goes_on_where_it_stopped() {
 
 #[test]
 fn a_new_name_of_the_same_account_finds_its_old_data() {
-    let (house, _, _) = start();
+    let (house, fake, _) = start();
+    // Plays alone are worth waiting for as well.
+    let old = old_data(&["later"]);
+    let plays: Vec<_> = old.lines().filter(|l| !l.contains("snapshot")).collect();
+    wait(house.import(&plays.join("\n"))).unwrap();
     let mira = Device::new(&house, "mira");
-    wait(house.import(&old_data(&["mira"]))).unwrap();
+    assert_eq!(mira.sync().unwrap().plays, 0);
+    fake.with(|w| w.renamed = Some("old-later"));
+    Device::new(&house, "mira");
     assert_eq!(mira.sync().unwrap().plays, 3);
-    let known: Account = account("mira");
-    assert_eq!(mira.library.account(), &known);
+    // From now on that name belongs to someone who is here.
+    let found = wait(house.import(&old)).unwrap();
+    assert_eq!((found.waiting, found.rankings, found.plays), (0, 1, 0));
+}
+
+#[test]
+fn two_people_collect_side_by_side() {
+    let (house, fake, _) = start();
+    let (mira, jon) = (Device::new(&house, "mira"), Device::new(&house, "jon"));
+    for (device, name) in [(&mira, "mira"), (&jon, "jon")] {
+        wait(house.start_collecting(&device.key, fake.grant(name))).unwrap();
+    }
+    assert_eq!(mira.pull_due(), 2);
+    assert_eq!((mira.trouble(), jon.trouble()), (None, None));
+    wait(house.stop_collecting(&mira.key)).unwrap();
+    fake.later(HOUR);
+    assert_eq!(jon.pull_due(), 1);
+    assert_eq!(jon.trouble(), None);
+    assert_eq!(jon.sync().unwrap().plays, 2);
+}
+
+#[test]
+fn someone_stays_known_while_anything_is_left() {
+    let (house, fake, _) = start();
+    // Another device, although there is no music yet.
+    let (one, other) = (Device::new(&house, "eva"), Device::new(&house, "eva"));
+    wait(house.disconnect(&one.key)).unwrap();
+    assert!(other.sync().is_ok());
+    // Music, although nothing is collected and no device is left.
+    wait(house.import(&old_data(&["mira"]))).unwrap();
+    let last = Device::new(&house, "mira");
+    wait(house.disconnect(&last.key)).unwrap();
+    assert_eq!(Device::new(&house, "mira").sync().unwrap().plays, 3);
+    // Collecting that has not brought anything yet.
+    let jon = Device::new(&house, "jon");
+    wait(house.start_collecting(&jon.key, fake.grant("jon"))).unwrap();
+    wait(house.disconnect(&jon.key)).unwrap();
+    assert!(Device::new(&house, "jon").status().collecting.is_some());
 }

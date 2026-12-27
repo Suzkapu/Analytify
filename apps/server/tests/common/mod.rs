@@ -26,6 +26,8 @@ pub struct World {
     /// The only key of each person that still works.
     pub keys: BTreeMap<String, String>,
     pub asked: usize,
+    /// The older ID that someone has by now.
+    pub renamed: Option<&'static str>,
 }
 
 #[derive(Clone)]
@@ -41,6 +43,7 @@ impl Default for Fake {
             paused: false,
             keys: BTreeMap::new(),
             asked: 0,
+            renamed: None,
         })))
     }
 }
@@ -106,9 +109,13 @@ impl Provider for Fake {
     fn whose(&self, access: String) -> Pending<Account> {
         let fake = self.clone();
         Box::pin(async move {
-            let name = access.strip_prefix("access-").map(account);
-            answer(&fake, |_| ()).await?;
-            name.ok_or(SourceError::Reconnect)
+            let found = access.strip_prefix("access-").map(account);
+            let renamed = answer(&fake, |w| w.renamed).await?;
+            let found = found.map(|own| Account {
+                former: renamed.map(String::from).or(own.former),
+                ..own
+            });
+            found.ok_or(SourceError::Reconnect)
         })
     }
 
@@ -238,6 +245,7 @@ pub fn person(fake: &Fake, name: &str) -> Rc<dyn MusicSource> {
         paused: false,
         keys: BTreeMap::new(),
         asked: 0,
+        renamed: None,
     })));
     fake.with(|w| {
         own.with(|o| {
