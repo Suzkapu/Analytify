@@ -33,6 +33,8 @@ assert!(page.message().contains("connection"));
 - The page can do no more than a person can. Pressing a button that is missing or disabled fails the test.
 - `Shelf` is a source with invented music. `fails` makes it refuse, `is_slow` lets it answer later, and `keeps_closed` hides one playlist.
 - Give every feature tests in which something goes wrong: wrong or empty input, no permission, no connection, a song that is gone, a choice that is not allowed. Check that the page says so and that nothing was changed.
+- `open_app` opens the whole app instead of one screen. Use it for everything that depends on who is signed in. `analytify_platform::pretend` then says what the internet and the device answer: `answer_with` for every address, `hold` and `let_go` for a slow answer, `refuse_saving` for a full device, `a_minute_passes` and `come_back`. Without it there is no connection. The tests in `apps/client/src/tests/session` have an invented Spotify and an invented server that you can use again.
+- Give invented music a name that the sample data does not have. Otherwise a test cannot tell whether someone sees their own music or the sample.
 - Real layout, focus and animation still need the Chrome tests in `apps/client/tests`.
 
 Then break the code on purpose, see the right test fail, and undo it. `cargo mutants --package <name>` does this for the rules. It does not look inside `rsx!`, so change buttons there by hand, for example by removing what a click does.

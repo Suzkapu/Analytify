@@ -1,6 +1,6 @@
 //! Stand-in without a device, so that `cargo test` can build every screen.
 
-use crate::{FileSaved, Handover, StorageBlocked, Store};
+use crate::{FileSaved, Handover, StorageBlocked, Store, pretend};
 use analytify_core::{Date, Moment};
 use std::{cell::RefCell, collections::BTreeMap, time::Duration};
 
@@ -16,6 +16,9 @@ pub fn read(store: Store, key: &str) -> Option<String> {
     SAVED.with_borrow(|saved| saved.get(&place(store, key)).cloned())
 }
 pub fn write(store: Store, key: &str, value: &str) -> Result<(), StorageBlocked> {
+    if pretend::is_full() {
+        return Err(StorageBlocked);
+    }
     SAVED.with_borrow_mut(|saved| saved.insert(place(store, key), value.into()));
     Ok(())
 }
@@ -66,7 +69,9 @@ pub fn detach(work: impl Future<Output = ()> + 'static) {
     let _ = std::pin::pin!(work).poll(&mut context);
 }
 
-pub async fn pause(_: Duration) {}
+pub async fn pause(time: Duration) {
+    pretend::pause(time).await;
+}
 
 pub fn millis() -> f64 {
     0.0
@@ -77,8 +82,11 @@ pub fn random_bytes() -> [u8; 32] {
 pub fn origin() -> String {
     "http://127.0.0.1:8080".into()
 }
+/// A test saves the address that the browser opened, if it is not the first page.
 pub fn path_and_query() -> (String, String) {
-    ("/".into(), String::new())
+    let opened = read(Store::Tab, "browser.opened").unwrap_or("/".into());
+    let (path, query) = opened.split_at(opened.find('?').unwrap_or(opened.len()));
+    (path.into(), query.into())
 }
 pub fn replace_path(_: &str) {}
 pub fn set_title(_: &str) {}
@@ -95,7 +103,9 @@ pub fn is_online() -> bool {
     true
 }
 pub fn on_connection_change(_: impl FnMut(bool) + 'static) {}
-pub fn on_return(_: impl FnMut() + 'static) {}
+pub fn on_return(tell: impl FnMut() + 'static) {
+    pretend::listen(tell);
+}
 pub fn leave_app() {}
 
 pub struct WayBack;
@@ -116,7 +126,9 @@ impl WayBack {
     pub fn address(&self) -> String {
         origin()
     }
-    pub async fn visit(self, _: &str, proof: &str) -> Option<String> {
+    /// Afterwards a test finds the address here.
+    pub async fn visit(self, url: &str, proof: &str) -> Option<String> {
+        let _ = write(Store::Tab, "browser.visited", url);
         Self::resume("", proof).await
     }
 }

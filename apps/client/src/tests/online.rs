@@ -1,154 +1,12 @@
 //! Two devices and a server between them, without a network. Everything is invented.
 
 use super::*;
-use crate::server::Pending;
-use analytify_core::{Account, SourceId};
-use analytify_storage::{
-    Archive, Item, MemoryEngine, PlayRecord, SongRecord, StoreError, contract::now as wait,
-};
-use analytify_sync::{AGREED, exchange};
+use crate::tests::office::{Office, START, library, play, plays};
+use analytify_storage::{StoreError, contract::now as wait};
 
-const HOUR: i64 = 3_600_000;
-const START: i64 = 1_777_802_400_000;
-
-fn library() -> Library {
-    let account = Account {
-        source: SourceId::Spotify,
-        id: "me".into(),
-        former: None,
-    };
-    wait(Library::open(
-        Rc::<MemoryEngine>::default(),
-        account,
-        AGREED,
-    ))
-    .unwrap()
-}
-
-fn play(library: &Library, hour: i64) {
-    let mut archive = Archive::new("spotify", "me");
-    archive.items = vec![Item::Song(SongRecord {
-        id: "a".into(),
-        title: "Uferlicht".into(),
-        ..Default::default()
-    })];
-    archive.plays = vec![PlayRecord {
-        at: Moment::from_utc(START + hour * HOUR, 0).into(),
-        song: "a".into(),
-        ..Default::default()
-    }];
-    wait(library.import(archive)).unwrap();
-}
-
-fn plays(library: &Library) -> usize {
-    wait(library.export()).unwrap().plays.len()
-}
-
-type Interruption = Box<dyn Fn(&Question)>;
-
-/// The server, with one account.
-struct Fake {
-    library: Library,
-    generation: RefCell<String>,
-    keys: RefCell<Vec<String>>,
-    made: Cell<usize>,
-    collecting: RefCell<Option<serde_json::Value>>,
-    asked: RefCell<Vec<Question>>,
-    faults: RefCell<Vec<Fault>>,
-    /// Happens while the answer is on its way.
-    meanwhile: RefCell<Option<Interruption>>,
-}
-
-struct Way2(Rc<Fake>);
-
-impl Fake {
-    fn new() -> Rc<Self> {
-        Rc::new(Self {
-            library: library(),
-            generation: RefCell::new("one".into()),
-            keys: RefCell::default(),
-            made: Cell::new(0),
-            collecting: RefCell::default(),
-            asked: RefCell::default(),
-            faults: RefCell::default(),
-            meanwhile: RefCell::default(),
-        })
-    }
-
-    fn device(self: &Rc<Self>) -> Online {
-        let access = || -> Access { Box::pin(std::future::ready(Ok("access-me".into()))) };
-        Online::new(Rc::new(Way2(self.clone())), Rc::new(access))
-    }
-
-    fn paths(&self) -> Vec<String> {
-        let paths = |q: &Question| format!("{:?} {}", q.way, q.path);
-        self.asked.take().iter().map(paths).collect()
-    }
-
-    fn answer(&self, question: &Question) -> Result<String, Fault> {
-        if !self.faults.borrow().is_empty() {
-            return Err(self.faults.borrow_mut().remove(0));
-        }
-        if question.path == "/devices" {
-            assert_eq!(question.body, r#"{"access":"access-me"}"#);
-            self.made.set(self.made.get() + 1);
-            let key = format!("key-{}", self.made.get());
-            self.keys.borrow_mut().push(key.clone());
-            return Ok(json!({ "key": key }).to_string());
-        }
-        let key = question.key.clone().unwrap_or_default();
-        if !self.keys.borrow().contains(&key) {
-            return Err(Fault::SignedOut);
-        }
-        let done = Ok("{}".to_string());
-        match (question.way, question.path.as_str()) {
-            (Way::Get, "/status") => Ok(
-                json!({ "generation": "g", "collecting": *self.collecting.borrow() }).to_string(),
-            ),
-            (Way::Get, "/marks") => {
-                let centre = Centre {
-                    generation: self.generation.borrow().clone(),
-                    marks: wait(self.library.marks()).unwrap(),
-                };
-                Ok(serde_json::to_string(&centre).unwrap())
-            }
-            (Way::Put, "/collecting") => {
-                *self.collecting.borrow_mut() = Some(json!({"since_ms": 0, "last_ms": START}));
-                done
-            }
-            (Way::Delete, "/collecting") => {
-                self.collecting.take();
-                done
-            }
-            (Way::Delete, "/device") => {
-                self.keys.borrow_mut().retain(|own| *own != key);
-                done
-            }
-            (Way::Delete, "/data") => {
-                *self.generation.borrow_mut() = "two".into();
-                self.collecting.take();
-                wait(self.library.clear()).unwrap();
-                done
-            }
-            (Way::Post, path) => {
-                let (_, part) = path[7..].split_once('/').unwrap();
-                let sent = Some(&*question.body).filter(|sent| !sent.is_empty());
-                Ok(wait(exchange(&self.library, part, sent)).unwrap())
-            }
-            other => panic!("{other:?}"),
-        }
-    }
-}
-
-impl Server for Way2 {
-    fn ask(&self, question: Question) -> Pending<String> {
-        let answer = self.0.answer(&question);
-        if let Some(meanwhile) = &*self.0.meanwhile.borrow() {
-            meanwhile(&question);
-        }
-        self.0.asked.borrow_mut().push(question);
-        Box::pin(std::future::ready(answer))
-    }
+fn device(office: &Rc<Office>) -> Online {
+    let access = || -> Access { Box::pin(std::future::ready(Ok("access-me".into()))) };
+    Online::new(Rc::new(office.clone()), Rc::new(access))
 }
 
 /// Another device has its own storage, which stands in for the one of this test.
@@ -170,8 +28,8 @@ fn round(online: &Online, library: &Library) -> Result<Option<usize>, Fault> {
 
 #[test]
 fn nothing_is_asked_or_left_before_someone_switches_something_on() {
-    let fake = Fake::new();
-    let online = fake.device();
+    let fake = Office::new();
+    let online = device(&fake);
     assert!(!agreed("me") && !syncs("me") && !takes_part("me"));
     assert_eq!(round(&online, &library()), Ok(None));
     wait(online.leave("me"));
@@ -190,17 +48,17 @@ fn nothing_is_asked_or_left_before_someone_switches_something_on() {
 
 #[test]
 fn two_devices_end_up_with_the_same_plays() {
-    let fake = Fake::new();
+    let fake = Office::new();
     let (phone, computer) = (library(), library());
     play(&phone, 1);
     play(&computer, 2);
     play(&fake.library, 3);
-    let online = fake.device();
+    let online = device(&fake);
     wait(online.start_sync("me")).unwrap();
     assert!(agreed("me") && syncs("me") && takes_part("me") && !agreed("other"));
     assert_eq!(round(&online, &phone), Ok(Some(1)));
     elsewhere(|| {
-        let other = fake.device();
+        let other = device(&fake);
         wait(other.start_sync("me")).unwrap();
         assert_eq!(round(&other, &computer), Ok(Some(2)));
     });
@@ -214,8 +72,8 @@ fn two_devices_end_up_with_the_same_plays() {
 
 #[test]
 fn switching_off_stops_the_exchange_and_keeps_the_music() {
-    let fake = Fake::new();
-    let (online, phone) = (fake.device(), library());
+    let fake = Office::new();
+    let (online, phone) = (device(&fake), library());
     play(&phone, 1);
     wait(online.start_sync("me")).unwrap();
     round(&online, &phone).unwrap();
@@ -230,8 +88,8 @@ fn switching_off_stops_the_exchange_and_keeps_the_music() {
 
 #[test]
 fn collecting_brings_new_plays_here_and_sends_nothing() {
-    let fake = Fake::new();
-    let (online, phone) = (fake.device(), library());
+    let fake = Office::new();
+    let (online, phone) = (device(&fake), library());
     play(&phone, 1);
     wait(online.start_collecting("me", "the permit")).unwrap();
     assert_eq!(fake.asked.borrow()[1].body, "the permit");
@@ -257,8 +115,8 @@ fn collecting_brings_new_plays_here_and_sends_nothing() {
 
 #[test]
 fn the_end_of_collecting_leaves_sync_alone() {
-    let fake = Fake::new();
-    let online = fake.device();
+    let fake = Office::new();
+    let online = device(&fake);
     wait(online.start_sync("me")).unwrap();
     wait(online.start_collecting("me", "permit")).unwrap();
     fake.faults.borrow_mut().push(Fault::Offline);
@@ -270,8 +128,8 @@ fn the_end_of_collecting_leaves_sync_alone() {
 /// The permission may have come from another account, or the connection was lost.
 #[test]
 fn a_refused_permission_leaves_nothing_behind() {
-    let fake = Fake::new();
-    let online = fake.device();
+    let fake = Office::new();
+    let online = device(&fake);
     let refuse = |fault| {
         fake.meanwhile.replace(Some(Box::new({
             let fake = Rc::downgrade(&fake);
@@ -311,8 +169,8 @@ fn what_the_server_says_about_collecting_is_understood() {
 
 #[test]
 fn a_forgotten_device_signs_in_again_on_its_own() {
-    let fake = Fake::new();
-    let (online, phone) = (fake.device(), library());
+    let fake = Office::new();
+    let (online, phone) = (device(&fake), library());
     wait(online.start_sync("me")).unwrap();
     play(&phone, 1);
     fake.keys.borrow_mut().clear();
@@ -330,8 +188,8 @@ fn a_forgotten_device_signs_in_again_on_its_own() {
 
 #[test]
 fn signing_out_takes_the_key_away_and_the_choice_stays() {
-    let fake = Fake::new();
-    let (online, phone) = (fake.device(), library());
+    let fake = Office::new();
+    let (online, phone) = (device(&fake), library());
     wait(online.start_sync("me")).unwrap();
     wait(online.leave("me"));
     assert!(fake.keys.borrow().is_empty());
@@ -348,14 +206,14 @@ fn signing_out_takes_the_key_away_and_the_choice_stays() {
 /// Otherwise the other devices would bring everything back.
 #[test]
 fn after_deleting_online_data_every_device_stops() {
-    let fake = Fake::new();
+    let fake = Office::new();
     let (phone, computer) = (library(), library());
     play(&phone, 1);
-    let online = fake.device();
+    let online = device(&fake);
     wait(online.start_sync("me")).unwrap();
     round(&online, &phone).unwrap();
     elsewhere(|| {
-        let other = fake.device();
+        let other = device(&fake);
         wait(other.start_sync("me")).unwrap();
         round(&other, &computer).unwrap();
         // Without a connection nothing changes.
@@ -380,8 +238,8 @@ fn after_deleting_online_data_every_device_stops() {
 
 #[test]
 fn a_change_of_mind_during_a_round_wins() {
-    let fake = Fake::new();
-    let (online, phone) = (fake.device(), library());
+    let fake = Office::new();
+    let (online, phone) = (device(&fake), library());
     play(&fake.library, 1);
     let changes: [fn(); 2] = [
         || step_back("me"),
@@ -405,8 +263,8 @@ fn a_change_of_mind_during_a_round_wins() {
 
 #[test]
 fn a_problem_is_named_and_the_next_round_goes_on() {
-    let fake = Fake::new();
-    let (online, phone) = (fake.device(), library());
+    let fake = Office::new();
+    let (online, phone) = (device(&fake), library());
     play(&fake.library, 1);
     wait(online.start_sync("me")).unwrap();
     for fault in [
@@ -425,8 +283,8 @@ fn a_problem_is_named_and_the_next_round_goes_on() {
 
 #[test]
 fn there_is_only_one_round_at_a_time() {
-    let fake = Fake::new();
-    let (online, phone) = (fake.device(), library());
+    let fake = Office::new();
+    let (online, phone) = (device(&fake), library());
     wait(online.start_sync("me")).unwrap();
     online.busy.set(true);
     assert_eq!(round(&online, &phone), Ok(None));
@@ -451,8 +309,8 @@ fn a_device_without_room_says_so() {
 
 #[test]
 fn deleting_everything_here_signs_out_every_account() {
-    let fake = Fake::new();
-    let online = fake.device();
+    let fake = Office::new();
+    let online = device(&fake);
     for who in ["me", "other"] {
         wait(online.start_sync(who)).unwrap();
     }

@@ -2,9 +2,14 @@
 //! `docs/explanation/design.md` differ, these tests follow the document.
 
 mod frame;
+#[cfg_attr(any(feature = "native", not(feature = "spotify")), allow(dead_code))]
+pub mod office;
 mod page;
 mod privacy;
 mod sync;
+// An app would ask the real Spotify.
+#[cfg(all(feature = "spotify", not(feature = "native")))]
+mod session;
 
 use analytify_ui::{Density, Feature, NoSettings, PerRow, Preferences, SettingsLink};
 use dioxus::prelude::*;

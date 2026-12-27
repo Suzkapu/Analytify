@@ -4,17 +4,13 @@ use serde_json::Value;
 use std::{task::Poll, time::Duration};
 
 /// Spotify recommends three to five.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 const RETRIES: u32 = 3;
 /// How long an answer may take.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 pub const PATIENCE: Duration = Duration::from_secs(20);
 /// Nobody looks at an empty page for longer than this.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 const LONGEST_BREAK: Duration = Duration::from_secs(10);
 
 /// Why there is no answer, and how many seconds Spotify wants to be left alone.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 #[derive(Debug)]
 pub struct Refusal {
     error: SourceError,
@@ -36,7 +32,6 @@ impl From<Refusal> for SourceError {
 
 /// How long to wait before asking again, if that makes sense at all. A list with many pages easily
 /// reaches the limit for a moment, and one refused page would lose all the others.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 fn break_after(refusal: &Refusal, retries: u32, online: bool) -> Option<Duration> {
     match refusal.error {
         SourceError::Busy if retries < RETRIES => {}
@@ -73,7 +68,6 @@ async fn in_time<T>(
 
 /// Asks again after a short break if Spotify wants one or the answer got lost. Only for reading, because writing twice
 /// could add something twice.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 async fn patiently<T>(ask: impl AsyncFnMut() -> Result<T, Refusal>) -> Result<T, SourceError> {
     let pause = analytify_platform::pause;
     patiently_with(ask, pause, analytify_platform::is_online).await
@@ -100,7 +94,6 @@ pub async fn patiently_with<T, P: Future<Output = ()>>(
 }
 
 /// Turns a refusal into something a screen can explain.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 pub fn error_for(status: u16, body: &str) -> SourceError {
     match status {
         400 | 401 => SourceError::Reconnect,
@@ -118,7 +111,6 @@ fn reason(body: &str) -> Option<String> {
 }
 
 /// Like `error_for`, but only the token address answers 400 to an expired sign-in.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 pub fn api_error_for(status: u16, body: &str) -> SourceError {
     match status {
         400 => SourceError::Denied,
@@ -127,7 +119,6 @@ pub fn api_error_for(status: u16, body: &str) -> SourceError {
 }
 
 /// An answer that arrived but does not fit says nothing about the connection.
-#[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 fn understood<T: DeserializeOwned>(body: &str) -> Result<T, SourceError> {
     serde_json::from_str(body).map_err(|_| SourceError::Unreadable)
 }
@@ -406,19 +397,53 @@ mod native {
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 pub use native::{get, post_form, post_json};
 
+/// Without a device a test says what Spotify answers.
 #[cfg(not(any(feature = "native", target_arch = "wasm32")))]
-pub async fn get<T: DeserializeOwned>(_: &str, _: &str) -> Result<T, SourceError> {
-    Err(SourceError::Offline)
-}
-#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
-pub async fn post_form<T: DeserializeOwned>(_: &str, _: String) -> Result<T, SourceError> {
-    Err(SourceError::Offline)
-}
+mod headless {
+    use super::*;
+    use analytify_platform::pretend::{Request, ask};
 
-#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
-pub async fn post_json<T: DeserializeOwned>(_: &str, _: &str, _: &Value) -> Result<T, SourceError> {
-    Err(SourceError::Offline)
+    async fn read<T: DeserializeOwned>(
+        way: &'static str,
+        (url, token): (&str, Option<&str>),
+        body: String,
+        error_for: fn(u16, &str) -> SourceError,
+    ) -> Result<T, Refusal> {
+        let (url, key) = (url.into(), token.map(str::to_string));
+        let answer = ask(Request {
+            way,
+            url,
+            key,
+            body,
+        })
+        .await;
+        let (status, body) = answer.ok_or(SourceError::Offline)?;
+        if !(200..=299).contains(&status) {
+            return Err(error_for(status, &body).into());
+        }
+        Ok(understood(&body)?)
+    }
+
+    pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
+        patiently(async || read("GET", (url, Some(token)), String::new(), api_error_for).await)
+            .await
+    }
+
+    pub async fn post_json<T: DeserializeOwned>(
+        url: &str,
+        token: &str,
+        body: &Value,
+    ) -> Result<T, SourceError> {
+        let to = (url, Some(token));
+        Ok(read("POST", to, body.to_string(), api_error_for).await?)
+    }
+
+    pub async fn post_form<T: DeserializeOwned>(url: &str, body: String) -> Result<T, SourceError> {
+        Ok(read("POST", (url, None), body, error_for).await?)
+    }
 }
+#[cfg(not(any(feature = "native", target_arch = "wasm32")))]
+pub use headless::{get, post_form, post_json};
 
 /// Percent-encodes a value for a query or a form.
 pub fn encode(value: &str) -> String {
@@ -503,6 +528,62 @@ mod tests {
         assert!(!again(SourceError::Offline));
         // These came from Spotify, so there was a connection.
         assert!(again(SourceError::Failed) && again(SourceError::Busy));
+    }
+
+    /// What every test of a whole page relies on.
+    #[cfg(not(feature = "native"))]
+    #[test]
+    fn a_test_can_answer_in_place_of_spotify() {
+        use analytify_platform::pretend::{Request, answer_with};
+        let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let hears = |status: u16, text: &'static str| {
+            let heard = heard.clone();
+            answer_with(move |request| {
+                heard.borrow_mut().push(request.clone());
+                Some((status, text.into()))
+            });
+        };
+        let body = serde_json::json!({"name": "mix"});
+        hears(201, "[1]");
+        assert_eq!(now(get("there", "secret")), Ok(vec![1]));
+        assert_eq!(now(post_json("there", "secret", &body)), Ok(vec![1]));
+        assert_eq!(now(post_form("there", "a=1".into())), Ok(vec![1]));
+        let asked = |way, key: Option<&str>, body: &str| Request {
+            way,
+            url: "there".into(),
+            key: key.map(str::to_string),
+            body: body.into(),
+        };
+        let secret = Some("secret");
+        let expected = [
+            asked("GET", secret, ""),
+            asked("POST", secret, r#"{"name":"mix"}"#),
+            asked("POST", None, "a=1"),
+        ];
+        assert_eq!(heard.take(), expected);
+        // Reading is tried again, writing never.
+        hears(500, "");
+        let failed = Err::<Vec<u8>, _>(SourceError::Failed);
+        assert_eq!(now(get("there", "secret")), failed);
+        assert_eq!(heard.take().len(), 2);
+        assert_eq!(now(post_form("there", String::new())), failed);
+        assert_eq!(heard.take().len(), 1);
+        hears(400, "");
+        assert_eq!(
+            now(get("there", "secret")),
+            Err::<Vec<u8>, _>(SourceError::Denied)
+        );
+        let over = now(post_form::<Vec<u8>>("there", String::new()));
+        assert_eq!(over, Err(SourceError::Reconnect));
+    }
+
+    #[cfg(not(feature = "native"))]
+    fn now<T>(work: impl Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(work).poll(&mut context) {
+            Poll::Ready(value) => value,
+            Poll::Pending => panic!("nothing in here waits"),
+        }
     }
 
     /// Without a device nothing really waits. The apps do, see their own test.
