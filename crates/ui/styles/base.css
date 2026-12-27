@@ -11,8 +11,8 @@ body { margin: 0; }
   --edge: color-mix(in srgb, var(--mark) 30%, var(--divider));
   --panel: linear-gradient(150deg, var(--veil-lit), var(--body) 42%, var(--body) 75%, var(--veil-lit));
   --control: linear-gradient(180deg, color-mix(in srgb, var(--veil-lit), white var(--sheen)), var(--body) 55%, var(--veil-lit));
-  /* The current choice is filled with the colour of the palette. */
-  --lit: linear-gradient(150deg, color-mix(in srgb, var(--fill) 86%, white), var(--fill) 50%);
+  /* The current choice: a tint of the colour, lit from the top left. Only main actions are filled. */
+  --lit: linear-gradient(150deg, var(--choice), var(--tint));
   position: relative;
   isolation: isolate;
   min-height: 100dvh;

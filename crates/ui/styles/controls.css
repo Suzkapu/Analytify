@@ -26,7 +26,7 @@ button.primary:disabled { background: var(--raised); color: var(--quiet); box-sh
 .segmented { display: inline-flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; max-width: 100%;
   background: var(--panel); border: 1px solid var(--edge); border-radius: 1.55rem; }
 .segmented button { min-height: 2.75rem; padding: .35rem 1rem; border-color: transparent; background: none; color: var(--quiet); flex: 0 1 auto; }
-.segmented button[aria-pressed=true] { color: var(--on-fill); font-weight: 700; }
+.segmented button[aria-pressed=true] { color: var(--bright); font-weight: 700; }
 .line-tabs button[aria-pressed=true] { color: var(--accent); }
 .segmented { --lens-round: 1.3rem; --lens: inset 0 1px 0 var(--shine), 0 1px 4px var(--shadow); }
 .segmented.wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.2rem, 100%), 1fr)); width: 100%; }
