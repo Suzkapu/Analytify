@@ -9,10 +9,12 @@ mod features;
 mod installed;
 #[cfg(feature = "native")]
 mod native;
+mod online;
 mod pages;
 mod place;
 mod provider;
 mod saving;
+mod server;
 mod session;
 mod shell;
 #[cfg(test)]

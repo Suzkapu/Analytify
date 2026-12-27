@@ -228,8 +228,8 @@ fn Only(feature: Feature, children: Element) -> Element {
             page: true,
             title: l.t("Mit dieser Verbindung nicht verfügbar", "Not available with this connection"),
             text: l.t(
-                "Spotify erlaubt diese Auswertung nicht, oder sie braucht den Analytify-Server, den es noch nicht gibt.",
-                "Spotify does not allow this, or it needs the Analytify server, which does not exist yet.",
+                "Spotify erlaubt diese Auswertung nicht, oder es gibt sie für echte Konten noch nicht.",
+                "Spotify does not allow this, or it does not exist for real accounts yet.",
             ),
             Link { class: "button primary", to: "/stats", {l.t("Zu den Stats", "Go to Stats")} }
         }
@@ -310,7 +310,12 @@ fn League() -> Element {
 fn SettingsHome() -> Element {
     let session = use_context::<Session>();
     rsx! {
-        SettingsScreen { category: None, connection: session.connection(), saved: session.saved_data() }
+        SettingsScreen {
+            category: None,
+            connection: session.connection(),
+            saved: session.saved_data(),
+            online: session.online(),
+        }
     }
 }
 
@@ -318,7 +323,13 @@ fn SettingsHome() -> Element {
 fn Settings(category: String, topic: String) -> Element {
     let session = use_context::<Session>();
     rsx! {
-        SettingsScreen { category, topic, connection: session.connection(), saved: session.saved_data() }
+        SettingsScreen {
+            category,
+            topic,
+            connection: session.connection(),
+            saved: session.saved_data(),
+            online: session.online(),
+        }
     }
 }
 

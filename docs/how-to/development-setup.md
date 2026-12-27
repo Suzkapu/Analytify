@@ -28,12 +28,13 @@ Never commit real listening data. Tests and the sample use invented artists and 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy --workspace --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
+cargo clippy --workspace --exclude analytify-server --exclude analytify-song-league-server --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
 cargo clippy --package analytify-song-league --target wasm32-unknown-unknown --features web -- -D warnings
 cargo test --workspace
 dx build --web --release --package analytify-client
 dx build --web --package analytify-song-league
 dx build --web --package analytify-storage --example browser
+cargo build --package analytify-server
 cargo test --package analytify-client --test browser -- --ignored
 ```
 
@@ -62,7 +63,7 @@ A feature keeps its rules in plain functions with tests next to them. Screens ca
 
 ## What needs a server
 
-The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists, and saves a playlist as a private copy. Sync, background collection, push notifications, pairing and invitations to real people need a server. For sync and collecting there is [one](sync-server.md), but the app does not use it yet.
+The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists, and saves a playlist as a private copy. Sync, background collection, push notifications, pairing and invitations to real people need a server. For sync and collecting there is [one](sync-server.md). The website finds it at its own address, and the switches are in the settings.
 
 ## Publish the apps
 

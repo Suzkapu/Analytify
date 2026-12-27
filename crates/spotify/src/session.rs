@@ -18,6 +18,7 @@ const SCOPES: &str =
 /// Only asked for once someone saves a copy. It covers every private playlist, but Analytify only
 /// creates new ones.
 const SAVE_SCOPE: &str = "playlist-modify-private";
+const COLLECT_SCOPES: &str = "user-top-read user-read-recently-played";
 const CALLBACK: &str = "/callback";
 
 const CLIENT: &str = "spotify.client";
@@ -42,6 +43,15 @@ pub enum Access {
     Read,
     /// Reading and creating private playlists.
     ReadAndSave,
+    /// Rankings and recent plays for a server that collects them. The session here stays as it is.
+    Collect,
+}
+
+/// What a server needs to ask Spotify for someone. It never stays on this device.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct Permit {
+    pub client: String,
+    pub refresh: String,
 }
 
 /// The client ID while it is being typed. Survives leaving the page for the dashboard.
@@ -55,9 +65,22 @@ struct PendingSignIn {
     client: String,
     /// Has to be the same when asking for the code and when using it.
     redirect: String,
+    /// The answer is for a server and does not sign anyone in here.
+    #[serde(default)]
+    collects: bool,
 }
 
 impl PendingSignIn {
+    fn new(client: &str, redirect: String, access: Access) -> Self {
+        Self {
+            state: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
+            verifier: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
+            client: client.into(),
+            redirect,
+            collects: access == Access::Collect,
+        }
+    }
+
     /// The part of the return address that only the answer to this sign-in has.
     fn proof(&self) -> String {
         format!("state={}", self.state)
@@ -192,12 +215,7 @@ pub async fn sign_in(client: &str, access: Access) -> Result<Option<String>, Aut
     let way = platform::WayBack::prepare(CALLBACK)
         .await
         .ok_or(AuthError::Storage)?;
-    let pending = PendingSignIn {
-        state: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
-        verifier: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
-        client: client.into(),
-        redirect: way.address(),
-    };
+    let pending = PendingSignIn::new(client, way.address(), access);
     save(PENDING, &pending)?;
     Ok(way
         .visit(&authorize_address(&pending, access), &pending.proof())
@@ -207,6 +225,11 @@ pub async fn sign_in(client: &str, access: Access) -> Result<Option<String>, Aut
 /// What the answer to the open sign-in has to contain.
 fn open_proof() -> Option<String> {
     load::<PendingSignIn>(PENDING).map(|pending| pending.proof())
+}
+
+/// Whether Spotify is being asked for a permission for the server.
+pub fn asks_for_server() -> bool {
+    load::<PendingSignIn>(PENDING).is_some_and(|pending| pending.collects)
 }
 
 /// Waits for the answer to a sign-in that was open when the app ended. Only apps can be started again
@@ -219,6 +242,7 @@ fn authorize_address(pending: &PendingSignIn, access: Access) -> String {
     let scopes = match access {
         Access::Read => SCOPES.to_string(),
         Access::ReadAndSave => format!("{SCOPES} {SAVE_SCOPE}"),
+        Access::Collect => COLLECT_SCOPES.to_string(),
     };
     let query = form(&[
         ("client_id", &pending.client),
@@ -243,8 +267,17 @@ fn accepted_code<'a>(pending: &PendingSignIn, query: &'a str) -> Option<&'a str>
         .flatten()
 }
 
-/// Finishes the sign-in with the answer from the return address.
-pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
+fn permit(pending: PendingSignIn, answer: TokenAnswer) -> Result<Permit, AuthError> {
+    let refresh = answer.refresh_token.filter(|key| !key.is_empty());
+    Ok(Permit {
+        client: pending.client,
+        refresh: refresh.ok_or(AuthError::Source(SourceError::Unreadable))?,
+    })
+}
+
+/// Finishes the sign-in with the answer from the return address. Hands out a permit if it was for the
+/// server.
+pub async fn finish_sign_in(answer: &str) -> Result<Option<Permit>, AuthError> {
     let pending: PendingSignIn = load(PENDING).ok_or(AuthError::Cancelled)?;
     // An answer to something else leaves this sign-in open, the browser may still be busy with it.
     if query_value(answer, "state") != Some(&pending.state) {
@@ -264,6 +297,9 @@ pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
     )
     .await
     .map_err(AuthError::Source)?;
+    if pending.collects {
+        return permit(pending, answer).map(Some);
+    }
     // A working sign-in proves the ID, so it can be kept for next time.
     let me = verify(&answer.access_token)
         .await
@@ -278,7 +314,8 @@ pub async fn finish_sign_in(answer: &str) -> Result<(), AuthError> {
     };
     save(SESSION, &session)?;
     platform::remove(Store::Tab, DRAFT);
-    platform::write(Store::Device, CLIENT, &pending.client).map_err(|_| AuthError::Storage)
+    let written = platform::write(Store::Device, CLIENT, &pending.client);
+    written.map(|()| None).map_err(|_| AuthError::Storage)
 }
 
 async fn verify(token: &str) -> Result<Me, SourceError> {
@@ -395,6 +432,7 @@ mod tests {
             verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into(),
             client: "0123456789abcdef0123456789abcdef".into(),
             redirect: "https://example.org/callback".into(),
+            collects: false,
         }
     }
 
@@ -558,6 +596,50 @@ mod tests {
         let address = authorize_address(&pending(), Access::ReadAndSave);
         assert!(address.contains("playlist-read-private"));
         assert!(!address.contains("playlist-modify-public"));
+    }
+
+    #[test]
+    fn a_server_only_gets_what_it_needs_and_nobody_is_signed_in_by_it() {
+        let _alone = alone();
+        let collects = |access| PendingSignIn::new("client", "address".into(), access).collects;
+        assert!(collects(Access::Collect));
+        assert!(!collects(Access::Read) && !collects(Access::ReadAndSave));
+        let address = authorize_address(&pending(), Access::Collect);
+        assert!(address.contains("scope=user-top-read%20user-read-recently-played&"));
+        let answer = |refresh: serde_json::Value| {
+            let answer = serde_json::json!(
+                {"access_token": "a", "expires_in": 3600, "refresh_token": refresh}
+            );
+            permit(pending(), serde_json::from_value(answer).unwrap())
+        };
+        let given = answer("r".into()).ok().unwrap();
+        assert_eq!((given.client, &*given.refresh), (pending().client, "r"));
+        let unusable = Some(AuthError::Source(SourceError::Unreadable));
+        assert_eq!(answer("".into()).err(), unusable);
+        assert_eq!(answer(serde_json::Value::Null).err(), unusable);
+        assert!(!has_session());
+    }
+
+    #[test]
+    fn an_open_question_knows_whether_it_is_for_the_server() {
+        assert!(!asks_for_server());
+        save(PENDING, &pending()).unwrap();
+        assert!(!asks_for_server());
+        let collects = true;
+        save(
+            PENDING,
+            &PendingSignIn {
+                collects,
+                ..pending()
+            },
+        )
+        .unwrap();
+        assert!(asks_for_server());
+        // Written before the server existed.
+        let old = r#"{"state": "s", "verifier": "v", "client": "c", "redirect": "r"}"#;
+        platform::write(Store::Tab, PENDING, old).unwrap();
+        assert!(!asks_for_server() && open_proof().is_some());
+        platform::remove(Store::Tab, PENDING);
     }
 
     #[test]

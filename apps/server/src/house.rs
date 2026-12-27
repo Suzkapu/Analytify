@@ -1,9 +1,9 @@
 use crate::{Keep, Provider};
-use analytify_core::{Account, Moment, Retention, SourceError, SourceId, StorageRules};
+use analytify_core::{Account, Moment, SourceError, SourceId};
 use analytify_legacy::convert;
 use analytify_members::{Secret, mark};
 use analytify_storage::{Archive, Change, Engine, Gate, Imported, Library, StoreError};
-use analytify_sync::Centre;
+use analytify_sync::{AGREED, Centre};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     cell::RefCell,
@@ -14,14 +14,6 @@ use std::{
 const DAY: i64 = 86_400_000;
 /// A device that was away for longer signs in again.
 const FORGOTTEN: i64 = 366 * DAY;
-
-/// People agreed to this when they switched it on.
-const RULES: StorageRules = StorageRules {
-    song_rankings: Retention::Unlimited,
-    artist_rankings: Retention::Unlimited,
-    plays: Retention::Unlimited,
-    playlists: Retention::Denied,
-};
 
 /// Why something is not possible.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -209,7 +201,7 @@ impl House {
         engine: Rc<dyn Engine>,
         account: Account,
     ) -> Result<Library, StoreError> {
-        Library::open(engine, account, RULES).await
+        Library::open(engine, account, AGREED).await
     }
 
     pub(crate) async fn person(&self, id: &str) -> Result<Option<Person>, StoreError> {
@@ -336,7 +328,8 @@ impl House {
             return Err(Problem::StartedOver);
         }
         if let Some(sent) = sent {
-            if Archive::parse(sent).is_err() {
+            // The room only counts the named part.
+            if !Archive::parse(sent).is_ok_and(|sent| sent.is_only(part)) {
                 return Err(Problem::Unreadable);
             }
             self.make_room(&person, sent.len()).await?;

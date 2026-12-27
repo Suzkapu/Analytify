@@ -3,7 +3,7 @@
 
 use crate::place::{self, Place};
 use analytify_collect::KeptSource;
-use analytify_core::{Capabilities, Moment, Retention, Source};
+use analytify_core::{Moment, Retention, Source, StorageRules};
 use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_settings::{Added, Export, SavedProblem, SavedState};
 use analytify_storage::{Archive, Engine, Gate, Origin, StoreError, Table, wipe};
@@ -25,8 +25,7 @@ pub struct Saving {
     failed: Cell<bool>,
 }
 
-fn allows_something(can: Capabilities) -> bool {
-    let rules = can.storage;
+fn allows_something(rules: StorageRules) -> bool {
     [rules.song_rankings, rules.artist_rankings, rules.plays]
         .iter()
         .any(|rule| *rule != Retention::Denied)
@@ -53,10 +52,10 @@ impl Saving {
         Ok(engine)
     }
 
-    /// The source to show. It saves from now on if it may, and drops what may not stay.
-    pub async fn start(&self, live: Source, now: Moment) -> Source {
+    /// The source to show. It saves from now on if `rules` allow it, and drops what may not stay.
+    pub async fn start(&self, live: Source, rules: StorageRules, now: Moment) -> Source {
         self.stop();
-        let allowed = allows_something(live.capabilities());
+        let allowed = allows_something(rules);
         if !allowed && platform::read(Store::Device, MARKER).is_none() {
             return live;
         }
@@ -64,22 +63,23 @@ impl Saving {
             self.failed.set(allowed);
             return live;
         };
-        if !allowed {
-            // The rules are the same for everyone, so the other accounts can't keep theirs either.
-            if let Ok(account) = live.account().await {
-                let _ = wipe(&*engine, Some(account.source)).await;
-            }
-            return live;
-        }
         let gate = Rc::new(Gate::new(engine));
-        match KeptSource::start(live.clone().into(), gate.clone(), Origin::Device, now).await {
+        match KeptSource::start(
+            live.clone().into(),
+            gate.clone(),
+            Origin::Device,
+            rules,
+            now,
+        )
+        .await
+        {
             Ok(kept) => {
                 *self.kept.borrow_mut() = Some((kept.clone(), gate));
                 Source::new(kept)
             }
             // Showing the music matters more than saving it.
             Err(_) => {
-                self.failed.set(true);
+                self.failed.set(allowed);
                 live
             }
         }
@@ -100,7 +100,7 @@ impl Saving {
         }
     }
 
-    fn kept(&self) -> Result<KeptSource, SavedProblem> {
+    pub fn kept(&self) -> Result<KeptSource, SavedProblem> {
         let kept = self.kept.borrow();
         let kept = kept.as_ref().map(|(kept, _)| kept.clone());
         kept.ok_or(SavedProblem::Blocked)
@@ -182,8 +182,8 @@ impl Saving {
 mod tests {
     use super::*;
     use analytify_core::{
-        Account, Art, Artist, Basis, Completeness, Date, MusicSource, Pending, Period, PlayLog,
-        Playlist, PlaylistSong, Ranking, SourceError, SourceId, StorageRules, Track, ready,
+        Account, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, Pending,
+        Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, SourceId, Track, ready,
     };
 
     fn wait<T>(task: impl Future<Output = T>) -> T {
@@ -196,19 +196,12 @@ mod tests {
 
     /// Knows one invented artist.
     struct Live {
-        rule: Retention,
         account: &'static str,
     }
 
     impl MusicSource for Live {
         fn capabilities(&self) -> Capabilities {
-            Capabilities {
-                storage: StorageRules {
-                    artist_rankings: self.rule,
-                    ..Default::default()
-                },
-                ..Default::default()
-            }
+            Capabilities::default()
         }
         fn account(&self) -> Pending<Account> {
             ready(Ok(Account {
@@ -253,9 +246,15 @@ mod tests {
         }
     }
 
+    fn rules(artist_rankings: Retention) -> StorageRules {
+        StorageRules {
+            artist_rankings,
+            ..Default::default()
+        }
+    }
     fn start(saving: &Saving, rule: Retention, account: &'static str) -> Source {
-        let live = Source::new(Live { rule, account });
-        wait(saving.start(live, platform::now()))
+        let live = Source::new(Live { account });
+        wait(saving.start(live, rules(rule), platform::now()))
     }
     fn marked() -> bool {
         platform::read(Store::Device, MARKER).is_some()
@@ -282,11 +281,8 @@ mod tests {
     #[test]
     fn without_permission_nothing_is_opened_or_left_behind() {
         let saving = Saving::default();
-        let live = Source::new(Live {
-            rule: Retention::Denied,
-            account: "me",
-        });
-        let source = wait(saving.start(live.clone(), platform::now()));
+        let live = Source::new(Live { account: "me" });
+        let source = wait(saving.start(live.clone(), rules(Retention::Denied), platform::now()));
         assert!(source == live);
         look(&source);
         assert!(!marked() && saving.engine.borrow().is_none());
@@ -365,14 +361,17 @@ mod tests {
         assert!(!file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
     }
 
+    /// Everyone decides for themselves.
     #[test]
-    fn a_permission_that_is_gone_counts_for_every_account() {
+    fn a_permission_that_is_gone_leaves_the_other_accounts_alone() {
         let saving = Saving::default();
         for account in ["me", "other"] {
             look(&start(&saving, Retention::Unlimited, account));
         }
         start(&saving, Retention::Denied, "me");
         start(&saving, Retention::Unlimited, "other");
+        assert!(file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
+        start(&saving, Retention::Unlimited, "me");
         assert!(!file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
     }
 

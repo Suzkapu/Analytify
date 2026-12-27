@@ -186,11 +186,21 @@ fn start(live: &Forgetful, engine: &Rc<MemoryEngine>) -> KeptSource {
 }
 
 fn try_start(live: &Forgetful, engine: &Rc<MemoryEngine>) -> Result<KeptSource, NotKept> {
-    let now = live.0.borrow().now;
+    let (now, rules) = (live.0.borrow().now, live.0.borrow().storage);
+    start_with(live, engine, rules, now)
+}
+
+fn start_with(
+    live: &Forgetful,
+    engine: &Rc<MemoryEngine>,
+    rules: StorageRules,
+    now: Moment,
+) -> Result<KeptSource, NotKept> {
     wait(KeptSource::start(
         Rc::new(live.clone()),
         engine.clone(),
         Origin::Device,
+        rules,
         now,
     ))
 }
@@ -567,4 +577,34 @@ fn asking_for_the_latest_data_reaches_the_source() {
     assert!(!live.0.borrow().refreshed);
     source.refresh();
     assert!(live.0.borrow().refreshed);
+}
+
+/// Someone who switches on sync allows more than a source does on its own.
+#[test]
+fn the_given_rules_count_and_not_those_of_the_source() {
+    let live = forgetful(StorageRules::default());
+    let engine = Rc::new(MemoryEngine::default());
+    let now = live.0.borrow().now;
+    assert!(try_start(&live, &engine).is_err());
+    let source = start_with(&live, &engine, ALLOWED, now).unwrap();
+    assert!(source.capabilities().saved_rankings);
+    assert!(wait(source.collect()).rankings > 0);
+}
+
+/// Sync adds to the library behind the back of the source.
+#[test]
+fn days_that_arrive_from_elsewhere_show_up_after_reading_again() {
+    let live = forgetful(ALLOWED);
+    let (here, there) = (Rc::new(MemoryEngine::default()), Rc::default());
+    let source = start(&live, &here);
+    let other = start(&live, &there);
+    wait(other.collect());
+    let archive = wait(other.library().export()).unwrap();
+    live.0.borrow_mut().now.date = Date::new(2026, 5, 20);
+    let day = other.library().days(List::Songs, Period::FourWeeks);
+    let day = wait(day).unwrap()[0];
+    wait(source.library().import(archive)).unwrap();
+    assert!(!source.ranking_dates(Period::FourWeeks).contains(&day));
+    wait(source.reread()).unwrap();
+    assert!(source.ranking_dates(Period::FourWeeks).contains(&day));
 }

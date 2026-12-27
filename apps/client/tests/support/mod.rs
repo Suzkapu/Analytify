@@ -1,4 +1,5 @@
 //! Chrome DevTools Protocol over private pipes. No driver service or debugging port.
+pub mod server;
 pub mod site;
 mod spotify;
 use serde_json::{Value, json};
@@ -8,6 +9,7 @@ use std::{
     os::{fd::OwnedFd, unix::net::UnixStream},
     path::PathBuf,
     process::{Child, Command, Stdio},
+    sync::atomic::{AtomicUsize, Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -41,8 +43,11 @@ impl Browser {
     }
 
     pub fn start_with(pixels: u32, site: site::Site) -> Self {
-        let profile =
-            std::env::temp_dir().join(format!("analytify-{}-{}", std::process::id(), name()));
+        // Several devices can take part in one test.
+        static NUMBER: AtomicUsize = AtomicUsize::new(0);
+        let number = NUMBER.fetch_add(1, Ordering::SeqCst);
+        let profile = format!("analytify-{}-{number}", std::process::id());
+        let profile = std::env::temp_dir().join(profile);
         fs::create_dir(&profile).unwrap();
         let (pipe, chrome) = UnixStream::pair().unwrap();
         // The first start on a fresh computer loads Chrome from the disk, for several tests at once.

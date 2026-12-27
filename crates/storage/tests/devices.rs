@@ -448,3 +448,44 @@ fn only_parts_that_differ_have_to_travel() {
     assert_eq!(differing(&here, &there), ["a", "c", "d"]);
     assert!(differing(&here, &here).is_empty());
 }
+
+/// Whoever sends one month under the name of another should not get away with it.
+#[test]
+fn a_part_can_be_told_from_everything_else() {
+    let next = START + 40 * DAY;
+    let removal = DeletionRecord {
+        record: format!("play/{:016x}/a", (START as u64) ^ (1 << 63)),
+        ..Default::default()
+    };
+    let mut kinds = [
+        archive(vec![play("a", START)], vec![]),
+        archive(vec![], vec![ranking(START, &["a"])]),
+        archive(vec![], vec![]),
+    ];
+    kinds[2].deleted.push(removal);
+    for kind in &kinds {
+        assert!(kind.is_only("2026-05"));
+        for other in ["2026-04", "2026-06", "times", ""] {
+            assert!(!kind.is_only(other), "{other}");
+        }
+    }
+    let mut times = archive(vec![], vec![]);
+    assert!(times.is_only("times") && times.is_only("2026-05"));
+    times.coverage.push(recorded(START, next, "recorded"));
+    assert!(times.is_only("times") && !times.is_only("2026-05"));
+    // Its first time decides, as it does when a part is cut out.
+    let june = 1_780_272_000_000;
+    let twin = PlayRecord {
+        twin_ms: Some(june - 1),
+        ..play("a", june)
+    };
+    assert!(archive(vec![twin], vec![]).is_only("2026-05"));
+    // What a library cuts out always fits.
+    let library = with(
+        vec![play("a", START), play("a", next)],
+        vec![ranking(START, &["a"])],
+    );
+    for name in wait(library.marks()).unwrap().keys() {
+        assert!(wait(library.part(name)).unwrap().is_only(name));
+    }
+}

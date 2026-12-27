@@ -55,8 +55,12 @@ dependencies = [
  "analytify-spotify",
  "analytify-stats",
  "analytify-storage",
+ "analytify-sync",
  "analytify-ui",
  "dioxus",
+ "gloo-net",
+ "reqwest",
+ "serde",
  "serde_json",
 ]
 

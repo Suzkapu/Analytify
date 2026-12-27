@@ -17,7 +17,7 @@ const TRACES: &str = "(async () => {
 })()";
 
 /// Waits for exactly these traces. Each one has to be in the documentation.
-fn expect(page: &mut Browser, traces: &[&str]) {
+pub fn expect(page: &mut Browser, traces: &[&str]) {
     let mut sorted = traces.to_vec();
     sorted.sort_unstable();
     for name in &sorted {

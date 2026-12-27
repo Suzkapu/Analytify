@@ -1,8 +1,8 @@
 use crate::window::covered;
 use analytify_core::{
     Account, Arrived, Artist, Capabilities, CoverageResult, Date, Moment, MusicSource, NewPlaylist,
-    Obstacle, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, Track,
-    is_verified, ready,
+    Obstacle, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, StorageRules,
+    Track, is_verified, ready,
 };
 use analytify_storage::{Archive, Engine, Imported, Kept, Library, List, Origin, StoreError};
 use std::{
@@ -29,7 +29,7 @@ pub struct Report {
 /// Why answers of a source are not saved. It can still be shown.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum NotKept {
-    /// The rules of the source forbid saving anything.
+    /// The rules forbid saving anything.
     NotAllowed,
     /// Nobody can say whose data it is.
     NoAccount(SourceError),
@@ -81,15 +81,16 @@ async fn saved_days(library: &Library) -> Result<Days, StoreError> {
 }
 
 impl KeptSource {
-    /// Finds out whose data it is, drops what may not stay any longer and saves from then on.
+    /// Finds out whose data it is, drops what may not stay any longer and saves from then on. `rules`
+    /// say what may stay.
     pub async fn start(
         live: Rc<dyn MusicSource>,
         engine: Rc<dyn Engine>,
         origin: Origin,
+        rules: StorageRules,
         now: Moment,
     ) -> Result<Self, NotKept> {
         let account = live.account().await.map_err(NotKept::NoAccount)?;
-        let rules = live.capabilities().storage;
         let library = Library::open(engine, account, rules).await;
         let library = library.map_err(NotKept::Storage)?;
         let forgotten = library.forget_expired(now).await;
@@ -125,18 +126,19 @@ impl KeptSource {
     /// Adds what is missing here, see `Library::import`.
     pub async fn import(&self, archive: Archive) -> Result<Imported, StoreError> {
         let result = self.0.library.import(archive).await;
-        self.refresh().await?;
+        self.reread().await?;
         result
     }
 
     /// Deletes everything saved of this account. New answers are saved again.
     pub async fn clear(&self) -> Result<(), StoreError> {
         let result = self.0.library.clear().await;
-        self.refresh().await?;
+        self.reread().await?;
         result
     }
 
-    async fn refresh(&self) -> Result<(), StoreError> {
+    /// Finds the days that something else added to the library, such as sync.
+    pub async fn reread(&self) -> Result<(), StoreError> {
         let days = saved_days(&self.0.library).await?;
         *self.0.days.borrow_mut() = days;
         Ok(())

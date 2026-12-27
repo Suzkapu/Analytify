@@ -2,7 +2,7 @@
 
 use crate::cache::Cache;
 use analytify_auth::Problem;
-use analytify_core::Source;
+use analytify_core::{Source, SourceError};
 
 pub const AVAILABLE: bool = false;
 
@@ -37,7 +37,16 @@ pub async fn allow_saving(_: &str) -> Result<Option<String>, Problem> {
 pub async fn resume_sign_in() -> Option<String> {
     None
 }
-pub async fn finish_sign_in(_: &str) -> Result<(), Problem> {
+pub async fn allow_collecting(_: &str) -> Result<Option<String>, Problem> {
+    Ok(None)
+}
+pub fn asks_for_server() -> bool {
+    false
+}
+pub async fn access() -> Result<String, SourceError> {
+    Err(SourceError::Unsupported)
+}
+pub async fn finish_sign_in(_: &str) -> Result<Option<String>, Problem> {
     Err(Problem::Cancelled)
 }
 pub fn sign_out() {}
