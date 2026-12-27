@@ -71,19 +71,25 @@ fn every_feature_is_registered_in_the_client() {
 
 /// Spotify stays at the edge, so that it can be removed without touching anything else.
 #[test]
-fn only_one_file_knows_the_spotify_crate() {
+fn one_file_of_each_app_knows_the_spotify_crate() {
     let mut files = Vec::new();
     for folder in ["apps", "crates"] {
         rust_files(&root().join(folder), &mut files);
     }
-    let users: Vec<_> = files
+    let mut users: Vec<_> = files
         .iter()
         .filter(|file| {
             fs::read_to_string(file)
                 .unwrap()
                 .contains("analytify_spotify")
         })
+        .filter(|file| !file.starts_with(root().join("crates/spotify")))
         .map(|file| file.strip_prefix(root()).unwrap().to_path_buf())
         .collect();
-    assert_eq!(users, [Path::new("apps/client/src/provider/spotify.rs")]);
+    users.sort();
+    let expected = [
+        "apps/client/src/provider/spotify.rs",
+        "apps/server/src/spotify.rs",
+    ];
+    assert_eq!(users, expected.map(PathBuf::from));
 }

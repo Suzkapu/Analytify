@@ -1,0 +1,94 @@
+//! `analytify-server` answers requests and asks Spotify every hour. `import <file>` takes the export
+//! of the previous Analytify.
+//!
+//! Settings come from the environment, see docs/how-to/sync-server.md.
+
+use analytify_server::{House, Office, Spotify, here, serve};
+use analytify_storage::FileEngine;
+use std::{env, fs, process::ExitCode, rc::Rc, time::Duration};
+
+const DAY: Duration = Duration::from_secs(86_400);
+
+fn setting(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+fn open() -> Result<Office, String> {
+    let file = setting("ANALYTIFY_DATA").ok_or("ANALYTIFY_DATA names no file")?;
+    let spotify = Spotify::new(setting("ANALYTIFY_SPOTIFY").as_deref());
+    let spotify = spotify.ok_or("ANALYTIFY_SPOTIFY is only for a stand-in on 127.0.0.1")?;
+    let office = Office::open(move || {
+        let engine = Rc::new(FileEngine::open(file)?);
+        Ok(House::new(engine, Rc::new(spotify), Rc::new(here)))
+    });
+    office.map_err(|error| format!("the data can't be opened: {error:?}"))
+}
+
+async fn import(file: &str) -> Result<(), String> {
+    let text = fs::read_to_string(file).map_err(|error| format!("{file}: {error}"))?;
+    let office = open()?;
+    let found = office.ask(|house| async move { house.import(&text).await });
+    let found = found.await.ok_or("the data is closed")?;
+    let found = found.map_err(|error| format!("Nothing was imported: {error:?}"))?;
+    println!(
+        "{} people, {} of them were never here, {} deleted their data here",
+        found.people, found.waiting, found.refused
+    );
+    println!(
+        "New: {} plays and {} lists. Already there: {}. Left out: {}",
+        found.plays, found.rankings, found.already, found.skipped
+    );
+    Ok(())
+}
+
+async fn run() -> Result<(), String> {
+    let mut words = env::args().skip(1);
+    match (words.next().as_deref(), words.next()) {
+        (Some("import"), Some(file)) => import(&file).await,
+        (Some("import"), None) => Err("analytify-server import <file>".into()),
+        (Some(other), _) => Err(format!("unknown command {other}")),
+        (None, _) => {
+            let office = open()?;
+            let listen = setting("ANALYTIFY_LISTEN").unwrap_or("127.0.0.1:8091".into());
+            let listener = tokio::net::TcpListener::bind(&listen).await;
+            let listener = listener.map_err(|error| format!("{listen}: {error}"))?;
+            let address = listener.local_addr().map_err(|error| error.to_string())?;
+            eprintln!("Analytify listens on {address}");
+            tokio::spawn(collect(office.clone()));
+            tokio::spawn(tidy_daily(office.clone()));
+            let ended = serve(listener, office).await;
+            ended.map_err(|error| error.to_string())
+        }
+    }
+}
+
+async fn collect(office: Office) {
+    loop {
+        if !office.start_rounds().await {
+            eprintln!("The data of the people could not be read");
+        }
+        // Whoever switches it on sees the first result soon.
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+async fn tidy_daily(office: Office) {
+    loop {
+        let result = office.ask(|house| async move { house.tidy().await });
+        if !matches!(result.await, Some(Ok(()))) {
+            eprintln!("Old devices could not be cleared away");
+        }
+        tokio::time::sleep(DAY).await;
+    }
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(problem) => {
+            eprintln!("{problem}");
+            ExitCode::FAILURE
+        }
+    }
+}

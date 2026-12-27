@@ -21,4 +21,4 @@ pub use session::{
 };
 pub use source::SpotifySource;
 #[cfg(not(target_arch = "wasm32"))]
-pub use unattended::{Addresses, Clock, Grant, Unattended, whose};
+pub use unattended::{Addresses, Clock, Grant, Keep, Unattended, whose};

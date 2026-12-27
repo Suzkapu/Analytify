@@ -2,7 +2,7 @@
 //! is invented.
 
 use analytify_core::{Date, Moment, MusicSource, Period, Retention, SourceError, SourceId};
-use analytify_spotify::{Addresses, Clock, Grant, Unattended, whose};
+use analytify_spotify::{Addresses, Clock, Grant, Keep, Unattended, whose};
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
@@ -79,7 +79,10 @@ type Saved = Rc<RefCell<Vec<Grant>>>;
 fn source(addresses: Addresses, grant: Grant) -> (Unattended, Saved) {
     let saved = Saved::default();
     let keep = saved.clone();
-    let keep = Rc::new(move |grant: &Grant| keep.borrow_mut().push(grant.clone()));
+    let keep: Keep = Rc::new(move |grant| {
+        keep.borrow_mut().push(grant);
+        Box::pin(std::future::ready(()))
+    });
     (Unattended::new(addresses, clock(), grant, keep), saved)
 }
 
@@ -267,6 +270,9 @@ fn what_is_collected_may_be_kept_and_nothing_else_is_offered() {
 fn a_grant_survives_a_restart_and_is_never_shown() {
     let text = serde_json::to_string(&fresh()).unwrap();
     assert_eq!(serde_json::from_str::<Grant>(&text).unwrap(), fresh());
+    // This is how the app hands it over.
+    let new = serde_json::from_str::<Grant>(r#"{"client":"c","refresh":"r"}"#);
+    assert_eq!(new.unwrap(), Grant::new("c".into(), "r".into()));
     let shown = format!("{:?}", fresh());
     assert!(
         !shown.contains("open") && !shown.contains("first"),

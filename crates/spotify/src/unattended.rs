@@ -14,7 +14,7 @@ use analytify_core::{
 };
 use reqwest::Client;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::{cell::RefCell, fmt, rc::Rc, sync::OnceLock};
+use std::{cell::RefCell, fmt, pin::Pin, rc::Rc, sync::OnceLock};
 
 /// Where Spotify is.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -58,7 +58,9 @@ pub struct Clock {
 pub struct Grant {
     pub client: String,
     pub refresh: String,
+    #[serde(default)]
     pub access: String,
+    #[serde(default)]
     pub expires_ms: i64,
 }
 
@@ -79,6 +81,9 @@ impl fmt::Debug for Grant {
     }
 }
 
+/// Saves a new grant before the first question that uses it.
+pub type Keep = Rc<dyn Fn(Grant) -> Pin<Box<dyn Future<Output = ()>>>>;
+
 /// The current lists and plays of whoever gave the permission. Asks one thing after the other.
 #[derive(Clone)]
 pub struct Unattended(Rc<Inner>);
@@ -88,7 +93,7 @@ struct Inner {
     clock: Clock,
     grant: RefCell<Grant>,
     /// Hears about every new key, because the one before is void from then on.
-    keep: Rc<dyn Fn(&Grant)>,
+    keep: Keep,
 }
 
 fn client() -> &'static Client {
@@ -132,7 +137,7 @@ impl Inner {
             expires_ms: now + (answer.expires_in * 1000.0) as i64,
             client: grant.client,
         };
-        (self.keep)(&renewed);
+        (self.keep)(renewed.clone()).await;
         let access = renewed.access.clone();
         *self.grant.borrow_mut() = renewed;
         Ok(access)
@@ -144,7 +149,7 @@ impl Inner {
 }
 
 impl Unattended {
-    pub fn new(addresses: Addresses, clock: Clock, grant: Grant, keep: Rc<dyn Fn(&Grant)>) -> Self {
+    pub fn new(addresses: Addresses, clock: Clock, grant: Grant, keep: Keep) -> Self {
         Self(Rc::new(Inner {
             addresses,
             clock,
