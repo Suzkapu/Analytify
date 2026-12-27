@@ -43,8 +43,10 @@ async fn import(file: &str) -> Result<(), String> {
     let office = open()?;
     let found = office.ask(|house| async move { house.import(&text).await });
     let found = found.await.ok_or("the data is closed")?;
-    let found = found
-        .map_err(|_| "The import stopped early. What is there stays, and doing it again is safe")?;
+    let found = found.map_err(|problem| match problem {
+        Problem::Unreadable => "Nothing was imported, the export can't be read",
+        _ => "The import stopped early. What arrived stays, and doing it again is safe",
+    })?;
     println!(
         "{} people, {} of them were never here, {} deleted their data here",
         found.people, found.waiting, found.refused
