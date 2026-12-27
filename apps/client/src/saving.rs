@@ -53,8 +53,12 @@ impl Saving {
     }
 
     /// The source to show. It saves from now on if `rules` allow it, and drops what may not stay.
-    pub async fn start(&self, live: Source, rules: StorageRules, now: Moment) -> Source {
+    /// Without `rules` nobody knows whose music it is. Then nothing is saved and nothing goes.
+    pub async fn start(&self, live: Source, rules: Option<StorageRules>, now: Moment) -> Source {
         self.stop();
+        let Some(rules) = rules else {
+            return live;
+        };
         let allowed = allows_something(rules);
         if !allowed && platform::read(Store::Device, MARKER).is_none() {
             return live;
@@ -254,7 +258,7 @@ mod tests {
     }
     fn start(saving: &Saving, rule: Retention, account: &'static str) -> Source {
         let live = Source::new(Live { account });
-        wait(saving.start(live, rules(rule), platform::now()))
+        wait(saving.start(live, Some(rules(rule)), platform::now()))
     }
     fn marked() -> bool {
         platform::read(Store::Device, MARKER).is_some()
@@ -282,7 +286,11 @@ mod tests {
     fn without_permission_nothing_is_opened_or_left_behind() {
         let saving = Saving::default();
         let live = Source::new(Live { account: "me" });
-        let source = wait(saving.start(live.clone(), rules(Retention::Denied), platform::now()));
+        let source = wait(saving.start(
+            live.clone(),
+            Some(rules(Retention::Denied)),
+            platform::now(),
+        ));
         assert!(source == live);
         look(&source);
         assert!(!marked() && saving.engine.borrow().is_none());
@@ -373,6 +381,22 @@ mod tests {
         assert!(file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
         start(&saving, Retention::Unlimited, "me");
         assert!(!file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
+    }
+
+    /// Otherwise a short failure looks like someone who does not want to keep anything.
+    #[test]
+    fn music_stays_untouched_while_nobody_knows_whose_it_is() {
+        let saving = Saving::default();
+        look(&start(&saving, Retention::Unlimited, "me"));
+        let before = records(&saving);
+        let live = Source::new(Live { account: "me" });
+        let source = wait(saving.start(live.clone(), None, platform::now()));
+        assert!(source == live);
+        look(&source);
+        assert_eq!(records(&saving), before);
+        assert_eq!(saving.state(), SavedState::Off);
+        start(&saving, Retention::Unlimited, "me");
+        assert!(file(wait(saving.export(Export::Everything, Language::En))).contains("Mira Vale"));
     }
 
     #[test]
