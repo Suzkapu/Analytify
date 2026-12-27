@@ -28,7 +28,7 @@ Never commit real listening data. Tests and the sample use invented artists and 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy --workspace --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
+cargo clippy --workspace --exclude analytify-server --exclude analytify-song-league-server --target wasm32-unknown-unknown --features analytify-client/web -- -D warnings
 cargo clippy --package analytify-song-league --target wasm32-unknown-unknown --features web -- -D warnings
 cargo test --workspace
 dx build --web --release --package analytify-client
