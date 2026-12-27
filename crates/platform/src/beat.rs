@@ -6,12 +6,20 @@
 //! finds before the one of the system. It asks the driver first. Only if the driver does not support the
 //! question, it waits by the clock, at the rate that the driver names for the screen.
 //!
-//! `build.rs` of the client makes it visible to WebKitGTK, and `deploy/linux.sh` checks that.
+//! Older versions, such as the one in the AppImage, first look for the screen in the list of the driver.
+//! They only take one with exactly the size that the desktop names. Drivers round it to centimetres, so
+//! the app also hands out that list, with the size of the desktop where it is the same screen. Of two
+//! screens of the same size these versions always take the first one.
+//!
+//! `build.rs` of the client makes both visible to WebKitGTK, and `deploy/linux.sh` checks that.
 
 use std::time::Duration;
 
 /// What WebKitGTK assumes itself when it knows nothing about the screen.
 const USUAL: f64 = 60.0;
+
+/// Whole centimetres can be this many millimetres off.
+const ROUNDING: u32 = 5;
 
 // How `xf86drm.h` writes the screen output into a question.
 const SECOND: u32 = 0x2000_0000;
@@ -49,7 +57,7 @@ fn answer(
             let now = now.as_secs_f64();
             let next = ((now * rate).floor() + f64::from(sequence)) / rate;
             // A moment right before a beat belongs to that beat.
-            let next = if next - now < 0.2 / rate {
+            let next = if next - now < 0.02 / rate {
                 next + 1.0 / rate
             } else {
                 next
@@ -68,6 +76,17 @@ fn output(kind: u32) -> usize {
     }
 }
 
+/// The size of a screen in millimetres that WebKitGTK gets to see from the driver.
+fn size(driver: [u32; 2], desktop: &[[u32; 2]]) -> [u32; 2] {
+    let near = |[across, down]: &[u32; 2]| {
+        across.abs_diff(driver[0]) <= ROUNDING && down.abs_diff(driver[1]) <= ROUNDING
+    };
+    if driver == [0, 0] || desktop.contains(&driver) {
+        return driver;
+    }
+    desktop.iter().copied().find(near).unwrap_or(driver)
+}
+
 /// Pictures per second from the numbers of a screen mode. The clock counts thousands of dots a second.
 fn rate(clock: u32, across: u16, down: u16) -> Option<f64> {
     let dots = f64::from(across) * f64::from(down);
@@ -78,7 +97,7 @@ fn rate(clock: u32, across: u16, down: u16) -> Option<f64> {
 /// The conversation with the driver, in the form of the system library `libdrm`.
 #[allow(unsafe_code)]
 mod driver {
-    use super::{Answer, answer, output, rate};
+    use super::{Answer, answer, output, rate, size};
     use std::cell::Cell;
     use std::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
     use std::sync::OnceLock;
@@ -130,50 +149,118 @@ mod driver {
         assert!(offset_of!(Output, across) == 38 && offset_of!(Output, down) == 48);
     };
 
-    type Ask = unsafe extern "C" fn(c_int, *mut Question) -> c_int;
+    /// The start of `drmModeConnector`.
+    #[repr(C)]
+    pub struct Connector {
+        _ids: [u32; 4],
+        _connection: c_uint,
+        size: [u32; 2],
+    }
+    const _: () = assert!(std::mem::offset_of!(Connector, size) == 20);
 
     struct Library {
-        ask: Ask,
+        ask: unsafe extern "C" fn(c_int, *mut Question) -> c_int,
         outputs: unsafe extern "C" fn(c_int) -> *mut Outputs,
         free_outputs: unsafe extern "C" fn(*mut Outputs),
         output: unsafe extern "C" fn(c_int, u32) -> *mut Output,
         free_output: unsafe extern "C" fn(*mut Output),
+        connector: unsafe extern "C" fn(c_int, u32) -> *mut Connector,
+    }
+
+    /// The part of GTK that knows the screens of the desktop. WebKitGTK has already loaded it.
+    struct Desktop {
+        display: unsafe extern "C" fn() -> *mut c_void,
+        count: unsafe extern "C" fn(*mut c_void) -> c_int,
+        screen: unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void,
+        across: unsafe extern "C" fn(*mut c_void) -> c_int,
+        down: unsafe extern "C" fn(*mut c_void) -> c_int,
+        rate: unsafe extern "C" fn(*mut c_void) -> c_int,
+    }
+
+    /// A screen as the desktop sees it. The rate counts pictures in a thousand seconds.
+    struct Screen {
+        size: [u32; 2],
+        rate: c_int,
     }
 
     unsafe extern "C" {
         fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
     }
 
+    /// Looks up a function that has the form `F`.
+    ///
+    /// # Safety
+    /// `F` has to be the form of the function with this name.
+    unsafe fn find<F: Copy>(name: &CStr) -> Option<F> {
+        const { assert!(size_of::<F>() == size_of::<*mut c_void>()) };
+        // SAFETY: The name ends with a zero, and `NEXT` is allowed as the library. The caller promises
+        // the form.
+        unsafe {
+            let found = dlsym(NEXT, name.as_ptr());
+            (!found.is_null()).then(|| std::mem::transmute_copy(&found))
+        }
+    }
+
+    /// Every screen of the desktop. Only the main thread may ask GTK, others get nothing.
+    fn screens() -> Vec<Screen> {
+        if std::thread::current().name() != Some("main") {
+            return Vec::new();
+        }
+        // SAFETY: These are the functions of GDK 3 with those names. A missing display is handled, and
+        // the screens stay valid while the main thread is busy here.
+        unsafe {
+            let Some(gdk) = desktop() else {
+                return Vec::new();
+            };
+            let display = (gdk.display)();
+            if display.is_null() {
+                return Vec::new();
+            }
+            (0..(gdk.count)(display))
+                .map(|number| (gdk.screen)(display, number))
+                .filter(|screen| !screen.is_null())
+                .map(|screen| Screen {
+                    size: [(gdk.across)(screen), (gdk.down)(screen)]
+                        .map(|side| u32::try_from(side).unwrap_or(0)),
+                    rate: (gdk.rate)(screen),
+                })
+                .collect()
+        }
+    }
+
     fn library() -> Option<&'static Library> {
         static LIBRARY: OnceLock<Option<Library>> = OnceLock::new();
-        let find = |name: &CStr| {
-            // SAFETY: The name ends with a zero, and `NEXT` is allowed as the library.
-            let found = unsafe { dlsym(NEXT, name.as_ptr()) };
-            (!found.is_null()).then_some(found)
-        };
         LIBRARY
             .get_or_init(|| {
                 // SAFETY: These are the functions of `xf86drm.h` and `xf86drmMode.h` with those names.
                 // Their form is part of the stable interface of `libdrm.so.2`.
                 unsafe {
                     Some(Library {
-                        ask: std::mem::transmute::<*mut c_void, Ask>(find(c"drmWaitVBlank")?),
-                        outputs: std::mem::transmute::<
-                            *mut c_void,
-                            unsafe extern "C" fn(c_int) -> *mut Outputs,
-                        >(find(c"drmModeGetResources")?),
-                        free_outputs: std::mem::transmute::<
-                            *mut c_void,
-                            unsafe extern "C" fn(*mut Outputs),
-                        >(find(c"drmModeFreeResources")?),
-                        output: std::mem::transmute::<
-                            *mut c_void,
-                            unsafe extern "C" fn(c_int, u32) -> *mut Output,
-                        >(find(c"drmModeGetCrtc")?),
-                        free_output: std::mem::transmute::<
-                            *mut c_void,
-                            unsafe extern "C" fn(*mut Output),
-                        >(find(c"drmModeFreeCrtc")?),
+                        ask: find(c"drmWaitVBlank")?,
+                        outputs: find(c"drmModeGetResources")?,
+                        free_outputs: find(c"drmModeFreeResources")?,
+                        output: find(c"drmModeGetCrtc")?,
+                        free_output: find(c"drmModeFreeCrtc")?,
+                        connector: find(c"drmModeGetConnector")?,
+                    })
+                }
+            })
+            .as_ref()
+    }
+
+    fn desktop() -> Option<&'static Desktop> {
+        static DESKTOP: OnceLock<Option<Desktop>> = OnceLock::new();
+        DESKTOP
+            .get_or_init(|| {
+                // SAFETY: These are the functions of GDK 3 with those names.
+                unsafe {
+                    Some(Desktop {
+                        display: find(c"gdk_display_get_default")?,
+                        count: find(c"gdk_display_get_n_monitors")?,
+                        screen: find(c"gdk_display_get_monitor")?,
+                        across: find(c"gdk_monitor_get_width_mm")?,
+                        down: find(c"gdk_monitor_get_height_mm")?,
+                        rate: find(c"gdk_monitor_get_refresh_rate")?,
                     })
                 }
             })
@@ -234,7 +321,13 @@ mod driver {
         };
         let unsupported = std::io::Error::last_os_error().raw_os_error() == Some(UNSUPPORTED);
         let now = START.get_or_init(Instant::now).elapsed();
-        let rate = || known_rate(library, device, kind);
+        // WebKitGTK divides by the rate that the desktop names, so without one it keeps its own clock.
+        let usable = || sequence > 0 || screens().iter().all(|screen| screen.rate >= 1000);
+        let rate = || {
+            usable()
+                .then(|| known_rate(library, device, kind))
+                .flatten()
+        };
         match answer(driver, unsupported, rate, sequence, now) {
             Answer::Driver(result) => result,
             Answer::Unknown => -1,
@@ -242,6 +335,26 @@ mod driver {
                 std::thread::sleep(time);
                 0
             }
+        }
+    }
+
+    /// Replaces the function of `libdrm` like the one above.
+    ///
+    /// # Safety
+    /// `device` has to be an open graphics device, like for the function of `libdrm`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn drmModeGetConnector(device: c_int, id: u32) -> *mut Connector {
+        let Some(library) = library() else {
+            return std::ptr::null_mut();
+        };
+        // SAFETY: The library hands out a connector that belongs to the caller from now on, or nothing.
+        unsafe {
+            let connector = (library.connector)(device, id);
+            if let Some(connector) = connector.as_mut() {
+                let desktop: Vec<_> = screens().iter().map(|screen| screen.size).collect();
+                connector.size = size(connector.size, &desktop);
+            }
+            connector
         }
     }
 }
@@ -312,6 +425,24 @@ mod tests {
         assert_eq!(rate(0, 2640, 1481), None);
         assert_eq!(rate(645_000, 0, 1481), None);
         assert_eq!(rate(645_000, 2640, 0), None);
+    }
+
+    #[test]
+    fn a_screen_is_recognised_although_the_driver_rounds_its_size() {
+        // The same screen, once from the desktop and once from the driver.
+        assert_eq!(size([700, 390], &[[697, 392]]), [697, 392]);
+        assert_eq!(size([700, 390], &[[380, 210], [697, 392]]), [697, 392]);
+    }
+
+    #[test]
+    fn another_screen_keeps_its_size() {
+        assert_eq!(size([380, 210], &[[697, 392]]), [380, 210]);
+        assert_eq!(size([700, 390], &[[697, 436]]), [700, 390]);
+        assert_eq!(size([700, 390], &[]), [700, 390]);
+        // The exact one counts, also next to one that is almost the same.
+        assert_eq!(size([700, 390], &[[697, 392], [700, 390]]), [700, 390]);
+        // Projectors have no size.
+        assert_eq!(size([0, 0], &[[3, 2]]), [0, 0]);
     }
 
     #[test]
