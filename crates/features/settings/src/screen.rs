@@ -95,7 +95,7 @@ impl Category {
             }
             Self::Accessibility => {
                 let untouched = !prefs.less_motion
-                    && prefs.glass == Glass::Full
+                    && prefs.glass == Glass::Soft
                     && prefs.text_size == TextSize::Normal;
                 if untouched {
                     l.t("Systemvorgaben", "System defaults").to_string()
@@ -286,9 +286,10 @@ mod tests {
 
     #[test]
     fn any_change_to_accessibility_is_noticed() {
-        let changes: [fn(&mut Preferences); 3] = [
+        let changes: [fn(&mut Preferences); 4] = [
             |p| p.less_motion = true,
             |p| p.glass = Glass::Off,
+            |p| p.glass = Glass::Full,
             |p| p.text_size = TextSize::Large,
         ];
         for change in changes {

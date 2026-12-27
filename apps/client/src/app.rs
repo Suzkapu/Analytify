@@ -74,8 +74,8 @@ pub fn App() -> Element {
         TextSize::Larger => "text-larger",
     };
     let glass = match prefs.glass {
-        Glass::Full => "",
-        Glass::Soft => "glass-soft",
+        Glass::Full => "glass-full",
+        Glass::Soft => "",
         Glass::Off => "glass-off",
     };
     let motion = if prefs.less_motion { "less-motion" } else { "" };

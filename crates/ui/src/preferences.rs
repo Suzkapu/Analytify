@@ -133,8 +133,11 @@ impl PerRow {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum Glass {
-    #[default]
+    /// Saved under its own name, because “Full” used to be the look that is now called soft.
+    #[serde(rename = "Clear")]
     Full,
+    #[default]
+    #[serde(alias = "Full")]
     Soft,
     Off,
 }
@@ -247,7 +250,7 @@ impl Default for Preferences {
             ],
             outside_bar: Vec::new(),
             compare_start: CompareStart::Off,
-            glass: Glass::Full,
+            glass: Glass::Soft,
             text_size: TextSize::Normal,
             less_motion: false,
             dots: true,
@@ -520,6 +523,27 @@ mod tests {
         assert!(old.highlight_first);
         let odd = Preferences::parse(r#"{"palette":"Iris","per_row":"Ninety"}"#);
         assert_eq!((odd.palette, odd.per_row), (Palette::Iris, PerRow::Auto));
+    }
+
+    /// “Full” was the look that is called “Soft” now, and the weaker one is gone.
+    #[test]
+    fn glass_starts_soft_and_saved_choices_do_not_get_stronger() {
+        assert_eq!(Preferences::default().glass, Glass::Soft);
+        for (saved, now) in [
+            ("Full", Glass::Soft),
+            ("Soft", Glass::Soft),
+            ("Off", Glass::Off),
+        ] {
+            let prefs = Preferences::parse(&format!(r#"{{"glass":"{saved}"}}"#));
+            assert_eq!(prefs.glass, now, "{saved}");
+        }
+        for glass in [Glass::Full, Glass::Soft, Glass::Off] {
+            let prefs = Preferences {
+                glass,
+                ..Default::default()
+            };
+            assert_eq!(Preferences::parse(&prefs.to_text()).glass, glass);
+        }
     }
 
     #[test]
