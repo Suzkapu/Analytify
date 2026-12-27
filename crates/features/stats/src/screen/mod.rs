@@ -267,3 +267,93 @@ fn MissingDay(day: Date, comparing: bool, nearest: Option<Date>, latest: Option<
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{cell::RefCell, rc::Rc};
+
+    type Seen = Rc<RefCell<Vec<(Option<Date>, Option<Date>)>>>;
+
+    fn may(day: u32) -> Date {
+        Date::new(2026, 5, day)
+    }
+
+    /// What Stats compares with, and the day it misses, after every step.
+    fn after_each(app: fn(Seen) -> Element) -> Vec<(Option<Date>, Option<Date>)> {
+        let seen = Seen::default();
+        VirtualDom::new_with_props(app, seen.clone()).rebuild_in_place();
+        seen.take()
+    }
+
+    impl StatsState {
+        fn note(self, seen: &Seen) {
+            let now = (*self.earlier.peek(), *self.missing.peek());
+            seen.borrow_mut().push(now);
+        }
+    }
+
+    #[test]
+    fn days_of_another_device_answer_the_default_comparison() {
+        fn app(seen: Seen) -> Element {
+            let state = StatsState::provide();
+            let start = CompareStart::WeekEarlier;
+            state.compare_by_default(start, may(14), &[may(14)]);
+            state.note(&seen);
+            state.days_arrived(start, &[may(3), may(14)]);
+            state.note(&seen);
+            state.days_arrived(start, &[may(3), may(7), may(14)]);
+            state.note(&seen);
+            // It is answered now, so more days change nothing.
+            state.days_arrived(CompareStart::Previous, &[may(7), may(12), may(14)]);
+            state.note(&seen);
+            VNode::empty()
+        }
+        let wanted = [
+            (None, None),
+            (None, Some(may(7))),
+            (Some(may(7)), None),
+            (Some(may(7)), None),
+        ];
+        assert_eq!(after_each(app), wanted);
+    }
+
+    #[test]
+    fn days_of_another_device_leave_a_choice_alone() {
+        fn app(seen: Seen) -> Element {
+            let state = StatsState::provide();
+            let start = CompareStart::Previous;
+            let saved = [may(12), may(14)];
+            // Nobody opened Stats yet.
+            state.days_arrived(start, &saved);
+            state.note(&seen);
+            // The person chose not to compare.
+            state.compare_by_default(start, may(14), &[may(14)]);
+            state.compare_with(None);
+            state.days_arrived(start, &saved);
+            state.note(&seen);
+            // The person chose a day.
+            state.compare_with(Some(may(3)));
+            state.days_arrived(start, &saved);
+            state.note(&seen);
+            VNode::empty()
+        }
+        let wanted = [(None, None), (None, None), (Some(may(3)), None)];
+        assert_eq!(after_each(app), wanted);
+    }
+
+    #[test]
+    fn signing_out_forgets_what_was_chosen() {
+        fn app(seen: Rc<RefCell<Vec<Period>>>) -> Element {
+            let mut state = StatsState::provide();
+            state.period.set(Period::SixMonths);
+            seen.borrow_mut().push(state.period());
+            state.reset();
+            seen.borrow_mut().push(state.period());
+            VNode::empty()
+        }
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        VirtualDom::new_with_props(app, seen.clone()).rebuild_in_place();
+        assert_eq!(seen.take(), [Period::SixMonths, Period::FourWeeks]);
+    }
+}

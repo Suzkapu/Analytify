@@ -71,6 +71,16 @@ struct PendingSignIn {
 }
 
 impl PendingSignIn {
+    fn new(client: &str, redirect: String, access: Access) -> Self {
+        Self {
+            state: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
+            verifier: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
+            client: client.into(),
+            redirect,
+            collects: access == Access::Collect,
+        }
+    }
+
     /// The part of the return address that only the answer to this sign-in has.
     fn proof(&self) -> String {
         format!("state={}", self.state)
@@ -205,13 +215,7 @@ pub async fn sign_in(client: &str, access: Access) -> Result<Option<String>, Aut
     let way = platform::WayBack::prepare(CALLBACK)
         .await
         .ok_or(AuthError::Storage)?;
-    let pending = PendingSignIn {
-        state: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
-        verifier: URL_SAFE_NO_PAD.encode(platform::random_bytes()),
-        client: client.into(),
-        redirect: way.address(),
-        collects: access == Access::Collect,
-    };
+    let pending = PendingSignIn::new(client, way.address(), access);
     save(PENDING, &pending)?;
     Ok(way
         .visit(&authorize_address(&pending, access), &pending.proof())
@@ -597,6 +601,9 @@ mod tests {
     #[test]
     fn a_server_only_gets_what_it_needs_and_nobody_is_signed_in_by_it() {
         let _alone = alone();
+        let collects = |access| PendingSignIn::new("client", "address".into(), access).collects;
+        assert!(collects(Access::Collect));
+        assert!(!collects(Access::Read) && !collects(Access::ReadAndSave));
         let address = authorize_address(&pending(), Access::Collect);
         assert!(address.contains("scope=user-top-read%20user-read-recently-played&"));
         let answer = |refresh: serde_json::Value| {
