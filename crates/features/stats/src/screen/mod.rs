@@ -171,27 +171,29 @@ pub fn StatsScreen(selected: Option<String>, onselect: EventHandler<Option<Strin
                 },
             }
         }
-        Segmented {
-            label: l.t("Kategorie", "Category"),
-            options: kinds,
-            value: kind,
-            wide: true,
-            onchange: move |kind| {
-                state.kind.set(kind);
-                onselect.call(None);
-            },
-        }
-        div { class: "choices",
-            controls::DateControls { saved: saved.clone(), current, earlier }
-        }
-        SearchField {
-            label: match kind {
-                Kind::Songs => l.t("Song oder Artist suchen", "Search songs or artists"),
-                Kind::Artists => l.t("Artist suchen", "Search artists"),
-                Kind::Genres => l.t("Genre suchen", "Search genres"),
-            },
-            value: (state.query)(),
-            oninput: move |text| state.query.set(text),
+        div { class: "controls",
+            Segmented {
+                label: l.t("Kategorie", "Category"),
+                options: kinds,
+                value: kind,
+                wide: true,
+                onchange: move |kind| {
+                    state.kind.set(kind);
+                    onselect.call(None);
+                },
+            }
+            div { class: "choices",
+                controls::DateControls { saved: saved.clone(), current, earlier }
+            }
+            SearchField {
+                label: match kind {
+                    Kind::Songs => l.t("Song oder Artist suchen", "Search songs or artists"),
+                    Kind::Artists => l.t("Artist suchen", "Search artists"),
+                    Kind::Genres => l.t("Genre suchen", "Search genres"),
+                },
+                value: (state.query)(),
+                oninput: move |text| state.query.set(text),
+            }
         }
         if let Some((day, comparing)) = gap {
             MissingDay { day, comparing, nearest: nearest_before(&saved, day), latest }
