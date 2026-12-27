@@ -8,6 +8,13 @@
 .page-head h1 + small { display: block; margin-top: .35rem; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .toolbar .search { flex: 1 1 15rem; }
+/* Below each other, and in one row where a computer has the room. */
+.controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; }
+@media (min-width: 67.5rem) {
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .controls > .segmented.wide { display: inline-flex; width: auto; }
+  .controls > .search { flex: 1 1 15rem; }
+}
 /* Two buttons share a line on most phones, so that the music starts higher. */
 @media (max-width: 27rem) {
   .toolbar { gap: .5rem .4rem; }

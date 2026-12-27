@@ -1,5 +1,6 @@
 //! The material of bars and controls, measured in Chrome against the design sketches.
 mod colours;
+mod rows;
 
 use crate::support::Browser;
 use serde_json::json;
