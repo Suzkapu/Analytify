@@ -173,6 +173,22 @@ fn old_data_new_data_and_a_restart() {
         "{words}"
     );
 
+    let mut child = data.program();
+    let child = child
+        .args(["import", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    let mut child = child.spawn().unwrap();
+    let mut input = child.stdin.take().unwrap();
+    input.write_all(old_data(&["mira"]).as_bytes()).unwrap();
+    drop(input);
+    let words = child.wait_with_output().unwrap().stdout;
+    let words = String::from_utf8(words).unwrap();
+    assert!(
+        words.contains("0 plays and 0 lists. Already there: 4"),
+        "{words}"
+    );
+
     let server = Running::start(&data);
     let body = json!({ "access": "x" }).to_string();
     let key = server.send("POST /api/v1/devices", "", &body);
@@ -215,7 +231,7 @@ fn a_wrong_setting_is_named() {
     // Keys of real people never go to another address.
     let far = without("ANALYTIFY_SPOTIFY", "http://elsewhere.example", &[]);
     assert!(far.contains("ANALYTIFY_SPOTIFY"));
-    assert!(without("TZ", "", &["improt"]).contains("improt"));
+    assert!(without("TZ", "", &["unknown"]).contains("unknown"));
     assert!(without("TZ", "", &["import"]).contains("import <file>"));
     assert!(without("TZ", "", &["import", "/nothing/here"]).contains("/nothing/here"));
     let broken = data.import("{}");

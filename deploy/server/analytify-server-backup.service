@@ -1,0 +1,6 @@
+[Unit]
+Description=Copy of the data for sync and collecting
+
+[Service]
+Type=oneshot
+ExecStart=/opt/analytify-server/backup.sh

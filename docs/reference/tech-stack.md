@@ -20,12 +20,12 @@ These need approval with the pull request that adds them.
 | `serde`, `serde_json` | Reading Spotify answers, saved preferences, rankings, plays and exports |
 | `gloo-net` | Requests from the browser |
 | `wasm-bindgen`, `wasm-bindgen-futures`, `js-sys`, `web-sys` | Browser storage, sharing, random numbers and focus |
-| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files and marks the sessions, links and keys of the Song League |
-| `axum` | Answering requests in the server of the Song League. Approved on 26 December 2026 |
+| `sha2`, `base64` | Proof for the Spotify sign-in without a secret (PKCE). `sha2` also detects damaged records in saved files and marks the sessions, links and keys of both servers |
+| `axum` | Answering requests in both servers. Approved on 26 December 2026 |
 | `qrcodegen` | QR code for invitations |
-| `reqwest` | Requests from the Linux and Android apps |
-| `tokio` | Waiting for the browser to come back in the apps, and the server of the Song League |
-| `chrono`, `sys-locale`, `getrandom`, `dirs` | Local time, language, random numbers and the settings folder in the apps. The server of the Song League uses the first and `getrandom` |
+| `reqwest` | Requests from the apps and from the server that collects |
+| `tokio` | Waiting for the browser to come back in the apps, and both servers |
+| `chrono`, `sys-locale`, `getrandom`, `dirs` | Local time, language, random numbers and the settings folder in the apps. The servers use the first and `getrandom` |
 | `webbrowser`, `arboard` | Opening the system browser and the clipboard on Linux |
 | `jni`, `ndk-context` | Clipboard, share menu and back button on Android |
 
@@ -36,9 +36,9 @@ The charts are drawn with RSX and CSS and need no library.
 ## Data and background work
 
 - **Spotify API:** use a Rust HTTP client for Spotify data. Support OAuth login, token refresh, and secure token handling. The client and platform-specific flows are not chosen yet.
-- **Supabase:** optional service for authentication and syncing data between devices. Core local use must not require Supabase. The Rust integration approach is not chosen yet.
+- **Sync and collecting:** `apps/server` keeps its data in a file of its own, without Supabase. Only the previous Analytify used Supabase for that.
 - **Supabase Realtime:** use it if live updates are needed for social features or administration. The features that need it are not decided yet.
-- **Tokio:** use it for background work and timers in the optional backend. Use `tokio-cron-scheduler` if calendar-style schedules are needed.
+- **Tokio:** use it for background work and timers in the optional backend. `apps/server` needs no scheduler, it looks at its list of due times.
 
 ## Infrastructure and testing
 

@@ -11,6 +11,7 @@ The website and all apps are one project. They share everything except the small
 | Core | `crates/core` | Types and rules, such as rankings, plays and what a source allows. Uses no library. | nothing |
 | Core | `crates/rounds` | The rules of the Song League: picks, points and standings. The app and the server share them. | Core |
 | Data | `crates/storage` | Keeps rankings and plays, exports and imports them, separates accounts and sources. | Core, Data |
+| Data | `crates/sync` | Brings the music of one account to the same state on several devices. | Core, Data |
 | Data | `crates/collect` | Remembers what a source forgets and notes the gaps. | Core, Data |
 | Data | `crates/legacy` | Converts the tables of the previous Analytify. Can be deleted when nobody needs it. | Core, Data |
 | Data | `crates/members` | Who belongs to the Song League: invitation links, sessions and keys for scrobblers. | Core, Data |
@@ -21,7 +22,7 @@ The website and all apps are one project. They share everything except the small
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
 | App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). | everything except the server and Spotify |
-| Server | `apps/server` (planned) | Collects while the app is closed. | Core, Data, Source |
+| Server | `apps/server` | Keeps music for sync and collects while the app is closed, see [how to run it](../how-to/sync-server.md). | Core, Data, Source |
 | Server | `apps/song-league-server` | Lets friends into the Song League, receives their plays and counts the points. Not online yet. | Core, Data, Source |
 | Tool | `tools/*` | Checks the repository and never ships. | nothing |
 
@@ -50,6 +51,18 @@ An `Archive` is one account in one JSON file. It is the export, the way to anoth
 The [data model](../reference/data-model.md) lists the fields and the rules for data from the previous app.
 
 Saving is not switched on in the app yet. That needs a decision on the data source, new privacy text and a new agreement.
+
+## How devices get the same music
+
+Devices never talk to each other, they all meet at `apps/server`. `crates/sync` contains both sides:
+
+- **Marks instead of a list of changes.** The library gives each month of its records a mark. A device compares its marks with those of the server and exchanges only the months that differ. There is no position in a list that could be wrong, so an interruption costs nothing but the rest of that round.
+- **Both sides merge.** A month is an archive, and importing it only adds what is missing. The order in which devices come does not matter, and doing it twice changes nothing. Removed records leave a note that travels along.
+- **Deleting online starts over.** The account then gets a new generation. A device that still knows the old one stops instead of bringing everything back.
+- **A device has a key of its own.** It gets it by showing a Spotify access token once, and only the SHA-256 of the key is saved. Accounts are recognised by their permanent Spotify ID.
+- **Collecting has a permission of its own.** Spotify replaces the key for renewing a permission each time it is used, so the server never shares one with a device. A new one is saved before it is used. `KeptSource` asks for plays every hour and for lists once a day, the same way as in the app.
+- **Nothing is saved after a no.** Whoever stops collecting or deletes the data while an answer is on its way closes the gate for that round.
+- **Old data waits.** The import of the previous Analytify only knows an older ID. Its records stay apart until someone signs in whose account has that ID.
 
 ## Work without Spotify
 
@@ -92,7 +105,7 @@ Whoever is not signed in sees an invented league. They only get to a server when
 
 This plan applies as long as Analytify keeps collecting from Spotify. The old service keeps running and keeps writing to the old tables until the new one has proven itself. Nothing in the old database is changed.
 
-1. `crates/legacy/export.sql` reads the old tables and `analytify-legacy` turns them into one archive per account. Both can run as often as needed. Days that can still change wait for the next run.
+1. The workflow [Old data](../how-to/sync-server.md#take-the-data-of-the-previous-analytify) reads the old tables with `crates/legacy/export.sql` and imports them into the new server. It can run as often as needed. Days that can still change wait for the next run.
 2. The new collector runs next to the old one. Overlapping plays count once, because their keys are the same.
 3. Compare both for at least two weeks. The new one must not miss a play or a day that the old one has.
 4. Stop every copy of the old collector: the service `analytify-sync` and the older version that a scheduled job starts. They share one job list, so stopping only one leaves the other collecting. Check that no new rows arrive, import a last time after the end of that day, and only then plan what happens to the old database.

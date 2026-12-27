@@ -53,6 +53,7 @@ After a change to the libraries, run `cargo run --package analytify-notices`. It
 | Requests to Spotify and its sign-in | `crates/spotify` |
 | Plays from a scrobbler | `crates/scrobbler` |
 | Members, invitation links and sessions of the Song League | `crates/members` |
+| Sync and collecting | `crates/sync` and `apps/server`, see [how to run it](sync-server.md) |
 | Requests to the Song League | `apps/song-league-server`, see [how to run it](song-league-server.md) |
 | Invented data for the sample | `crates/sample` |
 | One page and its rules | `crates/features/<name>` |
@@ -61,7 +62,7 @@ A feature keeps its rules in plain functions with tests next to them. Screens ca
 
 ## What needs a server
 
-The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists, and saves a playlist as a private copy. Sync, background collection, push notifications, pairing and invitations to real people need `apps/server`, which does not exist yet.
+The sample keeps friends, sharing, group comparisons, Song League and administration in memory. They reset on reload. With Spotify, the app offers Stats, History and Playlists, and saves a playlist as a private copy. Sync, background collection, push notifications, pairing and invitations to real people need a server. For sync and collecting there is [one](sync-server.md), but the app does not use it yet.
 
 ## Publish the apps
 

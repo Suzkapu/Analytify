@@ -86,8 +86,9 @@ impl Middle {
 impl Remote for Middle {
     fn centre(&self) -> Pending<'_, Centre> {
         Box::pin(async {
+            let generation = self.generation.borrow().clone();
             Ok(Centre {
-                generation: self.generation.borrow().clone(),
+                generation,
                 marks: self.library.marks().await.unwrap(),
             })
         })

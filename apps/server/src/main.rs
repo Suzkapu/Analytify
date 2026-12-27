@@ -1,11 +1,11 @@
 //! `analytify-server` answers requests and asks Spotify every hour. `import <file>` takes the export
-//! of the previous Analytify.
+//! of the previous Analytify, with `-` from the input.
 //!
 //! Settings come from the environment, see docs/how-to/sync-server.md.
 
 use analytify_server::{House, Office, Spotify, here, serve};
 use analytify_storage::FileEngine;
-use std::{env, fs, process::ExitCode, rc::Rc, time::Duration};
+use std::{env, fs, io, process::ExitCode, rc::Rc, time::Duration};
 
 const DAY: Duration = Duration::from_secs(86_400);
 
@@ -25,7 +25,11 @@ fn open() -> Result<Office, String> {
 }
 
 async fn import(file: &str) -> Result<(), String> {
-    let text = fs::read_to_string(file).map_err(|error| format!("{file}: {error}"))?;
+    let text = match file {
+        "-" => io::read_to_string(io::stdin()),
+        file => fs::read_to_string(file),
+    };
+    let text = text.map_err(|error| format!("{file}: {error}"))?;
     let office = open()?;
     let found = office.ask(|house| async move { house.import(&text).await });
     let found = found.await.ok_or("the data is closed")?;
