@@ -71,6 +71,13 @@ fn what_a_person_could_not_do_fails_the_test() {
     assert!(refuses(|page| page.fill("Missing", "x")));
     assert!(refuses(|page| page.choose("Missing")));
     assert!(refuses(Page::escape));
+    // A selector that nobody understands must not look like an element that is not there.
+    for selector in ["#send", "a > b", "a, b", "[role]"] {
+        assert!(
+            refuses(|page| assert!(page.all(selector).is_empty())),
+            "{selector}"
+        );
+    }
     let page = open();
     assert!(page.can_press("Off"));
     assert!(!page.can_press("Locked"));

@@ -138,6 +138,8 @@ impl Node {
     /// Finds elements by tag and classes, such as `button.primary`. A space means anywhere inside,
     /// and `*` is any element.
     pub fn all(&self, selector: &str) -> Vec<&Node> {
+        let known = |c: char| c.is_ascii_alphanumeric() || " .*-_".contains(c);
+        assert!(selector.chars().all(known), "nobody reads {selector}");
         let mut found = vec![self];
         for step in selector.split(' ') {
             let mut next: Vec<&Node> = Vec::new();
