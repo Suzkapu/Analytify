@@ -89,6 +89,13 @@ name = "analytify-core"
 version = "0.0.1"
 
 [[package]]
+name = "analytify-coverage"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "analytify-history"
 version = "0.0.1"
 dependencies = [

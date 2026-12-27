@@ -46,14 +46,19 @@ On 27 December 2026 the tests ran 82% of all lines, but only 17% of the sign-in 
 3. Nobody measured which lines run, so the gap was not visible.
 4. These pages arrived together with invented data, before every change needed a test first.
 
-The first tests that used these pages found two faults that people would have met. Measure again after a larger change:
+The first tests that used these pages found two faults that people would have met. Two checks on GitHub keep it from happening again:
+
+- **No new line without a test.** `tools/coverage/gaps.txt` lists how many lines of each file no test runs. A pull request that adds one fails, and the message names the file and the lines. A new file starts with none.
+- **Every rule tested, Changed rules tested.** They now break pages too, not only rules.
+
+Run the first one yourself. It takes a few minutes and also prints the share for each area:
 
 ```sh
 rustup component add llvm-tools
-RUSTFLAGS="-Cinstrument-coverage" LLVM_PROFILE_FILE="/tmp/coverage/%m-%p.profraw" CARGO_TARGET_DIR=target/coverage cargo test --workspace --locked
+cargo run -p analytify-coverage
 ```
 
-`llvm-profdata merge` and `llvm-cov report` from that component then name the lines without a test.
+When you have closed a gap, add `-- --renew` and commit the shorter list. Never raise a number to get a green result. A line that a test runs is not yet a line that a test checks, so still break it on purpose.
 
 ## Replay every workflow
 

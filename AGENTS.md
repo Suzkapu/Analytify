@@ -67,7 +67,7 @@ Report these as serious:
 - Behaviour that changed without a test that would fail if the change were undone. A fix needs a test that shows the bug.
 - Saved rankings or plays that could be lost, doubled, mixed between accounts or changed without a trace. Two plays of the same song are two entries.
 - A rule inside a screen, a page that depends on another page, or Spotify details outside `crates/spotify`. Rules belong in plain functions with tests next to them.
-- A test, check or lint that was removed, skipped or loosened to get a green result. This includes new entries in `deny.toml`, `typos.toml` and `.cargo/mutants.toml` without a good reason.
+- A test, check or lint that was removed, skipped or loosened to get a green result. This includes new entries in `deny.toml`, `typos.toml` and `.cargo/mutants.toml` and higher numbers in `tools/coverage/gaps.txt` without a good reason.
 - Tokens, keys, server details, personal data or real listening data in code, tests, logs or messages.
 - A workflow that gives strangers' code access to secrets or write rights, or a new way to publish.
 - A new library, tool or service that is missing from `docs/reference/tech-stack.md` or was not approved.
