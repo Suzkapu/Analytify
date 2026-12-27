@@ -4,10 +4,10 @@ button, .button, select {
   border: 1px solid var(--edge); border-radius: 1.4rem;
   background: var(--control); font-weight: 600; text-decoration: none; color: var(--text);
 }
-@media (hover: hover) { button:not(:disabled):hover, .button:hover, select:hover { border-color: var(--accent); } }
+@media (hover: hover) { button:not(:disabled):hover, .button:hover, select:hover { border-color: var(--mark); } }
 button:disabled { color: var(--quiet); border-color: var(--divider); border-style: dashed; }
 .primary, .button.primary {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fill) 88%, white), var(--fill) 45%); color: var(--on-fill); border-color: var(--fill);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill) 88%, white), var(--fill) 45%); color: var(--on-fill); border-color: var(--mark);
   box-shadow: inset 0 1px 0 rgb(255 255 255/.4), 0 .2rem .6rem var(--shadow);
 }
 @media (hover: hover) { button.primary:not(:disabled):hover, .button.primary:hover { filter: brightness(1.08); border-color: var(--text); } }
@@ -26,12 +26,13 @@ button.primary:disabled { background: var(--raised); color: var(--quiet); box-sh
 .segmented { display: inline-flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; max-width: 100%;
   background: var(--panel); border: 1px solid var(--edge); border-radius: 1.55rem; }
 .segmented button { min-height: 2.75rem; padding: .35rem 1rem; border-color: transparent; background: none; color: var(--quiet); flex: 0 1 auto; }
-.segmented button[aria-pressed=true], .line-tabs button[aria-pressed=true] { color: var(--accent); }
-.segmented { --lit: linear-gradient(150deg, var(--divider), var(--raised)); --lens-round: 1.3rem; --lens: inset 0 1px 0 var(--shine), 0 1px 4px var(--shadow); }
+.segmented button[aria-pressed=true] { color: var(--on-fill); font-weight: 700; }
+.line-tabs button[aria-pressed=true] { color: var(--accent); }
+.segmented { --lens-round: 1.3rem; --lens: inset 0 1px 0 var(--shine), 0 1px 4px var(--shadow); }
 .segmented.wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.2rem, 100%), 1fr)); width: 100%; }
 .line-tabs { display: flex; flex-wrap: wrap; gap: 1.25rem; border-bottom: 1px solid var(--divider); }
 .line-tabs button { padding-inline: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px; background: none; color: var(--quiet); }
-.line-tabs { --lit: none; --lens: inset 0 -2px 0 var(--accent); --lens-round: 0; }
+.line-tabs { --lit: none; --lens: inset 0 -3px 0 var(--mark); --lens-round: 0; }
 
 .switch-row, .check-row, .choice-row { width: 100%; justify-content: flex-start; text-align: start; border-radius: .9rem; border-color: transparent; background: none; padding: .65rem .5rem; font-weight: 500; }
 .choice-row { padding: .8rem .35rem; border-radius: 0; font-weight: 600; }
@@ -40,17 +41,17 @@ button.primary:disabled { background: var(--raised); color: var(--quiet); box-sh
 .switch-row small, .check-row small { display: block; font-weight: 400; }
 .switch { flex: none; width: 3.1rem; height: 1.8rem; border-radius: 1rem; border: 2px solid var(--border); background: var(--raised); position: relative; }
 .switch::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 1.15rem; border-radius: 1rem; background: var(--quiet); }
-[aria-checked=true] .switch { background: var(--fill); border-color: var(--fill); }
+[aria-checked=true] .switch { background: var(--fill); border-color: var(--mark); }
 [aria-checked=true] .switch::after { translate: 1.3rem 0; background: var(--on-fill); }
 .switch-row:disabled { border-style: solid; }
 .switch-row:disabled .switch { border-style: dashed; }
 .tick { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid var(--border); border-radius: .5rem; }
-[aria-pressed=true] > .tick { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+[aria-pressed=true] > .tick { background: var(--fill); border-color: var(--mark); color: var(--on-fill); }
 .one-of { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; position: relative; cursor: pointer; }
 .one-of > .tick { border-radius: 50%; }
-.one-of > :checked + .tick { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
-.one-of:has(:focus-visible) { outline: 3px solid var(--accent); }
-.chip { min-height: 2.75rem; padding: .3rem .8rem; background: var(--tint); border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); }
+.one-of > :checked + .tick { background: var(--fill); border-color: var(--mark); color: var(--on-fill); }
+.one-of:has(:focus-visible) { outline: 3px solid var(--mark); }
+.chip { min-height: 2.75rem; padding: .3rem .8rem; background: var(--tint); border-color: color-mix(in srgb, var(--mark) 70%, transparent); color: var(--accent); }
 .chip .icon { width: 1rem; height: 1rem; }
 .steps { display: inline-flex; }
 
@@ -63,7 +64,7 @@ select { appearance: none; border-color: var(--border); padding-inline-end: 2.2r
   background: linear-gradient(45deg, transparent 43%, currentColor 0 57%, transparent 0) calc(100% - 1.15rem) 52%/.42rem .42rem no-repeat, linear-gradient(-45deg, transparent 43%, currentColor 0 57%, transparent 0) calc(100% - .8rem) 52%/.42rem .42rem no-repeat, var(--control); }
 select option { background: var(--surface); color: var(--text); }
 .search { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; padding-inline: 1rem .1rem; border: 1px solid var(--border); border-radius: 1.4rem; background: var(--panel); cursor: text; }
-.search:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+.search:focus-within { outline: 3px solid var(--mark); outline-offset: 3px; }
 .search > .icon { color: var(--quiet); pointer-events: none; }
 .search input { flex: 1 1 8rem; width: 0; padding-inline: .25rem; border: 0; background: none; outline: none; }
 .search .chip { min-height: 2.75rem; background: linear-gradient(var(--tint), var(--tint)) center/100% 2.1rem no-repeat; border-color: transparent; }
@@ -74,7 +75,7 @@ select option { background: var(--surface); color: var(--text); }
 .panel { padding: 1.1rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .75rem; min-height: 2.75rem; }
 .count { display: inline-grid; place-items: center; min-width: 1.6rem; height: 1.6rem; padding: 0 .4rem; border-radius: 1rem; background: var(--divider); font-size: .8rem; font-weight: 600; vertical-align: .1em; font-variant-numeric: tabular-nums; }
-.wordmark { display: block; width: 9rem; color: var(--accent); }
+.wordmark { display: block; width: 9rem; color: var(--mark); }
 .wordmark svg { display: block; width: 100%; height: auto; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1.25rem; }
 .facts dt { color: var(--quiet); }

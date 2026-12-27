@@ -5,10 +5,11 @@
 .top-end { display: flex; justify-content: flex-end; }
 .home .wordmark { width: min(9rem, 40vw); }
 .home { grid-column: 2; display: block; border-radius: .5rem; }
-.top-end a[aria-current] { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
-.tabs, .bottom { --lens: inset 0 1px 0 color-mix(in srgb, var(--bright) 32%, transparent), inset 0 0 0 .5px color-mix(in srgb, var(--bright) 12%, transparent), 0 .15rem .5rem var(--shadow); }
+.top-end a[aria-current] { background: var(--fill); border-color: var(--mark); color: var(--on-fill); }
+.tabs, .bottom { --lens: inset 0 1px 0 color-mix(in srgb, white 45%, transparent), 0 .15rem .5rem var(--shadow); }
 .destination { position: relative; display: flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: color-mix(in srgb, var(--text) 60%, var(--quiet)); text-decoration: none; font-weight: 550; }
-.destination[aria-current] { color: var(--bright); font-weight: 700; }
+.destination[aria-current] { color: var(--on-fill); font-weight: 700; }
+.destination[aria-current] .badge { background: var(--on-fill); color: var(--fill); }
 .destination[aria-current] .icon { stroke-width: 2.3; }
 
 .bottom { position: fixed; z-index: 30; inset: auto 1.05rem calc(.85rem + env(safe-area-inset-bottom)); max-width: 34rem; margin-inline: auto; min-height: var(--bar); border-radius: 1.25rem; padding: .4rem; --lens-round: .95rem; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -25,7 +26,7 @@
 
 .menu nav { display: grid; }
 .menu .destination { justify-content: flex-start; gap: .9rem; min-height: 3.25rem; padding-inline: .75rem; border-radius: 1rem; color: var(--text); }
-.menu .destination[aria-current] { background: var(--tint); }
+.menu .destination[aria-current] { background: var(--lit); color: var(--on-fill); }
 .menu .badge { margin-inline-start: auto; }
 .menu .overlay { place-items: stretch; padding: 0; }
 .menu .dialog { width: min(21rem, 86vw); max-height: none; height: 100dvh; border-radius: 0 var(--radius) var(--radius) 0; }
