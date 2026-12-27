@@ -336,11 +336,13 @@ impl Theme {
             "--full-rim:rgb(255 255 255),rgb(0 0 0/.3) 30%,rgb(0 0 0/.12) 65%,rgb(255 255 255/.95);--full-shine:rgb(255 255 255/.95);--full-lift:1;\
              --gloss:inset 1px 1px 0 rgb(255 255 255),inset -1px -1px 0 rgb(0 0 0/.09);\
              --full-gloss:inset 1.5px 1.5px 0 rgb(255 255 255),inset -1.5px -2.5px 0 rgb(0 0 0/.16);\
+             --glint:rgb(255 255 255);--glint-low:rgb(0 0 0/.1);--full-glint:rgb(255 255 255);--full-glint-low:rgb(0 0 0/.24);\
              --sheen:50%;--full-sheen:90%;"
         } else {
             "--full-rim:rgb(255 255 255/.85),rgb(255 255 255/.2) 30%,rgb(255 255 255/.1) 65%,rgb(255 255 255/.6);--full-shine:rgb(255 255 255/.3);--full-lift:1.9;\
              --gloss:inset 1px 1px 0 rgb(255 255 255/.22),inset -1px -1px 0 rgb(255 255 255/.08);\
              --full-gloss:inset 1.5px 1.5px 0 rgb(255 255 255/.45),inset -1px -1px 0 rgb(255 255 255/.22);\
+             --glint:rgb(255 255 255/.3);--glint-low:rgb(255 255 255/.14);--full-glint:rgb(255 255 255/.65);--full-glint-low:rgb(255 255 255/.32);\
              --sheen:14%;--full-sheen:30%;"
         };
         // Cards let the dots behind them through and still have the colour of their role.

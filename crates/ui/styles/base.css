@@ -71,7 +71,7 @@ strong { font-weight: 650; }
 /* Full glass is clear: little grey of its own, a small blur that keeps shapes recognisable, richer
    colours and a bright rim. In the dark it lifts dim covers. White can't get brighter, so the shade
    still keeps text readable, which a layer instead of the filter could not do. Quiet text on its bars takes the main colour of text to stay readable. */
-.glass-full { --veil-lit: var(--full-veil-lit) !important; --veil: var(--full-veil) !important; --body: var(--full-body) !important; --gloss: var(--full-gloss) !important; --sheen: var(--full-sheen) !important; }
+.glass-full { --veil-lit: var(--full-veil-lit) !important; --veil: var(--full-veil) !important; --body: var(--full-body) !important; --gloss: var(--full-gloss) !important; --glint: var(--full-glint) !important; --glint-low: var(--full-glint-low) !important; --sheen: var(--full-sheen) !important; }
 .glass-full :is(.glass, .layer, .toast, .details) {
   --glass: var(--full-cover); --shade: var(--full-shade); --rim: var(--full-rim);
   box-shadow: inset 0 1px 1px var(--full-shine), inset 0 0 .6rem color-mix(in srgb, var(--full-shine) 45%, transparent), 0 .8rem 2.2rem var(--shadow);
@@ -81,14 +81,14 @@ strong { font-weight: 650; }
 .glass-full :is(.layer, .toast, .details) { --glass: var(--full-menu-cover); --shade: var(--full-menu-shade); }
 .glass-off :is(.glass, .layer, .toast, .details) { --glass: 100%; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* The colours stand on .app itself, so only an important rule replaces them. */
-.glass-off { --veil-lit: var(--raised) !important; --veil: var(--surface) !important; --body: var(--surface) !important; --gloss: 0 0 transparent !important; --sheen: 0% !important; }
+.glass-off { --veil-lit: var(--raised) !important; --veil: var(--surface) !important; --body: var(--surface) !important; --gloss: 0 0 transparent !important; --glint: transparent !important; --glint-low: transparent !important; --sheen: 0% !important; }
 @media (prefers-reduced-transparency: reduce) {
-  .app { --veil-lit: var(--raised) !important; --veil: var(--surface) !important; --body: var(--surface) !important; --gloss: 0 0 transparent !important; --sheen: 0% !important; }
+  .app { --veil-lit: var(--raised) !important; --veil: var(--surface) !important; --body: var(--surface) !important; --gloss: 0 0 transparent !important; --glint: transparent !important; --glint-low: transparent !important; --sheen: 0% !important; }
   .app :is(.glass, .layer, .toast, .details) { --glass: 100%; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* The same glass for everything that lies on the page: a lit rim and light in two corners. It never
    blurs what is behind it. That is only the page with its dots, and every blurred part would have to
    be computed again for each picture while the page scrolls. */
-:is(.panel, .notice, .rows, .tiles .item, .record, .setting-tile, .source, .segmented, .search, .chart-card) { box-shadow: var(--gloss); }
+:is(.panel, .notice, .rows, .tiles .item.first, .record, .setting-tile, .source, .segmented, .search, .chart-card) { box-shadow: var(--gloss); }
 :is(.panel > .rows, .rows .setting-tile) { box-shadow: none; }
 h1, h2, h3 { hyphens: auto; overflow-wrap: anywhere; }

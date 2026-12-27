@@ -54,10 +54,9 @@ fn solid_surfaces_replace_glass_when_it_is_turned_off() {
 #[ignore = "requires Chrome and a release web build"]
 fn everything_is_made_of_glass_and_only_floating_parts_blur() {
     let pages = [
-        ("/stats", ".tiles .item:nth-child(2)"),
+        ("/stats", ".tiles .item.first"),
         ("/stats", ".segmented"),
         ("/stats", ".search"),
-        ("/playlists", ".tiles .item"),
         ("/settings", ".setting-tile"),
         ("/settings/appearance", ".panel"),
     ];
@@ -125,6 +124,33 @@ fn glass_is_chosen_under_appearance_and_accessibility_leads_there() {
         top < f64::from(PHONE.1),
         "starts at {top}, below the screen"
     );
+}
+
+/// A list has many cards, and the Linux app draws all of them on the processor for every picture while
+/// it scrolls. Inset shadows on them took a fifth of that time, two lines in the background do not.
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn cards_of_a_list_shine_without_a_shadow() {
+    let mut looks = Vec::new();
+    for glass in ["Soft", "Clear", "Off"] {
+        let mut page = sample(PHONE);
+        page.js(&format!(
+            "localStorage.setItem('analytify.preferences',JSON.stringify({{glass:{glass:?}}}))"
+        ));
+        page.reload();
+        let card = ".tiles .item:nth-child(2)";
+        page.wait(&format!("!!document.querySelector({card:?})"));
+        assert_eq!(style(&mut page, card, "box-shadow"), "none");
+        looks.push(style(&mut page, card, "background-image"));
+    }
+    assert_eq!(
+        looks[0].matches("linear-gradient").count(),
+        3,
+        "{}",
+        looks[0]
+    );
+    assert_ne!(looks[0], looks[1]);
+    assert!(!looks[2].contains("rgba(255"), "still shines: {}", looks[2]);
 }
 
 /// How much of what lies behind the bar still shows, from 0 to 1.
