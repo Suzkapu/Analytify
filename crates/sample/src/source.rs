@@ -228,6 +228,7 @@ impl MusicSource for SampleSource {
             playlists: true,
             copies: true,
             saved_rankings: true,
+            genres: true,
             analysis: true,
             online: true,
             games: true,
@@ -411,7 +412,7 @@ mod tests {
     fn the_sample_shows_every_page() {
         let can = SampleSource::default().capabilities();
         assert!(can.history && can.playlists && can.saved_rankings);
-        assert!(can.analysis && can.online && can.games);
+        assert!(can.analysis && can.genres && can.online && can.games);
     }
 
     #[test]

@@ -1,5 +1,7 @@
 //! The material of bars and controls, measured in Chrome against the design sketches.
 mod colours;
+mod glass;
+mod rows;
 
 use crate::support::Browser;
 use serde_json::json;
@@ -78,45 +80,6 @@ fn desktop_tab_is_lit_without_a_ring() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
-fn glass_blurs_what_is_behind_and_has_a_neutral_lit_edge() {
-    for (size, bar) in [(PHONE, ".bottom"), (DESKTOP, ".top")] {
-        let mut page = sample(size);
-        assert!(style(&mut page, bar, "backdrop-filter").contains("blur"));
-        assert!(
-            style(&mut page, bar, "background-image").contains("rgba(0, 0, 0, 0.4)"),
-            "{bar} is not darker than what lies behind it"
-        );
-        let edge = page.js(&format!(
-            "(s=>[s.backgroundImage,s.maskComposite,s.pointerEvents])(getComputedStyle(document.querySelector({bar:?}),'::after'))"
-        ));
-        assert!(
-            edge[0].as_str().unwrap().contains("gradient"),
-            "{bar}: {edge}"
-        );
-        assert!(
-            edge[1].as_str().unwrap().contains("exclude"),
-            "{bar}: {edge}"
-        );
-        assert_eq!(edge[2], "none");
-        assert_eq!(
-            style(&mut page, bar, "border-top-color"),
-            "rgba(0, 0, 0, 0)"
-        );
-    }
-}
-
-#[test]
-#[ignore = "requires Chrome and a release web build"]
-fn solid_surfaces_replace_glass_when_it_is_turned_off() {
-    let mut page = sample(PHONE);
-    page.js("localStorage.setItem('analytify.preferences',JSON.stringify({glass:'Off'}))");
-    page.reload();
-    page.wait("!!document.querySelector('.bottom')");
-    assert_eq!(style(&mut page, ".bottom", "backdrop-filter"), "none");
-}
-
-#[test]
-#[ignore = "requires Chrome and a release web build"]
 fn controls_have_a_soft_edge_and_fields_a_strong_one() {
     let mut page = sample(PHONE);
     page.js("location.href='/settings/appearance'");
@@ -155,37 +118,6 @@ fn round_buttons_look_small_and_stay_easy_to_hit() {
 fn the_logo_stays_crisp() {
     let mut page = Browser::open();
     assert_eq!(style(&mut page, ".login-card .wordmark", "filter"), "none");
-}
-
-#[test]
-#[ignore = "requires Chrome and a release web build"]
-fn navigation_is_readable_over_every_cover() {
-    use analytify_ui::{Background, Palette};
-    let mut page = sample(PHONE);
-    for (palette, background) in [
-        (Palette::Spotify, Background::Dark),
-        (Palette::Iris, Background::Light),
-        (Palette::Ember, Background::Ash),
-        (Palette::Ocean, Background::Onyx),
-    ] {
-        let prefs = json!({"palette":palette,"background":background,"less_motion":true});
-        page.js(&format!(
-            "localStorage.setItem('analytify.preferences',JSON.stringify({prefs}))"
-        ));
-        page.js("history.replaceState(null,'','/playlists')");
-        page.reload();
-        page.wait("!!document.querySelector('.tiles .cover')");
-        // The brightest and the darkest thing a cover can be.
-        for cover in ["#fff", "#000", "#ffe600"] {
-            page.js(&format!("document.querySelectorAll('.tiles .item').forEach(e=>{{e.style.background={cover:?};e.querySelector('.cover').style.visibility='hidden'}})"));
-            eprintln!("{palette:?} {background:?} over {cover}");
-            for n in 1..=5 {
-                page.contrast_in_place(&format!(
-                    ".bottom .destination:nth-child({n}) span:not(.badge)"
-                ));
-            }
-        }
-    }
 }
 
 /// Records a value on every frame until it is read.

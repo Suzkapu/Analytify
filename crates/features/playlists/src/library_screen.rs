@@ -96,99 +96,102 @@ pub fn LibraryScreen() -> Element {
                 Symbol { icon: Icon::Forward }
             }
         }
-        div { class: "toolbar library-bar",
-            Popover {
-                class: "start",
-                title: l.t("Wem gehört die Playlist?", "Whose playlist is it?"),
-                icon: Icon::Down,
-                text: filter_name,
-                open: filter,
-                div {
-                    for owner in Ownership::ALL {
-                        Check {
-                            key: "{owner:?}",
-                            checked: owners.contains(&owner),
-                            onclick: move |()| {
-                                let mut owners = state.owners.write();
-                                match owners.iter().position(|o| *o == owner) {
-                                    Some(at) => {
-                                        owners.remove(at);
+        div { class: "controls",
+            div { class: "toolbar library-bar",
+                Popover {
+                    class: "start",
+                    title: l.t("Wem gehört die Playlist?", "Whose playlist is it?"),
+                    icon: Icon::Down,
+                    text: filter_name,
+                    open: filter,
+                    div {
+                        for owner in Ownership::ALL {
+                            Check {
+                                key: "{owner:?}",
+                                checked: owners.contains(&owner),
+                                onclick: move |()| {
+                                    let mut owners = state.owners.write();
+                                    match owners.iter().position(|o| *o == owner) {
+                                        Some(at) => {
+                                            owners.remove(at);
+                                        }
+                                        None => owners.push(owner),
                                     }
-                                    None => owners.push(owner),
-                                }
-                            },
-                            {ownership(owner, l)}
+                                },
+                                {ownership(owner, l)}
+                            }
                         }
                     }
+                    button { r#type: "button", class: "primary", onclick: move |_| filter.set(false),
+                        {l.t("Fertig", "Done")}
+                    }
                 }
-                button { r#type: "button", class: "primary", onclick: move |_| filter.set(false),
-                    {l.t("Fertig", "Done")}
+                small { class: "grow numbers", role: "status", {count.unwrap_or_default()} }
+                if movable {
+                    button { class: "primary", r#type: "button", onclick: move |_| arranging.set(false),
+                        {l.t("Reihenfolge fertig", "Finish arranging")}
+                    }
                 }
-            }
-            small { class: "grow numbers", role: "status", {count.unwrap_or_default()} }
-            if movable {
-                button { class: "primary", r#type: "button", onclick: move |_| arranging.set(false),
-                    {l.t("Reihenfolge fertig", "Finish arranging")}
-                }
-            }
-            Popover {
-                title: l.t("Sortieren nach", "Sort by"),
-                icon: Icon::Sort,
-                text: arrangement.short(l),
-                open: sorting,
-                div {
-                    for option in Arrangement::ALL {
-                        Choice {
-                            key: "{option:?}",
-                            chosen: option == arrangement,
-                            onclick: move |()| {
+                Popover {
+                    class: "start",
+                    title: l.t("Sortieren nach", "Sort by"),
+                    icon: Icon::Sort,
+                    text: arrangement.short(l),
+                    open: sorting,
+                    div {
+                        for option in Arrangement::ALL {
+                            Choice {
+                                key: "{option:?}",
+                                chosen: option == arrangement,
+                                onclick: move |()| {
+                                    sorting.set(false);
+                                    if option == arrangement {
+                                        return;
+                                    }
+                                    state.arrangement.set(option);
+                                    ui.say_with_undo(
+                                        l.t("Sortierung geändert", "Order changed"),
+                                        Callback::new(move |()| state.arrangement.set(arrangement)),
+                                    );
+                                },
+                                {arrangement_name(option, l)}
+                            }
+                        }
+                    }
+                    if sort == Sort::Custom {
+                        button {
+                            r#type: "button",
+                            disabled: filtered,
+                            "aria-pressed": arranging(),
+                            onclick: move |_| {
+                                arranging.toggle();
                                 sorting.set(false);
-                                if option == arrangement {
-                                    return;
-                                }
-                                state.arrangement.set(option);
-                                ui.say_with_undo(
-                                    l.t("Sortierung geändert", "Order changed"),
-                                    Callback::new(move |()| state.arrangement.set(arrangement)),
-                                );
                             },
-                            {arrangement_name(option, l)}
+                            if arranging() {
+                                {l.t("Reihenfolge fertig", "Finish arranging")}
+                            } else {
+                                {l.t("Reihenfolge ändern", "Change the order")}
+                            }
                         }
-                    }
-                }
-                if sort == Sort::Custom {
-                    button {
-                        r#type: "button",
-                        disabled: filtered,
-                        "aria-pressed": arranging(),
-                        onclick: move |_| {
-                            arranging.toggle();
-                            sorting.set(false);
-                        },
-                        if arranging() {
-                            {l.t("Reihenfolge fertig", "Finish arranging")}
-                        } else {
-                            {l.t("Reihenfolge ändern", "Change the order")}
-                        }
-                    }
-                    if filtered {
-                        p { class: "note",
-                            {l.t("Entferne zuerst Suche und Filter.", "Clear search and filters first.")}
+                        if filtered {
+                            p { class: "note",
+                                {l.t("Entferne zuerst Suche und Filter.", "Clear search and filters first.")}
+                            }
                         }
                     }
                 }
             }
-        }
-        SearchField {
-            label: l.t("Playlist suchen", "Search playlists"),
-            value: query,
-            oninput: move |text| state.query.set(text),
-            for owner in owners.iter().copied() {
-                Chip {
-                    key: "{owner:?}",
-                    text: ownership(owner, l),
-                    remove: l.t("Filter entfernen", "Remove filter"),
-                    onremove: move |()| state.owners.write().retain(|o| *o != owner),
+            SearchField {
+                label: l.t("Playlist suchen", "Search playlists"),
+                value: query,
+                oninput: move |text| state.query.set(text),
+                for owner in owners.iter().copied() {
+                    Chip {
+                        key: "{owner:?}",
+                        text: ownership(owner, l),
+                        remove: l.t("Filter entfernen", "Remove filter"),
+                        onremove: move |()| state.owners.write().retain(|o| *o != owner),
+                    }
                 }
             }
         }

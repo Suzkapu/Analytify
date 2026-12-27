@@ -1,6 +1,6 @@
 use super::StatsState;
-use crate::{GenreShare, GenreShares, genre_shares};
-use analytify_core::{Artist, Date, Period, Ranking, matches};
+use crate::{GenreShare, GenreShares, genre_shares, genres::earlier_shares};
+use analytify_core::{Date, Period, matches};
 use analytify_ui::{Cover, Icon, LoadState, Notice, Symbol, use_load, use_ui};
 use dioxus::prelude::*;
 
@@ -64,7 +64,9 @@ pub fn GenreView(period: Period, current: Date, earlier: Option<Date>) -> Elemen
             };
         }
     };
-    let old = before.as_ref().filter(|r| now.comparable(r)).map(shares_of);
+    let old = before
+        .as_ref()
+        .and_then(|before| earlier_shares(now, before));
     let past = |name: &Option<String>| {
         old.as_ref()
             .map(|old| old.iter().find(|s| s.name == *name).cloned())
@@ -100,6 +102,14 @@ pub fn GenreView(period: Period, current: Date, earlier: Option<Date>) -> Elemen
                 "Anteil an deinen Top-Artists. Jeder Artist zählt einmal und verteilt sich auf seine Genres.",
                 "Share of your top artists. Every artist counts once and is split across their genres.",
             )}
+        }
+        if before.is_some() && old.is_none() {
+            p { class: "note", role: "status",
+                {l.t(
+                    "Mit dem früheren Tag geht hier kein Vergleich, zum Beispiel weil seine Genres nicht gespeichert wurden.",
+                    "The earlier day can’t be compared here, for example because its genres were not saved.",
+                )}
+            }
         }
         if visible.is_empty() {
             Notice { title: l.t("Kein Genre passt zur Suche", "No genre matches"),
@@ -140,13 +150,6 @@ pub fn GenreView(period: Period, current: Date, earlier: Option<Date>) -> Elemen
                 }
             }
         }
-    }
-}
-
-fn shares_of(ranking: &Ranking<Artist>) -> Vec<GenreShare> {
-    match genre_shares(ranking) {
-        GenreShares::Complete(shares) => shares,
-        _ => Vec::new(),
     }
 }
 

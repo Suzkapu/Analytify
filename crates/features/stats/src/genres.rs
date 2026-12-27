@@ -77,6 +77,18 @@ pub fn genre_shares(ranking: &Ranking<Artist>) -> GenreShares {
     GenreShares::Complete(shares)
 }
 
+/// The shares of an earlier day, or `None` if they can't be compared with `now`.
+pub fn earlier_shares(now: &Ranking<Artist>, before: &Ranking<Artist>) -> Option<Vec<GenreShare>> {
+    if !now.comparable(before) {
+        return None;
+    }
+    match genre_shares(before) {
+        GenreShares::Complete(shares) => Some(shares),
+        GenreShares::Empty => Some(Vec::new()),
+        GenreShares::Incomplete { .. } => None,
+    }
+}
+
 /// Gives the points lost by rounding down to the largest remainders.
 fn round_to_hundred(shares: &mut [GenreShare]) {
     let rest = |s: &GenreShare| s.exact * 100.0 - f64::from(s.percent);
@@ -145,6 +157,19 @@ mod tests {
         let result = genre_shares(&ranking(&[("a", Some(&["Pop"])), ("b", None)]));
         assert_eq!(result, GenreShares::Incomplete { missing: 1 });
         assert_eq!(genre_shares(&ranking(&[])), GenreShares::Empty);
+    }
+
+    /// Otherwise every genre would look new next to a day that was saved without genres.
+    #[test]
+    fn an_earlier_day_without_all_genres_is_not_compared() {
+        let now = ranking(&[("a", Some(&["Pop"]))]);
+        assert_eq!(earlier_shares(&now, &ranking(&[("a", None)])), None);
+        assert_eq!(earlier_shares(&now, &ranking(&[])), Some(vec![]));
+        let before = earlier_shares(&now, &ranking(&[("b", Some(&["Jazz"]))])).unwrap();
+        assert_eq!(before[0].name.as_deref(), Some("Jazz"));
+        let mut other = ranking(&[("a", Some(&["Pop"]))]);
+        other.period = Period::OneYear;
+        assert_eq!(earlier_shares(&now, &other), None);
     }
 
     #[test]
