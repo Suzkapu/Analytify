@@ -65,7 +65,7 @@ Choose another title to replace the details. Choose the active title again, clos
 
 ### Genres
 
-Planned after 0.1.0. Show the Genres tab once a permitted source returns usable tags. Until then offer Songs and Artists.
+Show the Genres tab for every source that returns genres with its top artists. Spotify does, but no longer documents the field. If it is missing, say that the genres are incomplete. Days saved without genres, such as those from the previous app, can't be compared.
 
 Show each genre's rank, bar and percentage. Expand to see the contributing artists and past values. Use the largest share across both dates as the common bar maximum. Mark the earlier value with a tick and a shaded segment. Show both dated values on hover, keyboard focus or tap and in a text alternative. Distinguish an unavailable snapshot from an absent genre in a complete one.
 

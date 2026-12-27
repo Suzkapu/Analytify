@@ -71,7 +71,9 @@ pub struct Capabilities {
     pub copies: bool,
     /// Rankings from earlier days exist and may be compared.
     pub saved_rankings: bool,
-    /// Derived numbers such as genre shares or playlist analysis are allowed.
+    /// Top artists come with their genres, and shares of them may be shown.
+    pub genres: bool,
+    /// Other derived numbers such as playlist analysis are allowed.
     pub analysis: bool,
     /// Friends, sharing, group comparison and administration.
     pub online: bool,

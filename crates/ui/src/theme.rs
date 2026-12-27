@@ -126,12 +126,31 @@ pub struct Theme {
     light: bool,
     /// How much glass covers what is behind it, in percent.
     cover: u8,
+    /// How much a card covers with full glass.
+    full_veil: f32,
 }
 
 const AAA: f32 = 7.0;
 
 /// How much a card covers what is behind it.
 const VEIL: f32 = 0.7;
+
+/// The same for full glass, as far as titles stay readable with a dot behind them. Ash has the least
+/// room for that, and on a light page white can't get any whiter.
+const fn full_veil(background: Background) -> f32 {
+    match background {
+        Background::Light => 0.62,
+        Background::Ash => VEIL,
+        Background::Dark | Background::Onyx => 0.56,
+    }
+}
+
+/// How much of its own grey full glass has. It is clear, so its shade keeps text readable.
+const FULL_COVER: f32 = 0.35;
+const FULL_MENU_COVER: f32 = 0.5;
+
+/// How strongly full glass shades what is behind a bar. Menus have quieter text and need more.
+const BAR_SHADE: f32 = 0.62;
 
 /// How pure dark accents are at least.
 const PURE: f32 = 0.86;
@@ -195,6 +214,7 @@ impl Theme {
             on_fill: Rgb::hex(0x0a0a0a),
             dot: if light { mark } else { seed.strong(0.7) },
             light,
+            full_veil: full_veil(background),
             // On white and on a middle grey it has to cover more, so that its text stays readable.
             cover: match background {
                 Background::Light => 86,
@@ -202,6 +222,29 @@ impl Theme {
                 Background::Dark | Background::Onyx => 74,
             },
         }
+    }
+
+    /// What full glass with this much grey and shade looks like over something else.
+    fn full_glass(&self, behind: Rgb, cover: f32, shade: f32) -> Rgb {
+        let toward = Rgb::hex(if self.light { 0xffffff } else { 0x000000 });
+        behind.mix(toward, shade).mix(self.raised, cover)
+    }
+
+    /// The least shade that keeps quiet text and links in a menu readable over white and black.
+    fn menu_shade(&self) -> f32 {
+        let readable = |shade: &f32| {
+            [0xffffff, 0x000000]
+                .map(Rgb::hex)
+                .into_iter()
+                .all(|behind| {
+                    let glass = self.full_glass(behind, FULL_MENU_COVER, *shade);
+                    [self.quiet, self.accent]
+                        .iter()
+                        .all(|c| c.contrast(glass) >= AAA)
+                })
+        };
+        let mut steps = (80..100).map(|step| step as f32 / 100.0);
+        steps.find(readable).unwrap_or(1.0)
     }
 
     /// The colours of the animation while the app loads, as CSS variables: page, logo, its bright
@@ -270,10 +313,28 @@ impl Theme {
             let _ = write!(out, "--{name}:{};", color.css());
         }
         let _ = write!(out, "--cover:{}%;", self.cover);
+        let toward = if self.light { "255 255 255" } else { "0 0 0" };
+        let _ = write!(
+            out,
+            "--full-cover:{}%;--full-menu-cover:{}%;--full-shade:rgb({toward}/{BAR_SHADE});--full-menu-shade:rgb({toward}/{});",
+            FULL_COVER * 100.0,
+            FULL_MENU_COVER * 100.0,
+            self.menu_shade()
+        );
+        out += if self.light {
+            "--full-rim:rgb(255 255 255),rgb(0 0 0/.3) 30%,rgb(0 0 0/.12) 65%,rgb(255 255 255/.95);--full-shine:rgb(255 255 255/.95);--full-lift:1;"
+        } else {
+            "--full-rim:rgb(255 255 255/.85),rgb(255 255 255/.2) 30%,rgb(255 255 255/.1) 65%,rgb(255 255 255/.6);--full-shine:rgb(255 255 255/.3);--full-lift:1.9;"
+        };
         // Cards let the dots behind them through and still have the colour of their role.
-        for (name, color) in [("veil-lit", self.raised), ("veil", self.surface)] {
-            let [r, g, b] = color.through(self.page, VEIL).0;
-            let _ = write!(out, "--{name}:rgb({r} {g} {b}/{VEIL});");
+        for (name, color, veil) in [
+            ("veil-lit", self.raised, VEIL),
+            ("veil", self.surface, VEIL),
+            ("full-veil-lit", self.raised, self.full_veil),
+            ("full-veil", self.surface, self.full_veil),
+        ] {
+            let [r, g, b] = color.through(self.page, veil).0;
+            let _ = write!(out, "--{name}:rgb({r} {g} {b}/{veil});");
         }
         out
     }
@@ -414,8 +475,13 @@ mod tests {
     fn a_veil_keeps_the_colour_of_the_card() {
         for background in Background::ALL {
             let t = Theme::new(Palette::Spotify, background);
-            for role in [t.surface, t.raised] {
-                let shown = t.page.mix(role.through(t.page, VEIL), VEIL);
+            for (role, veil) in [
+                (t.surface, VEIL),
+                (t.raised, VEIL),
+                (t.surface, full_veil(background)),
+                (t.raised, full_veil(background)),
+            ] {
+                let shown = t.page.mix(role.through(t.page, veil), veil);
                 let off = shown.0.iter().zip(role.0).map(|(a, b)| (a - b).abs());
                 // White is the end of the scale, so a card on the light page stays a little darker.
                 assert!(off.fold(0.0, f32::max) <= 5.0, "{background:?} {shown:?}");
@@ -437,6 +503,37 @@ mod tests {
                 css.contains(&format!("--cover:{cover}%;")),
                 "{background:?}"
             );
+        }
+    }
+
+    #[test]
+    fn cards_let_more_through_with_full_glass_where_text_allows_it() {
+        assert_eq!(full_veil(Background::Ash), VEIL);
+        for background in [Background::Light, Background::Dark, Background::Onyx] {
+            assert!(full_veil(background) < VEIL, "{background:?}");
+        }
+    }
+
+    /// Full glass covers little, so its shade alone has to keep text readable, whatever lies behind.
+    #[test]
+    fn text_on_full_glass_is_readable_over_white_and_black() {
+        for palette in Palette::ALL {
+            for background in Background::ALL {
+                let t = Theme::new(palette, background);
+                for behind in [Rgb::hex(0xffffff), Rgb::hex(0x000000)] {
+                    let bar = t.text.contrast(t.full_glass(behind, FULL_COVER, BAR_SHADE));
+                    assert!(bar >= AAA, "{palette:?} {background:?} bar: {bar:.2}");
+                    for color in [t.quiet, t.accent] {
+                        let menu =
+                            color.contrast(t.full_glass(behind, FULL_MENU_COVER, t.menu_shade()));
+                        assert!(menu >= AAA, "{palette:?} {background:?} menu: {menu:.2}");
+                    }
+                    assert!(
+                        t.menu_shade() < 1.0,
+                        "{palette:?} {background:?}: no glass left"
+                    );
+                }
+            }
         }
     }
 
@@ -518,9 +615,11 @@ mod tests {
             for background in Background::ALL {
                 let t = Theme::new(palette, background);
                 for role in [t.surface, t.raised] {
-                    let behind = t.dot.mix(role.through(t.page, VEIL), VEIL);
-                    let ratio = t.text.contrast(behind);
-                    assert!(ratio >= 4.5, "{palette:?} {background:?}: {ratio:.2}");
+                    for veil in [VEIL, full_veil(background)] {
+                        let behind = t.dot.mix(role.through(t.page, veil), veil);
+                        let ratio = t.text.contrast(behind);
+                        assert!(ratio >= 4.5, "{palette:?} {background:?}: {ratio:.2}");
+                    }
                 }
             }
         }
