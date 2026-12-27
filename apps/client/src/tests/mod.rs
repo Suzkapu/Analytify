@@ -504,6 +504,19 @@ fn the_libraries_and_their_licences_are_one_tap_from_legal() {
 
 // Around the page
 
+/// The library otherwise waits for the next picture and only then changes the page, which delays every
+/// click by a picture.
+#[test]
+fn an_installed_app_changes_the_page_at_once() {
+    for on_android in [false, true] {
+        let page = crate::installed::page(&Preferences::default(), on_android);
+        // The library makes its part of the page after this and before everything is loaded.
+        let switch = r#"addEventListener("load", () => (window.interpreter.headless = true));"#;
+        assert_eq!(page.matches(switch).count(), 1);
+    }
+    assert!(!include_str!("../../index.html").contains("interpreter"));
+}
+
 #[test]
 fn installed_apps_play_the_strike_to_its_end() {
     let page = crate::installed::page(&Preferences::default(), false);

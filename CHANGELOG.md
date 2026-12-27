@@ -4,6 +4,8 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 27 December 2026
 
+- The Linux app moves as smoothly as the screen allows, also with NVIDIA graphics. Before it stopped at about 60 pictures a second.
+- The installed apps show a new page a little sooner after a click.
 - The glass effect has a stronger level. “Full” is much clearer now, and the look from before is called “Soft” and is the default. “Off” also makes cards solid.
 - Genres are back in Stats, also with your own Spotify account. They show how your top artists spread across genres.
 - On a computer the choices and the search above Stats and Playlists share one row, so the music starts higher.
