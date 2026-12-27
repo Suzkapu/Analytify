@@ -1,4 +1,4 @@
-.brand { padding: calc(1rem + env(safe-area-inset-top)) 1rem .25rem; text-align: center; color: var(--accent); }
+.brand { padding: calc(1rem + env(safe-area-inset-top)) 1rem .25rem; text-align: center; color: var(--mark); }
 .sample-note { max-width: none; padding: .1rem 1rem .5rem; text-align: center; font-size: .875em; color: var(--quiet); }
 .brand a { color: inherit; text-decoration: none; }
 .sample-note a { white-space: nowrap; }

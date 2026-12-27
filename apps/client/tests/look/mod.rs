@@ -1,4 +1,6 @@
 //! The material of bars and controls, measured in Chrome against the design sketches.
+mod colours;
+
 use crate::support::Browser;
 use serde_json::json;
 
@@ -311,16 +313,6 @@ fn dots_shine_through_cards_and_lists() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
-fn main_text_is_readable_even_with_a_dot_behind_it() {
-    let mut page = sample(PHONE);
-    page.js("document.querySelectorAll('.dots i').forEach(e=>e.style.visibility='hidden');
-        document.querySelector('.dots').style.background='var(--dot)';
-        document.querySelector('.dots').style.opacity=getComputedStyle(document.querySelector('.dots .near i')).opacity");
-    page.contrast(".ranking .item:nth-child(2) .entry strong");
-}
-
-#[test]
-#[ignore = "requires Chrome and a release web build"]
 fn one_choice_in_a_menu_ends_with_a_check() {
     let mut page = sample(PHONE);
     page.click("Playlists");
@@ -475,7 +467,7 @@ fn the_start_already_has_the_chosen_colours() {
     let still = choose(&mut page, json!({"palette":"Iris","less_motion":true}));
     assert_eq!(
         still,
-        json!(["rgb(28, 28, 28)", "rgb(204, 173, 255)", "#1c1c1c", false, 0])
+        json!(["rgb(28, 28, 28)", "rgb(194, 125, 255)", "#1c1c1c", false, 0])
     );
 
     // With "follow the system" the page itself finds out what the system uses.
