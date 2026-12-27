@@ -38,7 +38,16 @@
   .tiles .item.first > .cover, .tiles .item.first > .cover:not(.round) { width: 4.75rem; }
   .choices > * { flex: 1 1 6.6rem; min-width: 0; }
   .choices > .anchor { flex-basis: 5.8rem; }
+  /* The words need the room of the pictures, so that all three stay on one line. */
+  .choices > .anchor > button:not(.dropdown) > .icon, .choices > button:not(.plain) > .icon { display: none; }
+  .choices .dropdown { gap: .3rem; }
   .choices > .anchor > button { width: 100%; }
   .choices > .anchor:only-child { flex: none; }
-  .choices button { padding-inline: .6rem; }
+  .choices button { padding-inline: .5rem; }
+}
+/* Each choice is as wide as its words. Larger text lets them wrap instead. */
+@media (min-width: 20rem) and (max-width: 34rem) {
+  .choices { display: grid; grid-template-columns: repeat(3, auto); }
+  .choices > .plain { grid-column: 1/-1; }
+  .choices > .anchor:only-child { justify-self: start; }
 }

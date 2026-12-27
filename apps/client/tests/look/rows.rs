@@ -78,3 +78,35 @@ fn the_menus_above_playlists_stay_in_a_narrow_window() {
         page.wait("!document.querySelector('.library-bar .popover')");
     }
 }
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_choices_of_stats_stay_on_one_line_on_a_phone() {
+    let mut page = sample(PHONE);
+    for language in ["De", "En"] {
+        page.js(&format!(
+            "window.before=true;localStorage.setItem('analytify.preferences',JSON.stringify({{language:{language:?}}}))"
+        ));
+        page.reload();
+        page.wait("!window.before && !!document.querySelector('.ranking .entry strong')");
+        for comparing in [false, true] {
+            if comparing {
+                page.js("document.querySelector('.choices > button').click()");
+                page.wait("document.querySelectorAll('.choices > .anchor').length===3");
+            }
+            // The bar for scrolling takes 15 pixels here, on a phone it takes none. The font on
+            // GitHub is wider than those of phones, so narrower ones are not measured.
+            for width in [417, 445] {
+                page.resize(width, 874);
+                // Ending the comparison has a line of its own.
+                let row = controls(&mut page, ".choices > *:nth-child(-n+3)");
+                let place = format!("{language}, comparing {comparing}, width {width}: {row:?}");
+                assert_eq!(row.len(), 3, "{place}");
+                for [_, top, _, bottom] in &row {
+                    assert_eq!(*top, row[0][1], "{place}");
+                    assert!(bottom - top < 50.0, "{place}");
+                }
+            }
+        }
+    }
+}
