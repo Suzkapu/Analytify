@@ -63,3 +63,4 @@ for start in 1 2; do
   wait "$app" 2> /dev/null || true
 done
 expect "After two failed starts" processor
+expect "The start after that" processor

@@ -9,12 +9,16 @@
 //! shown. After two starts that never got there, this version draws without the graphics card.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The mark of a start that has not shown a page yet: the version and the number of such starts.
 const MARK: &str = "graphics-start";
 
 /// How many starts in a row may fail. A single one can also be a computer that was switched off.
 const TRIES: u32 = 2;
+
+/// Whether this start draws with the graphics card. Only then its page says anything about the card.
+static ON_CARD: AtomicBool = AtomicBool::new(false);
 
 /// Whether to draw with the graphics card. `None` leaves everything as the libraries want it.
 fn choose(wayland: bool, switch: Option<&str>, failed: u32) -> Option<bool> {
@@ -65,11 +69,16 @@ pub fn prepare() -> bool {
     // the driver of NVIDIA announce pictures in the old way.
     set("WEBKIT_FORCE_DMABUF_RENDERER", "1");
     set("__NV_DISABLE_EXPLICIT_SYNC", "1");
+    ON_CARD.store(true, Ordering::Relaxed);
     true
 }
 
-/// The page has shown, so this way of drawing works here.
+/// The page has shown. If the graphics card drew it, that works here. The mark of earlier failures stays
+/// after a start without the card, otherwise the next one would fail again.
 pub fn works() {
+    if !ON_CARD.load(Ordering::Relaxed) {
+        return;
+    }
     if let Some(mark) = mark() {
         let _ = std::fs::remove_file(mark);
     }
