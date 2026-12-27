@@ -52,3 +52,42 @@
 }
 /* Only the first letters would fit. Screen readers still get the names, everyone else the menu. */
 @media (max-width: 15em) { .bottom .destination span:not(.badge) { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } }
+
+/* The window of the Linux app has no title bar. Its buttons stand at the end of the bar. */
+.window-buttons { display: flex; align-items: center; gap: .15rem; }
+.window-buttons button { flex: none; width: 2.1rem; min-height: 2.1rem; padding: 0; border-color: transparent; border-radius: 50%; background: none; color: var(--quiet); }
+.window-buttons .icon { width: 1.05rem; height: 1.05rem; }
+@media (hover: hover) { .window-buttons button:not(:disabled):hover { border-color: transparent; background: var(--raised); color: var(--text); } }
+.top-end:has(.window-buttons) { align-items: center; gap: .6rem; }
+/* A page without the bar has them in its corner. They stay readable above text that scrolls by. */
+.window-corner { position: fixed; z-index: 31; top: .5rem; right: .5rem; border-radius: 1.4rem; background: color-mix(in srgb, var(--page) 80%, transparent); }
+.window-edges { position: fixed; z-index: 70; inset: 0; border: 1px solid var(--divider); pointer-events: none; }
+.window-edges i { position: absolute; pointer-events: auto; }
+/* The bar for scrolling lies under the right edge. It makes way there, otherwise the page would jump. */
+html:has(.window-edges) { scrollbar-gutter: stable; }
+html:has([data-window$=e]:hover) { overflow: hidden; }
+.window-edges :is([data-window=n], [data-window=s]) { inset-inline: 0; height: 5px; cursor: ns-resize; }
+.window-edges :is([data-window=e], [data-window=w]) { inset-block: 0; width: 5px; cursor: ew-resize; }
+.window-edges :is([data-window=ne], [data-window=se], [data-window=sw], [data-window=nw]) { width: 12px; height: 12px; }
+.window-edges [data-window^=n] { top: 0; }
+.window-edges [data-window^=s] { bottom: 0; }
+.window-edges [data-window$=e] { right: 0; }
+.window-edges [data-window$=w] { left: 0; }
+.window-edges :is([data-window=ne], [data-window=sw]) { cursor: nesw-resize; }
+.window-edges :is([data-window=se], [data-window=nw]) { cursor: nwse-resize; }
+@media (max-width: 67.49rem) {
+  .top:has(.window-buttons) { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+/* Just above the width of a phone the names of the pages need the room. */
+@media (min-width: 67.5rem) and (max-width: 77rem) {
+  .top:has(.window-buttons) { grid-template-columns: 7.5rem 1fr auto; justify-items: center; gap: .5rem; padding-inline: 1.1rem .6rem; }
+  .top:has(.window-buttons) .wordmark { width: 7.5rem; }
+  .top:has(.window-buttons) .tabs { gap: 0; }
+  .top:has(.window-buttons) .tabs .destination { padding-inline: .6rem; }
+  .top:has(.window-buttons) .top-end { gap: .25rem; }
+  .app.text-larger .top:has(.window-buttons) { grid-template-columns: 5.5rem minmax(0, 1fr) auto; }
+  .app.text-larger .top:has(.window-buttons) .wordmark { width: 5.5rem; }
+  .app.text-larger .top:has(.window-buttons) .tabs .destination { padding-inline: .35rem; }
+}
+/* The menu has the settings too. */
+@media (max-width: 24rem) { .top-end:has(.window-buttons) > .button { display: none; } }
