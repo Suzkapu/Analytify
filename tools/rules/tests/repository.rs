@@ -32,6 +32,27 @@ fn the_quality_gate_waits_for_every_check() {
     assert_eq!(jobs_missing_from_gate(&text, "gate"), Vec::<String>::new());
 }
 
+/// Storage has so many rules that one job reaches its time limit.
+#[test]
+fn a_package_split_into_parts_misses_none_of_them() {
+    let text = fs::read_to_string(workflows().join("quality.yml")).unwrap();
+    assert!(text.contains(r#"--shard "$PART""#));
+    let mut parts: Vec<_> = text
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("- { package: analytify-storage, part: ")
+        })
+        .map(|part| part.trim_end_matches(" }"))
+        .collect();
+    parts.sort_unstable();
+    let all: Vec<_> = (0..parts.len())
+        .map(|part| format!("{part}/{}", parts.len()))
+        .collect();
+    assert!(parts.len() > 1);
+    assert_eq!(parts, all);
+}
+
 #[test]
 fn the_website_waits_for_every_check() {
     let text = fs::read_to_string(workflows().join("deploy.yml")).unwrap();
