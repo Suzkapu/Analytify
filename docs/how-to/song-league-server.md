@@ -1,6 +1,6 @@
 # Run the server of the Song League
 
-It lets friends in by link and receives the plays of their scrobblers and counts the points. [Architecture](../explanation/architecture.md#the-song-league-is-an-app-of-its-own) explains the rules. It is not online yet.
+It lets friends in by link and receives the plays of their scrobblers and counts the points. [Architecture](../explanation/architecture.md#the-song-league-is-an-app-of-its-own) explains the rules. It has been running on the server of the website since 27 December 2026.
 
 ## Settings
 
@@ -23,9 +23,9 @@ Then start the app with `dx serve --web --package analytify-song-league`. It pas
 
 `link` prints an invitation for the owner. Run it while the server is stopped, because only one program may open the file. If the owner loses their device, the same command lets them in again.
 
-## Before it goes online
+## Install or update it
 
-The workflow **Song League** installs the server and the app next to the website, or updates them. It has not run yet.
+The workflow **Song League** installs the server and the app next to the website, or updates them. Do not start it while the website is being published, because both use the same server.
 
 1. Point the new address at the server of the website.
 2. Start the workflow on `main` with the address. It adds HTTPS with the Certbot of the server. If the address leads elsewhere, nothing changes. If a new version does not answer, the one before comes back.

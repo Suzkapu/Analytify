@@ -22,7 +22,7 @@ The website and all apps are one project. They share everything except the small
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
 | App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). | everything except the server and Spotify |
 | Server | `apps/server` (planned) | Collects while the app is closed. | Core, Data, Source |
-| Server | `apps/song-league-server` | Lets friends into the Song League, receives their plays and counts the points. Not online yet. | Core, Data, Source |
+| Server | `apps/song-league-server` | Lets friends into the Song League, receives their plays and counts the points. | Core, Data, Source |
 | Tool | `tools/*` | Checks the repository and never ships. | nothing |
 
 `cargo test` checks these rules in `tools/structure`, together with the approved libraries and a limit of 800 lines per file. A pull request that breaks one fails. The few exceptions and their reasons are listed there.
