@@ -32,6 +32,27 @@ fn the_quality_gate_waits_for_every_check() {
     assert_eq!(jobs_missing_from_gate(&text, "gate"), Vec::<String>::new());
 }
 
+/// Builds of a commit that nobody needs any more would keep the newest one waiting. The tests of
+/// `checks.yml` run to the end for every push.
+#[test]
+fn a_new_push_stops_older_builds_except_where_releases_come_from() {
+    let start = |file: &str| {
+        let text = fs::read_to_string(workflows().join(file)).unwrap();
+        text.split_once("\njobs:\n").unwrap().0.to_owned()
+    };
+    // The run number is different every time, so nothing on these two branches is ever stopped.
+    let releases =
+        r#"contains(fromJSON('["main", "development"]'), github.ref_name) && github.run_id"#;
+    // Other workflows call Quality, and the name keeps it apart from them.
+    for (file, name) in [("quality.yml", "quality"), ("packages.yml", "packages")] {
+        let expected = format!(
+            "\nconcurrency:\n  group: {name}-${{{{ {releases} || github.ref }}}}\n  cancel-in-progress: true\n"
+        );
+        assert!(start(file).contains(&expected), "{file}");
+    }
+    assert!(!start("checks.yml").contains("concurrency:"));
+}
+
 /// Storage has so many rules that one job reaches its time limit.
 #[test]
 fn a_package_split_into_parts_misses_none_of_them() {
