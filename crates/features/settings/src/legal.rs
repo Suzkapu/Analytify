@@ -3,7 +3,7 @@ use analytify_ui::{Icon, Language, Link, PanelHead, Symbol, TabTitle, use_ui};
 use dioxus::prelude::*;
 
 /// Changes whenever the terms below change. The consent on a device refers to this version.
-pub const AGREEMENT_VERSION: &str = "0.2-draft";
+pub const AGREEMENT_VERSION: &str = "0.3-draft";
 
 type Question = (&'static str, &'static [&'static str]);
 
@@ -185,6 +185,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                         "Deine Einstellungen, die Client-ID und die Zustimmung zu den Bedingungen bleiben auf diesem Gerät, bis du sie löschst.",
                         "Auf der Website endet die Anmeldung bei Spotify mit dem Tab, am Computer mit der App. In der Android-App bleibt sie, bis du dich abmeldest.",
                         "Damit nicht jedes Mal alles neu geladen wird, bleibt der letzte Stand deiner Playlists, Rankings und zuletzt gehörten Songs auf diesem Gerät, auch wenn du den Tab oder die App schließt. Ein neuer Stand ersetzt den alten. Alles davon wird gelöscht, wenn du dich abmeldest. Melde dich auf einem gemeinsam genutzten Gerät deshalb immer ab.",
+                        "Schaltest du Sync oder die automatische Erfassung ein, bleiben deine Rankings und Plays über die Zeit auf diesem Gerät gespeichert, auch nach dem Abmelden. Du löschst sie unter „Datenschutz & Daten“.",
                         "Der Browser hebt die Dateien der Website auf, damit sie ohne Verbindung aufgeht. Deine Musikdaten sind bei diesen Dateien nicht dabei. Die Dateien verschwinden, wenn du im Browser die Daten dieser Website löschst.",
                         "Beim Laden der Website sieht der Server deine IP-Adresse, wie bei jeder Website. Was davon protokolliert wird, muss der Betreiber hier noch angeben.",
                     ],
@@ -199,7 +200,11 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "Was ändert sich mit einer Onlinefunktion?",
                     &[
-                        "Sync, automatische Erfassung, Freunde, Freigaben und Benachrichtigungen gibt es noch nicht. Jede davon wird später einzeln gefragt und bleibt bis dahin aus.",
+                        "Sync und automatische Erfassung sind aus, bis du sie einzeln einschaltest. Beide speichern deine Rankings, deine Plays und deine Spotify-ID auf dem Analytify-Server. Nur deine eigenen angemeldeten Geräte bekommen sie.",
+                        "Für die Erfassung gibst du dem Server bei Spotify eine eigene Erlaubnis, deine Top Songs, Top Artists und zuletzt gehörten Songs zu lesen. Er fragt damit jede Stunde nach. Er löscht sie, wenn du die Erfassung ausschaltest.",
+                        "Daten aus dem früheren Analytify, die zu deiner Spotify-ID gehören, liegen auf dem Server bereit und kommen dazu, sobald du etwas davon einschaltest.",
+                        "Ausschalten löscht nichts. Unter „Sync & Erfassung“ kannst du alles löschen, was online gespeichert ist. Tägliche Sicherungen davon werden nach einer Woche ersetzt.",
+                        "Freunde, Freigaben und Benachrichtigungen gibt es noch nicht. Jede davon wird später einzeln gefragt und bleibt bis dahin aus.",
                     ],
                 ),
                 (
@@ -241,6 +246,7 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                         "Your settings, the client ID and your acceptance of the terms stay on this device until you delete them.",
                         "On the website the Spotify sign-in ends with the tab, on a computer with the app. In the Android app it stays until you sign out.",
                         "So that not everything loads again each time, the latest state of your playlists, rankings and recently played songs stays on this device, also after you close the tab or the app. A new state replaces the old one. All of it is deleted when you sign out, so always sign out on a shared device.",
+                        "If you turn on sync or automatic collection, your rankings and plays over time stay saved on this device, also after you sign out. You delete them under “Privacy & data”.",
                         "The browser keeps the files of the website, so that it opens without a connection. Your music data is not among these files. The files are gone once you delete this website’s data in the browser.",
                         "The server sees your IP address when the website loads, as with any website. The operator still has to state here what is logged.",
                     ],
@@ -255,7 +261,11 @@ fn topics(l: Language) -> (&'static [Question], &'static [Question]) {
                 (
                     "What changes if I turn on an online feature?",
                     &[
-                        "Sync, automatic collection, friends, sharing and notifications don’t exist yet. Each will ask separately later and stays off until then.",
+                        "Sync and automatic collection are off until you turn on each of them. Both save your rankings, your plays and your Spotify ID on the Analytify server. Only your own signed-in devices receive them.",
+                        "For collection you give the server a permission of its own at Spotify to read your top songs, top artists and recently played songs. It asks with it every hour. It deletes the permission when you turn collection off.",
+                        "Data from the earlier Analytify that belongs to your Spotify ID is ready on the server and is added once you turn on either of them.",
+                        "Turning something off deletes nothing. Under “Sync & automatic collection” you can delete everything that is saved online. Daily backups of it are replaced after a week.",
+                        "Friends, sharing and notifications don’t exist yet. Each will ask separately later and stays off until then.",
                     ],
                 ),
                 (

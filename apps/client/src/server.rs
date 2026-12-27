@@ -51,6 +51,7 @@ fn understood(status: u16, body: String) -> Result<String, Fault> {
         "reconnect" => Fault::Reconnect,
         "denied" => Fault::Denied,
         "other-account" => Fault::OtherAccount,
+        "full" => Fault::Full,
         _ => Fault::TryLater,
     })
 }
@@ -149,6 +150,7 @@ mod tests {
         assert_eq!(error(403, "reconnect"), Err(Fault::Reconnect));
         assert_eq!(error(403, "denied"), Err(Fault::Denied));
         assert_eq!(error(403, "other-account"), Err(Fault::OtherAccount));
+        assert_eq!(error(507, "full"), Err(Fault::Full));
         assert_eq!(error(503, "try-later"), Err(Fault::TryLater));
         assert_eq!(error(503, "from the future"), Err(Fault::TryLater));
         assert_eq!(understood(200, "{}".into()), Ok("{}".into()));

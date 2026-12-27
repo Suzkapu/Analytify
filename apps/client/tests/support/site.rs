@@ -2,11 +2,11 @@
 //! like on the real server so do files that are gone.
 use std::{
     fs,
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
     path::Path,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicU8, Ordering},
     },
     thread,
@@ -40,11 +40,18 @@ pub enum Release {
 pub struct Site {
     pub origin: String,
     release: Arc<AtomicU8>,
+    /// Where requests under `/api/` go. Without it they get the app itself, like every address.
+    server: Arc<Mutex<Option<String>>>,
 }
 
 impl Site {
     pub fn publish(&self, release: Release) {
         self.release.store(release as u8, Ordering::SeqCst);
+    }
+
+    /// Puts the server for sync and collecting behind the website, as nginx does.
+    pub fn add_server(&self, address: Option<String>) {
+        *self.server.lock().unwrap() = address;
     }
 
     /// The name of the computer that answers.
@@ -63,6 +70,7 @@ pub fn website() -> Site {
         Ok(origin) => Site {
             origin,
             release: Arc::default(),
+            server: Arc::default(),
         },
         Err(_) => serve(WEBSITE),
     }
@@ -80,13 +88,14 @@ pub fn serve(target: &str) -> Site {
     let site = Site {
         origin: format!("http://{}", listener.local_addr().unwrap()),
         release: Arc::default(),
+        server: Arc::default(),
     };
-    let release = site.release.clone();
+    let (release, server) = (site.release.clone(), site.server.clone());
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let (root, release) = (root.clone(), release.clone());
+            let (root, release, server) = (root.clone(), release.clone(), server.clone());
             // Chrome also opens connections that it doesn't use yet. They must not hold up others.
-            thread::spawn(move || respond(stream, &root, &release));
+            thread::spawn(move || respond(stream, &root, &release, &server));
         }
     });
     site
@@ -97,7 +106,12 @@ self.addEventListener("install", e => e.waitUntil(caches.open("ngsw:/:db").then(
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => { if (e.request.mode === "navigate") e.respondWith(caches.match("/")); });"#;
 
-fn respond(mut socket: TcpStream, root: &Path, release: &AtomicU8) -> std::io::Result<()> {
+fn respond(
+    mut socket: TcpStream,
+    root: &Path,
+    release: &AtomicU8,
+    server: &Mutex<Option<String>>,
+) -> std::io::Result<()> {
     if release.load(Ordering::SeqCst) == Release::Down as u8 {
         return Ok(());
     }
@@ -112,10 +126,32 @@ fn respond(mut socket: TcpStream, root: &Path, release: &AtomicU8) -> std::io::R
         .split('?')
         .next()
         .unwrap();
-    for header in reader.lines() {
-        if header?.is_empty() {
+    let mut head = line.clone();
+    let mut length = 0;
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header)?;
+        if header.trim().is_empty() {
             break;
         }
+        let (name, value) = header.split_once(':').unwrap();
+        match name.to_lowercase().as_str() {
+            "content-length" => length = value.trim().parse().unwrap(),
+            // Every answer ends its connection here.
+            "connection" => continue,
+            _ => {}
+        }
+        head += &header;
+    }
+    let server = server.lock().unwrap().clone();
+    if let Some(server) = server.filter(|_| path.starts_with("/api/")) {
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body)?;
+        let mut there = TcpStream::connect(server)?;
+        write!(there, "{head}Connection: close\r\n\r\n")?;
+        there.write_all(&body)?;
+        std::io::copy(&mut there, &mut socket)?;
+        return Ok(());
     }
     // The release can change between the connection and the request.
     let release = release.load(Ordering::SeqCst);
@@ -170,6 +206,7 @@ fn only_the_host_of_the_website_is_reachable() {
     let site = |origin: &str| Site {
         origin: origin.into(),
         release: Arc::default(),
+        server: Arc::default(),
     };
     assert_eq!(site("http://127.0.0.1:4711").host(), "127.0.0.1");
     assert_eq!(site("https://example.org").host(), "example.org");

@@ -5,6 +5,7 @@ mod copies;
 mod liked;
 mod look;
 mod menus;
+mod online;
 mod pages;
 mod place;
 mod privacy;

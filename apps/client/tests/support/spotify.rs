@@ -55,6 +55,7 @@ pub struct Fixtures {
     token_to_save: Value,
     profile: Value,
     songs: Value,
+    plays: Value,
     playlists: Value,
     content: Value,
     created: Value,
@@ -65,8 +66,7 @@ impl Browser {
         // Fetch.fulfillRequest takes base64. Only these invented ASCII responses are encoded.
         let mut encode = |value: Value| self.js(&format!("btoa({})", json!(value.to_string())));
         let scope = "user-top-read playlist-read-private";
-        let token =
-            |scope: &str| json!({"access_token":"sample-only","expires_in":3600,"scope":scope});
+        let token = |scope: &str| json!({"access_token":"sample-only","expires_in":3600,"scope":scope,"refresh_token":"next"});
         let song = |n: u32| json!({"id":format!("s{n}"),"uri":format!("spotify:track:s{n}"),"name":format!("Invented {n}")});
         let mut items: Vec<_> = (0..102)
             .map(|n| json!({"added_at":"2026-05-01T08:00:00Z","item":song(n)}))
@@ -90,6 +90,9 @@ impl Browser {
                 json!({"id":"new","external_urls":{"spotify":"https://open.spotify.com/playlist/new"}}),
             ),
             profile: encode(json!({"id":"invented-profile","account_id":"acc1"})),
+            plays: encode(json!({"items":[
+                {"played_at":super::server::this_hour(),"track":{"id":"test-song","name":"Invented Orbit"}}
+            ]})),
             songs: encode(
                 json!({"items":[{"id":"test-song","name":"Invented Orbit","album":{"id":"gone","name":"Invented Album",
                     "images":[{"url":GONE,"width":300}]}}],"next":null,"total":1}),
@@ -295,7 +298,10 @@ impl Browser {
             ("GET", "https://api.spotify.com/v1/artists/a1") => fixtures.artist.clone(),
             ("GET", "https://api.spotify.com/v1/me") => self.fixtures.profile.clone(),
             ("GET", "https://api.spotify.com/v1/me/top/tracks") => self.fixtures.songs.clone(),
-            _ => panic!("Unexpected external request in simulated sign-in"),
+            ("GET", "https://api.spotify.com/v1/me/player/recently-played") => {
+                fixtures.plays.clone()
+            }
+            _ => panic!("Unexpected external request in simulated sign-in: {method} {bare}"),
         };
         let refused = self.fixtures.ended && request["method"] == "GET";
         let code = match (refused, busy) {

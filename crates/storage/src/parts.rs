@@ -50,6 +50,18 @@ fn ranking_name(key: &str) -> String {
     parts.collect::<Vec<_>>().join("/")
 }
 
+impl Archive {
+    /// Whether this holds nothing but the part with this name.
+    pub fn is_only(&self, name: &str) -> bool {
+        let is_in = |utc_ms: i64| month(utc_ms) == name;
+        let removed = |note: &DeletionRecord| key::time_of(&note.record).is_some_and(is_in);
+        self.plays.iter().all(|play| is_in(first_time(play)))
+            && self.rankings.iter().all(|list| is_in(list.at.utc_ms))
+            && self.deleted.iter().all(removed)
+            && (self.coverage.is_empty() || name == TIMES)
+    }
+}
+
 impl Library {
     /// Equal marks mean equal records.
     pub async fn marks(&self) -> Result<Marks, StoreError> {

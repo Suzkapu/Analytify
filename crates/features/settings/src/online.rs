@@ -19,6 +19,8 @@ pub enum OnlineProblem {
     /// The permission came from someone else.
     OtherAccount,
     TryLater,
+    /// The server has no room for more.
+    Full,
     /// This device has no room, or its data is damaged.
     Storage,
 }
@@ -54,6 +56,10 @@ impl OnlineProblem {
             Self::TryLater => l.t(
                 "Das hat gerade nicht geklappt. Versuche es später noch einmal.",
                 "That did not work right now. Try again later.",
+            ),
+            Self::Full => l.t(
+                "Auf dem Server ist kein Platz mehr für neue Musik von deinen Geräten.",
+                "The server has no more room for new music from your devices.",
             ),
             Self::Storage => l.t(
                 "Dieses Gerät kann die Daten nicht speichern. Vielleicht ist kein Platz mehr frei.",
@@ -355,11 +361,12 @@ mod tests {
             Denied,
             OtherAccount,
             TryLater,
+            Full,
             Storage,
         ];
         let texts = [Language::De, Language::En].map(|l| all.map(|p| p.text(l)));
         let texts: HashSet<_> = texts.concat().into_iter().collect();
-        assert_eq!(texts.len(), 18);
+        assert_eq!(texts.len(), 20);
         assert!(texts.iter().all(|text| text.ends_with('.')));
     }
 

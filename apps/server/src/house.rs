@@ -328,7 +328,8 @@ impl House {
             return Err(Problem::StartedOver);
         }
         if let Some(sent) = sent {
-            if Archive::parse(sent).is_err() {
+            // The room only counts the named part.
+            if !Archive::parse(sent).is_ok_and(|sent| sent.is_only(part)) {
                 return Err(Problem::Unreadable);
             }
             self.make_room(&person, sent.len()).await?;
