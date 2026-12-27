@@ -74,6 +74,44 @@ fn desktop_tab_is_lit_without_a_ring() {
     assert_eq!(light, json!([true, false, 0]), "on the first tab");
 }
 
+/// Colour, light and shadow of what is chosen. `lit` is what carries the light.
+fn chosen(page: &mut Browser, control: &str, lit: [&str; 2]) -> serde_json::Value {
+    page.settle();
+    let [part, pseudo] = lit;
+    page.js(&format!(
+        "((c,l)=>[c.color,l.backgroundImage,l.backgroundColor,l.boxShadow])(
+            getComputedStyle(document.querySelector('{control}')),
+            getComputedStyle(document.querySelector('{part}'),'{pseudo}'))"
+    ))
+}
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn settings_look_chosen_like_every_other_page() {
+    for (size, bar) in [(PHONE, ".bottom"), (DESKTOP, ".tabs")] {
+        let mut page = sample(size);
+        let tab = format!("{bar} [aria-current]");
+        let expected = chosen(&mut page, &tab, [bar, "::before"]);
+        assert!(expected[1].as_str().unwrap().contains("gradient"));
+
+        let button = ".top-end [aria-current]";
+        page.js("document.querySelector('.top-end a').click()");
+        page.wait(&format!("!!document.querySelector('{button}')"));
+        assert_eq!(chosen(&mut page, button, [button, ""]), expected, "{bar}");
+        let line = style(&mut page, &format!("{button} .icon"), "stroke-width");
+        assert_eq!(line, "2.3px", "as bold as in the bar of a phone");
+        let ring = style(&mut page, button, "border-top-width");
+        assert_eq!(ring, "0px", "{bar}: a gap between the light and its shadow");
+
+        if size == PHONE {
+            page.js("document.querySelector('.top-start button, .top button.icon-button').click()");
+            let entry = ".menu [aria-current]";
+            page.wait(&format!("!!document.querySelector('{entry}')"));
+            assert_eq!(chosen(&mut page, entry, [entry, ""]), expected, "menu");
+        }
+    }
+}
+
 #[test]
 #[ignore = "requires Chrome and a release web build"]
 fn glass_blurs_what_is_behind_and_has_a_neutral_lit_edge() {
