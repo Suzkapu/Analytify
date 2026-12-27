@@ -144,8 +144,13 @@ More|Song League"
 pages_keep_their_places() {
   local before after heading
   for _ in 1 2 3; do adb shell input swipe 540 1700 540 700 300; done
-  sleep 2
-  before=$(place_of "Uferlicht")
+  # How far a swipe runs on depends on how busy the emulator is, so slow ones finish the way.
+  for _ in $(seq 8); do
+    sleep 2
+    before=$(place_of "Uferlicht")
+    [ "$before" -lt 2000 ] && break
+    adb shell input swipe 540 1500 540 1100 1500
+  done
   adb shell input tap $(find_text "History")
   heading=$(find_text "Listening history" | cut -d' ' -f2)
   sleep 2

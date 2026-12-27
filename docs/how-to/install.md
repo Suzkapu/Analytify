@@ -25,6 +25,8 @@ To update, download the newest file and install it the same way.
 - **Any distribution:** download the file that ends in `linux-x86_64.AppImage`, or `linux-aarch64.AppImage` for a computer with an ARM64 processor, allow it to run in its properties and open it.
 - **Debian and Ubuntu:** download the file that ends in `linux-amd64.deb`, or `linux-arm64.deb` for an ARM64 processor, and open it with your software centre.
 
+The app draws with the graphics card. If its window stays empty or closes at once, start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1` in front of its name in a terminal. It then draws without the graphics card, which is slower but works everywhere.
+
 To update, download the newest file again.
 
 ## Connect Spotify
