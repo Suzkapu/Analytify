@@ -26,7 +26,7 @@
 
 .menu nav { display: grid; }
 .menu .destination { justify-content: flex-start; gap: .9rem; min-height: 3.25rem; padding-inline: .75rem; border-radius: 1rem; color: var(--text); }
-.menu .destination[aria-current] { background: var(--lit); }
+.menu .destination[aria-current] { background: var(--lit); color: var(--on-fill); }
 .menu .badge { margin-inline-start: auto; }
 .menu .overlay { place-items: stretch; padding: 0; }
 .menu .dialog { width: min(21rem, 86vw); max-height: none; height: 100dvh; border-radius: 0 var(--radius) var(--radius) 0; }

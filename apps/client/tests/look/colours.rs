@@ -29,3 +29,14 @@ fn main_text_is_readable_even_with_a_dot_behind_it() {
         document.querySelector('.dots').style.opacity=getComputedStyle(document.querySelector('.dots .near i')).opacity");
     page.contrast(".ranking .item:nth-child(2) .entry strong");
 }
+
+#[test]
+#[ignore = "requires Chrome and a release web build"]
+fn the_name_of_the_current_page_is_readable_on_the_filled_colour() {
+    let mut page = sample(PHONE);
+    page.contrast_in_place(".bottom .destination[aria-current] span");
+    page.contrast_in_place(".segmented [aria-pressed=true]");
+    page.click("Open menu");
+    page.wait("!!document.querySelector('.menu .destination[aria-current]')");
+    page.contrast_in_place(".menu .destination[aria-current] span");
+}
