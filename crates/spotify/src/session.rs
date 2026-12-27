@@ -419,6 +419,7 @@ pub(crate) fn alone() -> std::sync::MutexGuard<'static, ()> {
     static ALONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let guard = ALONE.lock().unwrap_or_else(|broken| broken.into_inner());
     platform::remove(Store::Tab, SESSION);
+    platform::remove(Store::Tab, PENDING);
     guard
 }
 
@@ -509,6 +510,7 @@ mod tests {
     /// Android can hand over the address of an earlier sign-in while the browser shows a new one.
     #[test]
     fn an_old_answer_leaves_the_open_sign_in_alone() {
+        let _alone = alone();
         assert_eq!(open_proof(), None);
         save(PENDING, &pending()).unwrap();
         assert_eq!(refused("code=abc&state=old"), Some(AuthError::Cancelled));
@@ -622,6 +624,7 @@ mod tests {
 
     #[test]
     fn an_open_question_knows_whether_it_is_for_the_server() {
+        let _alone = alone();
         assert!(!asks_for_server());
         save(PENDING, &pending()).unwrap();
         assert!(!asks_for_server());

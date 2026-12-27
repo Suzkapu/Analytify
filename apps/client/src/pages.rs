@@ -58,6 +58,20 @@ pub enum Route {
             Missing { path: Vec<String> },
 }
 
+impl Route {
+    /// Whether the page stands below the bar with the navigation, once someone is signed in.
+    pub fn belongs_to_shell(&self) -> bool {
+        !matches!(
+            self,
+            Self::Home {}
+                | Self::Setup {}
+                | Self::Callback {}
+                | Self::Legal { .. }
+                | Self::Licences {}
+        )
+    }
+}
+
 /// Login. Someone who is already signed in goes straight to Stats.
 #[component]
 fn Home() -> Element {

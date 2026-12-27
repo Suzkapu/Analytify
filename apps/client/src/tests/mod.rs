@@ -1,11 +1,12 @@
 //! The screens next to the sketches on the Figma page “01 · Sketches”. Where a sketch and
 //! `docs/explanation/design.md` differ, these tests follow the document.
 
+mod frame;
 mod page;
 mod privacy;
 mod sync;
 
-use analytify_ui::{Density, NoSettings, PerRow, Preferences, SettingsLink};
+use analytify_ui::{Density, Feature, NoSettings, PerRow, Preferences, SettingsLink};
 use dioxus::prelude::*;
 use page::{open, open_signed_out, open_with};
 
@@ -51,6 +52,90 @@ fn phone_bar_keeps_its_icons() {
         ["Stats", "Verlauf", "Playlists", "Freunde 1", "Mehr 2"]
     );
     assert_eq!(page.all(".bottom .destination .icon").len(), 5);
+}
+
+#[test]
+fn phone_bar_shows_only_what_was_chosen() {
+    let page = open_with("/stats", |prefs| {
+        prefs.outside_bar = vec![
+            Feature::History,
+            Feature::Friends,
+            Feature::Sharing,
+            Feature::Compare,
+        ];
+    });
+    assert_eq!(
+        page.texts(".bottom .destination"),
+        ["Stats", "Playlists", "Liga 1", "Mehr 2"]
+    );
+}
+
+#[test]
+fn navigation_settings_say_what_is_in_the_bar_and_what_is_under_more() {
+    let page = open("/settings/appearance");
+    let phone = page.one(".bar-choice");
+    assert_eq!(phone.texts("h3"), ["In der Leiste", "Unter „Mehr“"]);
+    assert_eq!(
+        phone.texts("ol li"),
+        ["Stats", "Verlauf", "Playlists", "Freunde"]
+    );
+    assert_eq!(
+        phone.texts("ul li"),
+        [
+            "Freigaben Hinzufügen",
+            "Vergleich Hinzufügen",
+            "Song League Hinzufügen"
+        ]
+    );
+    // The same symbols as in the bar itself.
+    let drawn = |selector: &str| -> Vec<String> {
+        let icons = page.all(selector);
+        icons.iter().map(|i| i.get("d").to_string()).collect()
+    };
+    assert_eq!(
+        drawn(".bar-choice ol .sign path")[..],
+        drawn(".bottom .destination path")[..4]
+    );
+    let labels: Vec<_> = phone.all("ol li")[1]
+        .all("button")
+        .iter()
+        .map(|b| b.get("aria-label"))
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Verlauf: nach oben",
+            "Verlauf: nach unten",
+            "Verlauf: aus der Leiste nehmen"
+        ]
+    );
+    let add = phone.all("ul button")[0];
+    assert_eq!(add.get("aria-label"), "Freigaben: Hinzufügen");
+    assert_eq!(add.get("disabled"), "true");
+    assert!(phone.text().contains("Die Leiste ist voll."));
+}
+
+#[test]
+fn a_bar_with_room_takes_more_and_keeps_its_last_destination() {
+    let page = open_with("/settings/appearance", |prefs| {
+        prefs.outside_bar = Feature::ALL[1..].to_vec();
+    });
+    let phone = page.one(".bar-choice");
+    assert_eq!(phone.all("ul button")[0].get("disabled"), "false");
+    assert!(!phone.text().contains("Die Leiste ist voll."));
+    let last = phone.all("ol button");
+    assert!(last.iter().all(|b| b.get("disabled") == "true"));
+}
+
+#[test]
+fn the_phone_menu_leads_to_the_choice_of_the_bar() {
+    let page = open("/settings/appearance?topic=navigation");
+    assert_eq!(page.one("h1").text(), "Navigation");
+    assert_eq!(
+        page.texts(".setting-page h2"),
+        ["Leiste unten am Handy", "Tabs oben in breiten Fenstern"]
+    );
+    assert_eq!(open("/settings/appearance").one("h1").text(), "Darstellung");
 }
 
 #[test]
@@ -418,6 +503,19 @@ fn the_libraries_and_their_licences_are_one_tap_from_legal() {
 }
 
 // Around the page
+
+/// The library otherwise waits for the next picture and only then changes the page, which delays every
+/// click by a picture.
+#[test]
+fn an_installed_app_changes_the_page_at_once() {
+    for on_android in [false, true] {
+        let page = crate::installed::page(&Preferences::default(), on_android);
+        // The library makes its part of the page after this and before everything is loaded.
+        let switch = r#"addEventListener("load", () => (window.interpreter.headless = true));"#;
+        assert_eq!(page.matches(switch).count(), 1);
+    }
+    assert!(!include_str!("../../index.html").contains("interpreter"));
+}
 
 #[test]
 fn installed_apps_play_the_strike_to_its_end() {

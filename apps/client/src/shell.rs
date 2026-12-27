@@ -1,4 +1,5 @@
 use crate::{
+    frame::WindowButtons,
     pages::{Login, Route},
     session::{Phase, Session},
 };
@@ -6,18 +7,6 @@ use analytify_ui::{
     Feature, Icon, Language, Link, Symbol, Ui, Width, Wordmark, use_lang, use_turn, use_ui,
 };
 use dioxus::prelude::*;
-
-fn icon(feature: Feature) -> Icon {
-    match feature {
-        Feature::Stats => Icon::Stats,
-        Feature::History => Icon::History,
-        Feature::Playlists => Icon::Playlists,
-        Feature::Compare => Icon::Compare,
-        Feature::Friends => Icon::Friends,
-        Feature::Sharing => Icon::Sharing,
-        Feature::League => Icon::League,
-    }
-}
 
 /// The feature an address belongs to.
 fn feature_of(path: &str) -> Option<Feature> {
@@ -120,6 +109,7 @@ pub fn Shell() -> Element {
                     "aria-current": if in_settings { "page" },
                     Symbol { icon: Icon::Settings }
                 }
+                WindowButtons {}
             }
         }
         if phase == Phase::Sample {
@@ -196,7 +186,7 @@ fn Destination(
             "aria-current": if current { "page" },
             "aria-label": label(ui, feature, name),
             if !text_only {
-                Symbol { icon: icon(feature) }
+                Symbol { icon: feature.icon() }
             }
             span { "{name}" }
             Count { value: waiting }
@@ -239,6 +229,10 @@ fn Menu(tabs: Vec<Feature>, current: Option<Feature>, onclose: EventHandler<()>)
                     Link { class: "destination", to: "/settings",
                         Symbol { icon: Icon::Settings }
                         span { {l.t("Einstellungen", "Settings")} }
+                    }
+                    Link { class: "destination", to: "/settings/appearance?topic=navigation",
+                        Symbol { icon: Icon::Sliders }
+                        span { {l.t("Untere Leiste anpassen", "Customise bottom bar")} }
                     }
                 }
             }

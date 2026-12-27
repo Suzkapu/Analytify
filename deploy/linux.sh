@@ -50,3 +50,4 @@ done
 xdotool search --name '^Analytify$'
 # A window that only shows one colour means the page did not load.
 test "$(identify -format %k out/linux-$processor.png)" -gt 50
+bash deploy/window-buttons.sh

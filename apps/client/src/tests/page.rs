@@ -56,7 +56,7 @@ pub fn draw_part(part: fn() -> Element) -> Node {
     draw(part, "/")
 }
 
-fn draw(root: fn() -> Element, path: &str) -> Node {
+pub fn draw(root: fn() -> Element, path: &str) -> Node {
     let mut dom = VirtualDom::new(root);
     let history: Rc<dyn History> = Rc::new(MemoryHistory::with_initial_path(path));
     dom.provide_root_context(history);

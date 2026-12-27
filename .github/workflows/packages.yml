@@ -52,7 +52,7 @@ jobs:
       - name: Install system libraries
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libxdo-dev xvfb xdotool imagemagick dbus-x11 file squashfs-tools weston libdrm-dev
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libxdo-dev xvfb xdotool x11-utils imagemagick dbus-x11 file squashfs-tools weston libdrm-dev
       - run: bash deploy/install-dx.sh
       - run: bash deploy/linux.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

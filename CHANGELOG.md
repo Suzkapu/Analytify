@@ -5,6 +5,9 @@ What changed for people who use Analytify, newest first. All versions so far are
 ## 27 December 2026
 
 - The Linux app moves as smoothly as the screen allows, also with NVIDIA graphics. Before it stopped at about 60 pictures a second.
+- The installed apps show a new page a little sooner after a click.
+- The Linux app no longer has a grey title bar. The buttons to minimise, maximise and close stand in the bar of the app. Drag that bar to move the window, or click it twice to fill the screen.
+- On a phone you choose what is in the bottom bar. The settings for it show the same symbols as the bar, and the menu leads straight to them.
 - Sync and automatic collection can be turned on in the settings. Both are off at the start. Rankings and plays from the earlier Analytify come along, and Stats shows what has changed since.
 - Choosing a period, a layout or a time zone opens a menu that looks like the rest of the app, no longer the grey one of the phone.
 
