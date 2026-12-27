@@ -38,11 +38,11 @@
   .setting-list a:hover { background: var(--raised); }
   .setting-list a[aria-current] { background: var(--tint); font-weight: 650; box-shadow: inset .2rem 0 var(--mark); }
 }
-.two { display: grid; gap: 1.5rem; }
-@media (min-width: 48rem) { .two { grid-template-columns: 1fr 1fr; } }
-.order li { display: flex; align-items: center; min-height: 3rem; border-bottom: 1px solid var(--divider); }
+.order li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .75rem; min-height: 3.25rem; padding-block: .25rem; border-bottom: 1px solid var(--divider); }
+.order .grow { flex-basis: 6rem; }
+.order .sign { display: inline-flex; color: var(--mark); }
+.order .acts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 .order li:last-child { border-bottom: 0; }
-.order .divided { border-top: 2px solid var(--mark); }
 .nested { padding-inline-start: 1rem; border-inline-start: 2px solid var(--divider); }
 
 .swatches { display: flex; flex-wrap: wrap; gap: .5rem; }

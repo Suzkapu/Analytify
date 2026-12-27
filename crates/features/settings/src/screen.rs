@@ -4,6 +4,7 @@ use crate::{
     appearance::AppearanceSettings,
     device::{AccessibilitySettings, PrivacySettings},
     legal::LegalTopics,
+    navigation::NavigationSettings,
     notifications::NotificationSettings,
     online::{Online, OnlineState, SyncSettings},
     saved::SavedData,
@@ -116,11 +117,14 @@ impl Category {
     }
 }
 
+/// The part of Appearance that the menu on a phone leads to.
+const NAVIGATION: &str = "navigation";
+
 /// All settings. Without a category it shows the overview.
 #[component]
 pub fn SettingsScreen(
     category: Option<String>,
-    /// The open question under Legal.
+    /// The open question under Legal, or [`NAVIGATION`] under Appearance.
     #[props(default)]
     topic: String,
     connection: Connection,
@@ -164,6 +168,8 @@ pub fn SettingsScreen(
         ),
     ];
 
+    let only_navigation = open == Some(Category::Appearance) && topic == NAVIGATION;
+
     let Some(open) = open else {
         return rsx! {
             TabTitle { text: "{l.t(\"Einstellungen\", \"Settings\")} · Analytify" }
@@ -189,8 +195,13 @@ pub fn SettingsScreen(
         };
     };
 
+    let title = if only_navigation {
+        "Navigation"
+    } else {
+        open.name(l)
+    };
     rsx! {
-        TabTitle { text: "{open.name(l)} · Analytify" }
+        TabTitle { text: "{title} · Analytify" }
         div { class: "settings",
             nav { class: "setting-list", "aria-label": l.t("Einstellungen", "Settings"),
                 for (name, items) in groups {
@@ -207,8 +218,9 @@ pub fn SettingsScreen(
                 }
             }
             div { class: "setting-page",
-                h1 { "{open.name(l)}" }
+                h1 { "{title}" }
                 match open {
+                    Category::Appearance if only_navigation => rsx! { NavigationSettings {} },
                     Category::Appearance => rsx! { AppearanceSettings {} },
                     Category::Accessibility => rsx! { AccessibilitySettings {} },
                     Category::Account => rsx! { AccountSettings { connection } },
