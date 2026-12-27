@@ -17,6 +17,7 @@ The pictures show the sample with invented music. It has a few more pages than y
 
 - **Stats:** see your top songs and artists of the last four weeks, six months or year.
 - **Listening history:** see which songs you played last and when. Search for a song or jump to a day.
+- **Genres:** see which genres your top artists belong to.
 - **Playlists:** open your playlists and your liked songs, and look through their songs, artists and albums.
 - **Save a copy:** turn a playlist into a new private playlist in your Spotify account. Spotify asks for your permission first.
 - **Open in Spotify:** tap a cover to go to the song, artist or playlist in Spotify.
@@ -56,7 +57,6 @@ You find the details in the app under “Legal & Privacy”.
 Analytify is still an early preview, so things can change or break. The sample already shows some ideas with invented music that don't work with your own account yet:
 
 - **Earlier rankings:** see how a song moved up or down over time.
-- **Genres:** see which genres you listen to most.
 - **Compare playlists:** find the songs that two playlists have in common.
 - **Friends and sharing:** share playlists and stats with people you choose.
 - **Song League:** recommend songs to friends and collect points when they keep listening.

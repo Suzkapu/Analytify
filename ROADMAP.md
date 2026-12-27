@@ -46,7 +46,7 @@ The steps have no fixed version numbers. The release notes of each version name 
 | 9 | Update from an earlier patch, recover from an interruption and verify my data. |
 | **0.1.0** | **Use Stats and History locally, with optional sync and automatic collection available.** |
 
-Genres are outside 0.1.0. Spotify's current [artist reference](https://developer.spotify.com/documentation/web-api/reference/get-an-artist) lists no genres. Plan them again once a real response from a permitted source contains usable tags.
+Genres are in Stats since 27 December 2026. Spotify still sends them with top artists, although its [artist reference](https://developer.spotify.com/documentation/web-api/reference/get-an-artist) no longer lists them. If they stop, the page says so and another source is needed.
 
 From step 6 the online features need a server. The plan is to use the maintainer's existing server and to avoid recurring costs. Check its capacity, availability and an encrypted backup in a second location first.
 
