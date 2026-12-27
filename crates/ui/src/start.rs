@@ -33,7 +33,7 @@ mod tests {
             ..Default::default()
         };
         let style = start_style(&prefs);
-        assert!(style.contains("--start-page:#000000;--start-mark:#ccadff;"));
+        assert!(style.contains("--start-page:#000000;--start-mark:#c27dff;"));
         assert!(!style.contains("@media") && !style.contains("animation"));
     }
 

@@ -42,11 +42,21 @@ impl Palette {
     fn seed(self) -> Rgb {
         Rgb::hex(match self {
             Self::Spotify => 0x1ed760,
-            Self::Evergreen => 0x6bebbd,
-            Self::Ember => 0xffa276,
-            Self::Ocean => 0x7fcaff,
-            Self::Iris => 0xccadff,
+            Self::Evergreen => 0x00d9b0,
+            Self::Ember => 0xff7d24,
+            Self::Ocean => 0x1fa8ff,
+            Self::Iris => 0xc27dff,
         })
+    }
+
+    /// The neighbouring tone that the colour moves to when text needs more light. Orange turns to
+    /// amber and blue to sky, because white would only make them pale.
+    fn lighter(self) -> Rgb {
+        match self {
+            Self::Ember => Rgb::hex(0xffc21a),
+            Self::Ocean => Rgb::hex(0x5ce1ff),
+            _ => self.seed().brightest(),
+        }
     }
 
     pub fn swatch(self) -> String {
@@ -102,11 +112,12 @@ pub struct Theme {
     pub quiet: Rgb,
     /// Accent for text, icons, chart marks and focus.
     pub accent: Rgb,
+    /// Accent for the logo, icons, marks and lines, which need less contrast than text.
+    pub mark: Rgb,
     /// Selected surface with a little of the accent.
     pub tint: Rgb,
-    /// Where the light falls on the current tab, and the accent that is readable there.
+    /// Where the light falls on the first place.
     pub glow: Rgb,
-    pub bright: Rgb,
     /// Main action and the text on it.
     pub fill: Rgb,
     pub on_fill: Rgb,
@@ -122,21 +133,24 @@ const AAA: f32 = 7.0;
 /// How much a card covers what is behind it.
 const VEIL: f32 = 0.7;
 
-/// How pure the colour of the dots and of dark accents is.
-const PURE: f32 = 0.7;
+/// How pure dark accents are at least.
+const PURE: f32 = 0.86;
+
+/// Contrast for icons, marks and lines.
+const MARK: f32 = 3.0;
 
 impl Theme {
     pub fn new(palette: Palette, background: Background) -> Self {
         let [page, surface, raised, divider, border, text, quiet] = background.neutrals();
         let light = background == Background::Light;
         let seed = palette.seed();
-        let strong = seed.strong();
-        let tint = surface.mix(seed, if light { 0.16 } else { 0.06 });
+        let strong = seed.strong(PURE);
+        let tint = surface.mix(seed, if light { 0.2 } else { 0.06 });
         // On the middle grey of Ash more colour would leave no accent that is readable on it.
         let shine = match background {
-            Background::Light => 0.42,
-            Background::Ash => 0.16,
-            Background::Dark | Background::Onyx => 0.22,
+            Background::Light => 0.55,
+            Background::Ash => 0.22,
+            Background::Dark | Background::Onyx => 0.3,
         };
         let glow = surface.mix(seed, shine);
         // Move the accent towards black or white until it is readable on every surface. A dark one
@@ -145,7 +159,7 @@ impl Theme {
         let (from, end) = if light {
             (strong, Rgb::hex(0x000000))
         } else {
-            (seed.brightest(), Rgb::hex(0xffffff))
+            (palette.lighter(), Rgb::hex(0xffffff))
         };
         let steps = |a: Rgb, b: Rgb| (0..=50).map(move |step| a.mix(b, step as f32 / 50.0));
         let readable = |surfaces: &[Rgb]| {
@@ -156,12 +170,15 @@ impl Theme {
                 .unwrap_or(end)
         };
         let accent = readable(&[page, surface, raised, tint]);
-        let bright = readable(&[surface, raised, tint, glow]);
-        let (fill, on_fill) = if light {
-            (accent, Rgb::hex(0xffffff))
-        } else {
-            (seed, Rgb::hex(0x06120b))
-        };
+        // Everything that is no text stays closer to the colour itself.
+        let mark = [seed]
+            .into_iter()
+            .chain(steps(from, end))
+            .find(|color| {
+                let on = [page, surface, raised, tint];
+                on.iter().all(|s| color.contrast(*s) >= MARK)
+            })
+            .unwrap_or(accent);
         Self {
             page,
             surface,
@@ -171,13 +188,12 @@ impl Theme {
             text,
             quiet,
             accent,
+            mark,
             tint,
             glow,
-            bright,
-            fill,
-            on_fill,
-            // Dark enough to stand out on a light page.
-            dot: if light { strong.mix(end, 0.25) } else { strong },
+            fill: seed,
+            on_fill: Rgb::hex(0x0a0a0a),
+            dot: if light { mark } else { seed.strong(0.7) },
             light,
             // On white and on a middle grey it has to cover more, so that its text stays readable.
             cover: match background {
@@ -203,7 +219,7 @@ impl Theme {
         let mut out = String::new();
         for (name, color) in [
             ("page", theme.page),
-            ("mark", theme.accent),
+            ("mark", theme.mark),
             ("hot", hot),
             ("bars", bars),
             ("light", seed),
@@ -244,9 +260,9 @@ impl Theme {
             ("text", self.text),
             ("quiet", self.quiet),
             ("accent", self.accent),
+            ("mark", self.mark),
             ("tint", self.tint),
             ("glow", self.glow),
-            ("bright", self.bright),
             ("fill", self.fill),
             ("on-fill", self.on_fill),
             ("dot", self.dot),
@@ -283,11 +299,11 @@ impl Rgb {
         Self(out)
     }
 
-    /// The same colour with less grey in it, about as pure as the green of Spotify.
-    fn strong(self) -> Self {
+    /// The same colour with less grey in it. The green of Spotify has a purity of 0.86.
+    fn strong(self, pure: f32) -> Self {
         let most = self.0.into_iter().fold(0.0, f32::max);
         let least = self.0.into_iter().fold(255.0, f32::min);
-        let stretch = (PURE * most / (most - least)).max(1.0);
+        let stretch = (pure * most / (most - least)).max(1.0);
         Self(self.0.map(|v| (most - (most - v) * stretch).round()))
     }
 
@@ -372,9 +388,9 @@ mod tests {
                     check("accent", t.accent, surface, 7.0);
                 }
                 check("main action", t.on_fill, t.fill, 7.0);
-                // The lit end of the current tab, where its name gets a brighter accent.
-                for surface in [t.glow, t.tint, t.raised] {
-                    check("lit accent", t.bright, surface, 7.0);
+                // The logo, icons, marks and lines are no text and may have more colour.
+                for surface in [t.page, t.surface, t.raised, t.tint] {
+                    check("mark", t.mark, surface, 3.0);
                 }
                 for surface in [t.page, t.surface, t.raised] {
                     check("control border", t.border, surface, 3.0);
@@ -390,8 +406,8 @@ mod tests {
         assert_eq!(t.page.css(), "#1c1c1c");
         assert_eq!(t.surface.css(), "#262626");
         assert_eq!(t.accent.css(), "#1ed760");
-        // The current tab is greener than in the sketches (#22432e), which looked washed out.
-        assert_eq!(t.glow.css(), "#244d33");
+        // The current tab is filled, the tint of the sketches (#22432e) looked washed out.
+        assert_eq!(t.fill.css(), "#1ed760");
     }
 
     #[test]
@@ -443,6 +459,43 @@ mod tests {
         }
     }
 
+    /// Pale palettes looked washed out, so the colour itself is strong in all twenty combinations.
+    #[test]
+    fn every_palette_is_pure_in_every_background() {
+        for palette in Palette::ALL {
+            let seed = palette.seed();
+            // Violet needs some light in it, or dark text on it becomes hard to read.
+            let least = if palette == Palette::Iris { 0.5 } else { 0.85 };
+            assert!(seed.saturation() >= least, "{palette:?}");
+            for background in Background::ALL {
+                let t = Theme::new(palette, background);
+                assert_eq!(t.fill, seed, "{palette:?} {background:?}: buttons");
+                let mark = t.mark.saturation();
+                assert!(mark >= least, "{palette:?} {background:?}: {mark:.2}");
+                assert!(t.css().contains(&format!("--mark:{};", t.mark.css())));
+            }
+            for background in [Background::Dark, Background::Onyx] {
+                assert_eq!(Theme::new(palette, background).mark, seed, "{palette:?}");
+            }
+        }
+    }
+
+    /// Orange and blue used to turn pale on their way to readable text.
+    #[test]
+    fn accents_for_text_keep_their_colour_in_the_dark() {
+        for palette in [
+            Palette::Spotify,
+            Palette::Evergreen,
+            Palette::Ember,
+            Palette::Ocean,
+        ] {
+            for background in [Background::Dark, Background::Onyx] {
+                let strong = Theme::new(palette, background).accent.saturation();
+                assert!(strong >= 0.7, "{palette:?} {background:?}: {strong:.2}");
+            }
+        }
+    }
+
     /// Dots are no text, so nothing has to pull their colour towards white or black.
     #[test]
     fn dots_have_a_strong_colour_in_every_combination() {
@@ -476,7 +529,7 @@ mod tests {
     #[test]
     fn the_brightest_version_keeps_the_tone() {
         assert_eq!(Rgb::hex(0x1ed760).brightest().css(), "#24ff72");
-        assert_eq!(Rgb::hex(0xffa276).brightest().css(), "#ffa276");
+        assert_eq!(Rgb::hex(0xff7d24).brightest().css(), "#ff7d24");
     }
 
     /// Pale accents looked washed out: white mixed into the green on Ash, grey into the rest on
@@ -487,7 +540,7 @@ mod tests {
         assert!(ash.saturation() >= 0.6, "{:.2}", ash.saturation());
         for palette in Palette::ALL {
             let light = Theme::new(palette, Background::Light);
-            for color in [light.accent, light.fill] {
+            for color in [light.accent, light.mark] {
                 let strong = color.saturation();
                 assert!(strong >= 0.6, "{palette:?}: {strong:.2}");
             }

@@ -1,4 +1,6 @@
 //! The material of bars and controls, measured in Chrome against the design sketches.
+mod colours;
+
 use crate::support::Browser;
 use serde_json::json;
 
@@ -72,44 +74,6 @@ fn desktop_tab_is_lit_without_a_ring() {
     let mut page = sample(DESKTOP);
     let light = page.js("(s=>[s.backgroundImage.includes('gradient'), s.boxShadow.includes('0px 0px 0px 1px'), parseFloat(s.left)])(getComputedStyle(document.querySelector('.tabs'),'::before'))");
     assert_eq!(light, json!([true, false, 0]), "on the first tab");
-}
-
-/// Colour, light and shadow of what is chosen. `lit` is what carries the light.
-fn chosen(page: &mut Browser, control: &str, lit: [&str; 2]) -> serde_json::Value {
-    page.settle();
-    let [part, pseudo] = lit;
-    page.js(&format!(
-        "((c,l)=>[c.color,l.backgroundImage,l.backgroundColor,l.boxShadow])(
-            getComputedStyle(document.querySelector('{control}')),
-            getComputedStyle(document.querySelector('{part}'),'{pseudo}'))"
-    ))
-}
-
-#[test]
-#[ignore = "requires Chrome and a release web build"]
-fn settings_look_chosen_like_every_other_page() {
-    for (size, bar) in [(PHONE, ".bottom"), (DESKTOP, ".tabs")] {
-        let mut page = sample(size);
-        let tab = format!("{bar} [aria-current]");
-        let expected = chosen(&mut page, &tab, [bar, "::before"]);
-        assert!(expected[1].as_str().unwrap().contains("gradient"));
-
-        let button = ".top-end [aria-current]";
-        page.js("document.querySelector('.top-end a').click()");
-        page.wait(&format!("!!document.querySelector('{button}')"));
-        assert_eq!(chosen(&mut page, button, [button, ""]), expected, "{bar}");
-        let line = style(&mut page, &format!("{button} .icon"), "stroke-width");
-        assert_eq!(line, "2.3px", "as bold as in the bar of a phone");
-        let ring = style(&mut page, button, "border-top-width");
-        assert_eq!(ring, "0px", "{bar}: a gap between the light and its shadow");
-
-        if size == PHONE {
-            page.js("document.querySelector('.top-start button, .top button.icon-button').click()");
-            let entry = ".menu [aria-current]";
-            page.wait(&format!("!!document.querySelector('{entry}')"));
-            assert_eq!(chosen(&mut page, entry, [entry, ""]), expected, "menu");
-        }
-    }
 }
 
 #[test]
@@ -348,16 +312,6 @@ fn dots_shine_through_cards_and_lists() {
 
 #[test]
 #[ignore = "requires Chrome and a release web build"]
-fn main_text_is_readable_even_with_a_dot_behind_it() {
-    let mut page = sample(PHONE);
-    page.js("document.querySelectorAll('.dots i').forEach(e=>e.style.visibility='hidden');
-        document.querySelector('.dots').style.background='var(--dot)';
-        document.querySelector('.dots').style.opacity=getComputedStyle(document.querySelector('.dots .near i')).opacity");
-    page.contrast(".ranking .item:nth-child(2) .entry strong");
-}
-
-#[test]
-#[ignore = "requires Chrome and a release web build"]
 fn one_choice_in_a_menu_ends_with_a_check() {
     let mut page = sample(PHONE);
     page.click("Playlists");
@@ -512,7 +466,7 @@ fn the_start_already_has_the_chosen_colours() {
     let still = choose(&mut page, json!({"palette":"Iris","less_motion":true}));
     assert_eq!(
         still,
-        json!(["rgb(28, 28, 28)", "rgb(204, 173, 255)", "#1c1c1c", false, 0])
+        json!(["rgb(28, 28, 28)", "rgb(194, 125, 255)", "#1c1c1c", false, 0])
     );
 
     // With "follow the system" the page itself finds out what the system uses.
