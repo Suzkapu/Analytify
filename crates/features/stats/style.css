@@ -39,6 +39,6 @@
   .choices > * { flex: 1 1 6.6rem; min-width: 0; }
   .choices > .anchor { flex-basis: 5.8rem; }
   .choices > .anchor > button { width: 100%; }
-  .choices button, .choices select { padding-inline: .6rem; }
-  .choices select { padding-inline-end: 1.75rem; }
+  .choices > .anchor:only-child { flex: none; }
+  .choices button { padding-inline: .6rem; }
 }

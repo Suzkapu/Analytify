@@ -4,6 +4,7 @@ mod cache;
 mod copies;
 mod liked;
 mod look;
+mod menus;
 mod pages;
 mod place;
 mod privacy;

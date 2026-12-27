@@ -1,7 +1,8 @@
 use crate::screen::Section;
 use analytify_ui::{
-    Background, CompareStart, Density, Feature, Language, Layout, Palette, PerRow, Preferences,
-    Segmented, Steps, Switch, highlight_label, per_row_label, rearranged, shift, use_ui,
+    Background, CompareStart, Density, Dropdown, Feature, Language, Layout, Palette, PerRow,
+    Preferences, Segmented, Steps, Switch, highlight_label, per_row_label, rearranged, shift,
+    use_ui,
 };
 use dioxus::prelude::*;
 
@@ -153,31 +154,19 @@ pub fn AppearanceSettings() -> Element {
                 for feature in features {
                     div { key: "{feature.path()}", class: "line between",
                         span { "{feature.name(l)}" }
-                        select {
-                            "aria-label": "{feature.name(l)}",
-                            onchange: move |event| {
-                                let density = match event.value().as_str() {
-                                    "normal" => Some(Density::Normal),
-                                    "compact" => Some(Density::Compact),
-                                    _ => None,
-                                };
+                        Dropdown {
+                            title: feature.name(l),
+                            options: vec![
+                                (None, l.t("Standard", "Use default").to_string()),
+                                (Some(Density::Normal), "Normal".to_string()),
+                                (Some(Density::Compact), l.t("Kompakt", "Compact").to_string()),
+                            ],
+                            value: current.layout(feature).density,
+                            onchange: move |density| {
                                 let mut prefs = prefs.write();
                                 let layout = Layout { density, ..prefs.layout(feature) };
                                 prefs.layouts.insert(feature, layout);
                             },
-                            for (value , text , density) in [
-                                ("default", l.t("Standard", "Use default"), None),
-                                ("normal", "Normal", Some(Density::Normal)),
-                                ("compact", l.t("Kompakt", "Compact"), Some(Density::Compact)),
-                            ]
-                            {
-                                option {
-                                    key: "{value}",
-                                    value,
-                                    selected: current.layout(feature).density == density,
-                                    "{text}"
-                                }
-                            }
                         }
                     }
                 }

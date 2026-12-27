@@ -21,6 +21,11 @@
   .popover::before, .details::before { content: ""; flex: none; align-self: center; width: 2.75rem; height: .3rem; margin-top: .6rem; border-radius: 1rem; background: var(--border); }
 }
 
+/* A dialog scrolls, which would cut a menu off. Inside one the menu is a sheet on the edge of the dialog. */
+.dialog .anchor { position: static; }
+.dialog .anchor .backdrop { position: absolute; z-index: 44; border-radius: var(--radius); background: rgb(0 0 0/.5); }
+.dialog .anchor .popover, .dialog .anchor.start .popover { position: absolute; z-index: 45; inset: auto 0 0; width: auto; min-width: 0; max-width: none; border-radius: var(--radius); }
+
 .split { display: grid; gap: 1.5rem; }
 .split-list { min-width: 0; display: grid; gap: 1rem; align-content: start; }
 .details { display: flex; flex-direction: column; background: linear-gradient(150deg, var(--raised), var(--surface) 55%); border: 1px solid var(--edge); }
