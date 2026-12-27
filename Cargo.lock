@@ -288,6 +288,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-sync"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-storage",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "analytify-ui"
 version = "0.0.1"
 dependencies = [

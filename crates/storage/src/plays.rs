@@ -114,14 +114,16 @@ impl Plays {
         }
     }
 
-    /// Takes over the service from a delivery with the same time.
-    fn name_service(&mut self, key: &str, other: &PlayRecord) {
+    /// Takes over what a delivery with the same time knows better, such as another device.
+    fn complete(&mut self, key: &str, other: &PlayRecord) {
         let Some(play) = self.saved.get_mut(key) else {
             return;
         };
-        let service = joined_service(play, other);
-        if play.service != service {
-            play.service = service;
+        let before = play.clone();
+        play.service = joined_service(play, other);
+        play.twin_ms = play.twin_ms.or(other.twin_ms);
+        play.heard_ms = play.heard_ms.or(other.heard_ms);
+        if *play != before {
             self.changed.insert(key.into());
         }
     }
@@ -138,7 +140,7 @@ impl Plays {
             if fates[index] == Fate::New {
                 open.push(index);
             } else {
-                self.name_service(&key, play);
+                self.complete(&key, play);
                 taken.insert(key);
             }
         }
@@ -181,7 +183,7 @@ impl Plays {
                 self.saved.insert(key.clone(), plays[index].clone());
                 self.changed.insert(key);
             } else {
-                self.name_service(&key, &plays[index]);
+                self.complete(&key, &plays[index]);
             }
         }
         fates

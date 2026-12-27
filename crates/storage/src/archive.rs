@@ -7,7 +7,7 @@ use crate::{
 };
 use analytify_core::{Account, Date};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 const NAME: &str = "analytify-archive";
 const VERSION: u32 = 1;
@@ -214,6 +214,7 @@ impl Library {
         }
 
         let mut used = HashSet::new();
+        let mut lists = BTreeMap::new();
         for ranking in &archive.rankings {
             let list = record::list_from(&ranking.list);
             let key = key::ranking(ranking);
@@ -231,10 +232,24 @@ impl Library {
                     "artist"
                 };
                 used.extend(ranking.entries.iter().map(|id| (kind, id.as_str())));
-                changes.push(Change::Put(key.clone(), to_text(ranking)));
+                lists.insert(key.clone(), ranking.clone());
                 here.insert(key);
             }
         }
+        let gone = changes.iter().filter_map(|change| match change {
+            Change::Remove(key) => Some(key.clone()),
+            Change::Put(..) => None,
+        });
+        for key in self.needless(&lists, &gone.collect()).await? {
+            if lists.remove(&key).is_some() {
+                result.rankings -= 1;
+                result.already += 1;
+            } else {
+                changes.push(Change::Remove(key));
+            }
+        }
+        let lists = lists.iter();
+        changes.extend(lists.map(|(key, list)| Change::Put(key.clone(), to_text(list))));
         if self.allows_plays() {
             let fates = plays.add(&archive.plays);
             for (play, fate) in archive.plays.iter().zip(fates) {

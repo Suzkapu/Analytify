@@ -201,7 +201,11 @@ impl Library {
         Ok(changes)
     }
 
-    async fn items(&self, kind: &str, ids: Vec<String>) -> Result<Vec<Option<Item>>, StoreError> {
+    pub(crate) async fn items(
+        &self,
+        kind: &str,
+        ids: Vec<String>,
+    ) -> Result<Vec<Option<Item>>, StoreError> {
         let keys: Vec<_> = ids.iter().map(|id| key::item(kind, id)).collect();
         let texts = self.read(&keys).await?;
         keys.iter()

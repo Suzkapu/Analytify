@@ -17,6 +17,7 @@ mod gate;
 mod key;
 mod library;
 mod memory;
+mod parts;
 mod plays;
 mod record;
 mod shelf;
@@ -32,6 +33,7 @@ pub use file::FileEngine;
 pub use gate::Gate;
 pub use library::{Kept, Library, PlaysKept};
 pub use memory::MemoryEngine;
+pub use parts::{Marks, differing};
 pub use record::{
     AlbumRecord, ArtistRecord, CoverageRecord, DeletionRecord, Item, List, Name, Origin,
     PlayRecord, Precision, RankingRecord, SongRecord, Stamp, list_name, period_from, period_name,
