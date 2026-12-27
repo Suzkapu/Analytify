@@ -16,6 +16,8 @@ const SIZE: LogicalSize<f64> = LogicalSize::new(1180.0, 820.0);
 
 /// Starts with the same page as the website, including the animation while the app loads.
 pub fn launch() {
+    #[cfg(all(not(feature = "mobile"), target_os = "linux"))]
+    let graphics_card = analytify_platform::graphics::prepare();
     let window = WindowBuilder::new().with_title("Analytify");
     #[cfg(not(feature = "mobile"))]
     let window = window
@@ -35,6 +37,8 @@ pub fn launch() {
         .with_background_color((red, green, blue, 0xff))
         .with_disable_context_menu(!cfg!(debug_assertions))
         .with_custom_index(crate::installed::page(&prefs, cfg!(feature = "mobile")));
+    #[cfg(all(not(feature = "mobile"), target_os = "linux"))]
+    let config = config.with_disable_dma_buf_on_wayland(!graphics_card);
     LaunchBuilder::new()
         .with_cfg(config)
         .launch(crate::app::App);
@@ -52,6 +56,23 @@ pub fn use_fitting_window() {
         let screen = window.current_monitor();
         if screen.is_some_and(|screen| !has_room(screen.size().to_logical(screen.scale_factor()))) {
             window.set_maximized(true);
+        }
+    });
+}
+
+/// Tells the next start that drawing works here. A page that never gets to the screen doesn't get to its
+/// second picture either.
+#[cfg(all(not(feature = "mobile"), target_os = "linux"))]
+pub fn use_shown() {
+    use_future(|| async {
+        let mut page = document::eval(
+            "requestAnimationFrame(() => requestAnimationFrame(() => dioxus.send(true)));
+            await new Promise(() => {});",
+        );
+        if page.recv::<bool>().await.is_ok() {
+            // The driver may still refuse the first pictures.
+            analytify_platform::pause(std::time::Duration::from_secs(2)).await;
+            analytify_platform::graphics::works();
         }
     });
 }

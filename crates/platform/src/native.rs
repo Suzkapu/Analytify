@@ -19,6 +19,9 @@ mod system;
 #[cfg(target_os = "linux")]
 #[path = "beat.rs"]
 mod beat;
+#[cfg(target_os = "linux")]
+#[path = "graphics.rs"]
+pub mod graphics;
 
 // Android hands every return address to the whole app. A computer has a connection per sign-in.
 #[cfg(any(target_os = "android", test))]

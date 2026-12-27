@@ -51,7 +51,10 @@ pub fn App() -> Element {
     #[cfg(all(feature = "native", not(feature = "mobile")))]
     crate::native::use_fitting_window();
     #[cfg(all(feature = "native", not(feature = "mobile"), target_os = "linux"))]
-    crate::native::use_frame();
+    {
+        crate::native::use_frame();
+        crate::native::use_shown();
+    }
     #[cfg(feature = "mobile")]
     crate::native::use_text_menu();
     use_effect(move || {

@@ -15,6 +15,8 @@ mod device;
 
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
 pub use device::folder;
+#[cfg(all(feature = "native", target_os = "linux"))]
+pub use device::graphics;
 #[cfg(target_arch = "wasm32")]
 pub use device::{CloseRequest, Focus, focused, on_close_request};
 pub use device::{
