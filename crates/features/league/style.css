@@ -15,7 +15,7 @@
 .podium li:nth-child(2) { grid-area: 1/1; }
 .podium li:nth-child(3) { grid-area: 1/3; }
 .podium .step { display: grid; place-items: start center; width: 100%; height: 3rem; margin-top: .4rem; padding-top: .4rem; border-radius: .9rem .9rem .2rem .2rem; background: var(--divider); font-size: 1.15em; font-weight: 700; }
-.podium .place-1 .step { height: 5rem; background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+.podium .place-1 .step { height: 5rem; background: color-mix(in srgb, var(--mark) 30%, var(--surface)); color: var(--text); box-shadow: inset 0 2px 0 var(--mark); }
 .podium .place-2 .step { height: 3.75rem; }
 .league-row { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 3.25rem; padding: .4rem 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; text-align: start; cursor: pointer; }
 .panel-head + .league-row, .panel-head + .invitation .league-row { border-top: 0; }

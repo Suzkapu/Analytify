@@ -63,6 +63,9 @@
 .switch-row:active .switch::after { width: 1.5rem; }
 [aria-checked=true]:active .switch::after { translate: .95rem 0; }
 
+/* The name turns dark while the filled highlight arrives below it. */
+.slider > :is(button, .destination) { transition: scale .32s var(--spring), color .18s; }
+
 /* Menus grow out of their button, sheets and messages rise from the edge. */
 .popover { transform-origin: 100% 0; animation: grow .26s var(--spring); }
 .anchor.start .popover { transform-origin: 0 0; }
