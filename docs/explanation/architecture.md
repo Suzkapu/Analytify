@@ -19,6 +19,7 @@ The website and all apps are one project. They share everything except the small
 | Source | `crates/spotify`, `crates/sample` | Talk to one provider and convert its answers. | Core, Device |
 | Source | `crates/scrobbler` | Reads plays that a scrobbler sends. | Core, Device |
 | Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
+| Stage | `crates/stage` | Opens pages in tests and uses them like a person. Never ships. | Core, Device, Interface, only for tests |
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
 | App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). | everything except the server and Spotify |

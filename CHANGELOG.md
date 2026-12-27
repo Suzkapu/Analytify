@@ -6,6 +6,8 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 - Scrolling in the Linux app follows the wheel at once, with about 60 pictures a second. The app now draws with the graphics card, and the glass is really blurred there. If that fails twice, the app starts without it.
 - The AppImage no longer shows an empty window on computers with new graphics drivers for AMD and Intel.
+- Sharing says when the chosen last day is already over. Before, the date was dropped and the share had no end.
+- A new league no longer gets mixed up with an existing one after you have left or declined another.
 - Cards, lists, buttons and fields are made of glass too, not only the bars and menus. “Soft” is a little softer. The choice is in the settings under Appearance.
 - On a phone the period, the day and the comparison above Stats stay on one line.
 - The installed apps show a new page a little sooner after a click.

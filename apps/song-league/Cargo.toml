@@ -26,5 +26,6 @@ gloo-net.workspace = true
 web = ["dioxus/web"]
 
 [dev-dependencies]
+analytify-stage.workspace = true
 analytify-scrobbler.workspace = true
 analytify-storage.workspace = true

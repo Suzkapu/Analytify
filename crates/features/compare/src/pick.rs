@@ -120,5 +120,8 @@ mod tests {
         assert_eq!(playlist_id(&format!("{open}track/37i9dQ")), None);
         assert_eq!(playlist_id("https://example.com/playlist/37i9dQ"), None);
         assert_eq!(playlist_id("Night Drive"), None);
+        for broken in ["", "37i9dQ!", "?si=x"] {
+            assert_eq!(playlist_id(&format!("{open}playlist/{broken}")), None);
+        }
     }
 }
