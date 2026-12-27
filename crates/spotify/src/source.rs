@@ -5,15 +5,17 @@ use crate::{
     since::{self, Part},
 };
 use analytify_core::{
-    Account, Arrived, Art, Artist, Basis, Capabilities, Completeness, Content, Date, MusicSource,
-    NewPlaylist, Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong, Ranking, Since,
-    SourceError, SourceId, Track, ready,
+    Account, Arrived, Art, Artist, Basis, Capabilities, Completeness, Content, Date, Moment,
+    MusicSource, NewPlaylist, Obstacle, Owner, Pending, Period, PlayLog, Playlist, PlaylistSong,
+    Ranking, Since, SourceError, SourceId, Track, ready,
 };
 use analytify_platform as platform;
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::rc::Rc;
 
+const HOST: &str = "https://api.spotify.com";
 const API: &str = "https://api.spotify.com/v1/me";
 const FAVOURITES: &str = "favourites";
 /// Spotify ranks at most this many entries.
@@ -117,6 +119,7 @@ fn new_songs(songs: &[Rc<Track>]) -> Value {
 /// Follows the pages until the end or until there are enough entries. Also returns how many there
 /// are in total, if Spotify says so.
 async fn read_pages<T>(
+    host: &str,
     first: String,
     limit: usize,
     mut fetch: impl AsyncFnMut(&str) -> Result<Page<T>, SourceError>,
@@ -126,7 +129,10 @@ async fn read_pages<T>(
     let mut next = Some(first);
     while let Some(url) = next.filter(|_| items.len() < limit) {
         // The token only ever goes to Spotify's own API.
-        if !url.starts_with("https://api.spotify.com/") {
+        if !url
+            .strip_prefix(host)
+            .is_some_and(|path| path.starts_with('/'))
+        {
             return Err(SourceError::Denied);
         }
         let page = fetch(&url).await?;
@@ -162,10 +168,22 @@ async fn ranking<T: DeserializeOwned, U>(
     period: Period,
     convert: fn(T) -> U,
 ) -> Result<Ranking<U>, SourceError> {
-    let (items, total) = read_pages(top_address(kind, period), RANKING, read).await?;
+    ranking_from(HOST, kind, period, convert, platform::now, read).await
+}
+
+pub(crate) async fn ranking_from<T, U>(
+    host: &str,
+    kind: &str,
+    period: Period,
+    convert: fn(T) -> U,
+    now: impl Fn() -> Moment,
+    fetch: impl AsyncFnMut(&str) -> Result<Page<T>, SourceError>,
+) -> Result<Ranking<U>, SourceError> {
+    let first = top_address(host, kind, period);
+    let (items, total) = read_pages(host, first, RANKING, fetch).await?;
     Ok(Ranking {
         period,
-        captured: platform::now(),
+        captured: now(),
         source: SourceId::Spotify,
         completeness: ranking_completeness(items.len(), total),
         basis: Basis::Reported,
@@ -173,13 +191,13 @@ async fn ranking<T: DeserializeOwned, U>(
     })
 }
 
-fn top_address(kind: &str, period: Period) -> String {
+fn top_address(host: &str, kind: &str, period: Period) -> String {
     let range = match period {
         Period::FourWeeks => "short_term",
         Period::SixMonths => "medium_term",
         Period::OneYear => "long_term",
     };
-    format!("{API}/top/{kind}?time_range={range}&limit=50")
+    format!("{host}/v1/me/top/{kind}?time_range={range}&limit=50")
 }
 
 impl SpotifySource {
@@ -238,7 +256,14 @@ impl MusicSource for SpotifySource {
             // Spotify returns the last 50 plays and nothing before that.
             let page: Page<convert::PlayJson> =
                 read(&format!("{API}/player/recently-played?limit=50")).await?;
-            Ok(convert::play_log(page.items))
+            let batch = URL_SAFE_NO_PAD.encode(&platform::random_bytes()[..16]);
+            let now = platform::now();
+            Ok(convert::play_log(
+                page.items,
+                &batch,
+                now,
+                platform::local_moment,
+            ))
         })
     }
 
@@ -261,7 +286,7 @@ impl MusicSource for SpotifySource {
                 url: Some("https://open.spotify.com/collection/tracks".into()),
             }];
             let (items, _) =
-                read_pages(format!("{API}/playlists?limit=50"), usize::MAX, read).await?;
+                read_pages(HOST, format!("{API}/playlists?limit=50"), usize::MAX, read).await?;
             lists.extend(items.into_iter().map(|p| convert::playlist(p, &me.id)));
             Ok(lists)
         })
@@ -279,7 +304,7 @@ impl MusicSource for SpotifySource {
         };
         Box::pin(async move {
             let mut songs = Vec::new();
-            read_pages(url, usize::MAX, async |url| {
+            read_pages(HOST, url, usize::MAX, async |url| {
                 let page: Page<convert::PlaylistItemJson> = read(url).await?;
                 let items = vec![(); page.items.len()];
                 songs.extend(page.items.into_iter().filter_map(convert::playlist_song));
@@ -352,7 +377,7 @@ mod tests {
     #[test]
     fn a_missing_second_page_fails_the_whole_request() {
         let mut calls = 0;
-        let mut request = std::pin::pin!(read_pages(API.into(), RANKING, async |_| {
+        let mut request = std::pin::pin!(read_pages(HOST, API.into(), RANKING, async |_| {
             calls += 1;
             if calls == 1 {
                 Ok(Page {
@@ -373,7 +398,7 @@ mod tests {
 
     #[test]
     fn an_empty_page_in_the_middle_never_loops_or_hides_the_rest() {
-        let mut request = std::pin::pin!(read_pages(API.into(), RANKING, async |_| {
+        let mut request = std::pin::pin!(read_pages(HOST, API.into(), RANKING, async |_| {
             Ok(Page::<u32> {
                 items: Vec::new(),
                 next: Some(format!("{API}/next")),
@@ -391,7 +416,7 @@ mod tests {
     fn pages_are_joined_until_the_end_or_the_limit() {
         let read = |limit, last: Vec<u32>| {
             let mut calls = 0;
-            let mut request = std::pin::pin!(read_pages(API.into(), limit, async |_| {
+            let mut request = std::pin::pin!(read_pages(HOST, API.into(), limit, async |_| {
                 calls += 1;
                 let items = if calls == 1 { vec![1, 2] } else { last.clone() };
                 Ok(Page {

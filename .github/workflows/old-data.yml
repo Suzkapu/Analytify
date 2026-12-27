@@ -1,0 +1,31 @@
+name: Old data
+
+# Copies the plays and lists of the previous Analytify to the new server. It only reads the old
+# database and can run as often as needed. Whatever is there already is not added again.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analytify-server
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Import
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash deploy/old-data.sh
+        env:
+          DATABASE_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
+          DEPLOY_USER: ${{ secrets.REMOTE_USER }}

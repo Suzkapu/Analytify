@@ -11,6 +11,8 @@ mod session;
 mod since;
 mod source;
 mod turn;
+#[cfg(not(target_arch = "wasm32"))]
+mod unattended;
 
 pub use session::{
     Access, AuthError, Draft, draft, finish_sign_in, forget_connection, has_session, is_client_id,
@@ -18,3 +20,5 @@ pub use session::{
     take_answer,
 };
 pub use source::SpotifySource;
+#[cfg(not(target_arch = "wasm32"))]
+pub use unattended::{Addresses, Clock, Grant, Keep, Unattended, whose};

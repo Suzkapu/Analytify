@@ -1,6 +1,6 @@
 # Client and service communication
 
-Planned contract for the [local-first architecture](../explanation/project-plan.md). Operation names describe behaviour. Routes, client libraries and storage engines remain open.
+The requests for sync and collecting exist, see [the server](../how-to/sync-server.md#requests). The rest is a plan. Planned contract for the [local-first architecture](../explanation/project-plan.md). Operation names describe behaviour. Routes, client libraries and storage engines remain open.
 
 ## Who calls whom?
 

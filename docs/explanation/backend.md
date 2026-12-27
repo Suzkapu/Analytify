@@ -21,7 +21,7 @@ The first online milestone is [0.1.0](../../ROADMAP.md). Someone using only the 
 7. Stop when Spotify reports an [exhausted quota](../reference/api.md#what-the-screen-does-on-failure). Retrying cannot help until the quota is available again.
 8. When disabled, cancel pending runs and remove credentials no longer needed by another authorised task.
 
-Plan to use Tokio for timers and background work. Consider the calendar scheduler listed in the [tech stack](../reference/tech-stack.md) only if needed. The storage engine for job state, exact interval limits and retention periods remain open.
+`apps/server` does this, see [how to run it](../how-to/sync-server.md). It asks for plays every hour and for lists once a day.
 
 ## Access and recovery
 

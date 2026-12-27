@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily copy of the data for sync and collecting
+
+[Timer]
+OnCalendar=*-*-* 04:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

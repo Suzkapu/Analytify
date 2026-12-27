@@ -2,8 +2,8 @@
 //! list.
 
 use analytify_core::{
-    Album, Art, Artist, ArtistRef, Date, NewPlaylist, Obstacle, Owner, Play, PlayLog, PlayTime,
-    Playlist, PlaylistSong, Service, SourceId, Track, UNVERIFIED, is_verified, isrc,
+    Album, Art, Artist, ArtistRef, Date, Moment, NewPlaylist, Obstacle, Owner, Play, PlayLog,
+    PlayTime, Playlist, PlaylistSong, Service, SourceId, Track, UNVERIFIED, is_verified, isrc,
 };
 use serde::{Deserialize, Deserializer};
 use std::rc::Rc;
@@ -283,12 +283,13 @@ pub fn track(json: TrackJson) -> Track {
     }
 }
 
-pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
-    use analytify_platform as platform;
-    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-
-    // Allocate local IDs independently of the source timestamp and the delivery key.
-    let batch = URL_SAFE_NO_PAD.encode(&platform::random_bytes()[..16]);
+/// `batch` names this delivery. The local IDs come from it, independently of the source timestamp.
+pub fn play_log(
+    items: Vec<PlayJson>,
+    batch: &str,
+    now: Moment,
+    local: impl Fn(&str) -> Option<Moment>,
+) -> PlayLog {
     let plays = items
         .into_iter()
         .enumerate()
@@ -301,7 +302,7 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
             }
             Some(Play {
                 source: SourceId::Spotify,
-                at: platform::local_moment(&json.played_at)?,
+                at: local(&json.played_at)?,
                 track: Rc::new(song),
                 id,
                 time: PlayTime::Unknown,
@@ -311,7 +312,7 @@ pub fn play_log(items: Vec<PlayJson>) -> PlayLog {
         })
         .collect();
     // A window of recent plays does not establish uninterrupted coverage.
-    PlayLog::new(plays, Vec::new(), platform::now())
+    PlayLog::new(plays, Vec::new(), now)
 }
 
 pub fn playlist(json: PlaylistJson, me: &str) -> Playlist {
@@ -556,6 +557,11 @@ mod tests {
         let other = r#", "uri": "spotify:something:x""#;
         assert_eq!(obstacle(other), Some(Obstacle::Unidentified));
         assert_eq!(obstacle(""), Some(Obstacle::Unidentified));
+    }
+
+    fn play_log(items: Vec<PlayJson>) -> PlayLog {
+        let now = Moment::new(Date::new(2026, 5, 14), 12, 0);
+        super::play_log(items, "batch", now, analytify_platform::local_moment)
     }
 
     #[test]

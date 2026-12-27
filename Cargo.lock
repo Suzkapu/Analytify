@@ -190,6 +190,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "analytify-server"
+version = "0.0.1"
+dependencies = [
+ "analytify-collect",
+ "analytify-core",
+ "analytify-legacy",
+ "analytify-members",
+ "analytify-spotify",
+ "analytify-storage",
+ "analytify-sync",
+ "axum",
+ "chrono",
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "analytify-settings"
 version = "0.0.1"
 dependencies = [
@@ -284,6 +303,16 @@ dependencies = [
 name = "analytify-structure"
 version = "0.0.1"
 dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "analytify-sync"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-storage",
+ "serde",
  "serde_json",
 ]
 

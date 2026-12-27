@@ -61,7 +61,8 @@ pub fn layer_of(folder: &str) -> Option<Layer> {
     }
     Some(match folder {
         "crates/core" | "crates/rounds" => Layer::Core,
-        "crates/storage" | "crates/collect" | "crates/legacy" | "crates/members" => Layer::Data,
+        "crates/storage" | "crates/sync" | "crates/collect" | "crates/legacy"
+        | "crates/members" => Layer::Data,
         "crates/platform" => Layer::Device,
         "crates/spotify" | "crates/scrobbler" | "crates/sample" => Layer::Source,
         "crates/ui" => Layer::Interface,
