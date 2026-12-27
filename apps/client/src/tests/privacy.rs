@@ -34,6 +34,7 @@ fn Privacy() -> Element {
     let saved = SavedData {
         state: use_context(),
         remembered: true,
+        online: false,
         export: Callback::new(|_| answer(Err(SavedProblem::Blocked))),
         import: Callback::new(|_| answer(Err(SavedProblem::Blocked))),
         clear: Callback::new(|()| answer(Ok(()))),

@@ -75,6 +75,9 @@ A first visit loads the app from its own address and keeps a copy of it for use 
 | `analytify.spotify.session` | Tab | The sign-in at Spotify | Signing in | Until signing out or closing the tab |
 | `analytify-answers` | Database | Last state of playlists, rankings and recent plays | Signing in | The content until signing out. The empty database stays until the person deletes the website's data |
 | `analytify.answers` | Device | Remembers that this database exists | Signing in | Until everything is deleted in Settings |
+| `analytify` | Database | Rankings and plays over time | Turning on sync or automatic collection | The content until it is deleted in Settings. The empty database stays until the person deletes the website's data |
+| `analytify.saved` | Device | Remembers that this database exists | Turning on sync or automatic collection | Until everything is deleted in Settings |
+| `analytify.online` | Device | For each account the choice for sync and the key of this device for the server | Turning on sync or automatic collection | The key until signing out, the choice until everything is deleted in Settings |
 
 These other addresses are asked, all of them only after the person connects Spotify:
 
@@ -84,7 +87,7 @@ These other addresses are asked, all of them only after the person connects Spot
 | `api.spotify.com` | Playlists, rankings and recent plays |
 | `i.scdn.co` | Covers and pictures of artists, from Spotify. Some pictures come from other addresses that end with `scdn.co` |
 
-The saved history (`analytify.saved` and its database) is switched off. Whether each entry is exempt from consent is a legal question and still open, and so is what the web server logs.
+The server for sync and collecting has the same address as the website. Opening its settings only asks whether it is there. Rankings, plays and the Spotify ID go to it once someone turns on sync or collecting, and [how the server keeps them](../how-to/sync-server.md) is described separately. Whether each entry is exempt from consent is a legal question and still open, and so is what the web server logs.
 
 ## Do we need an agreement control?
 

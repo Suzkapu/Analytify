@@ -43,21 +43,29 @@ jobs:
         run: lychee --offline --include-fragments --no-progress './**/*.md' './.agents/**/*.md' './.github/**/*.md'
 
   foundation:
-    name: Every rule tested (${{ matrix.package }})
+    name: Every rule tested (${{ matrix.package }}, ${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         # Everything else builds on these. Breaking any rule in them must fail a test.
-        package: [analytify-core, analytify-storage, analytify-sync, analytify-collect, analytify-legacy, analytify-rules, analytify-structure]
+        package: [analytify-core, analytify-sync, analytify-collect, analytify-legacy, analytify-rules, analytify-structure]
+        # The first part of one, so all of it.
+        part: [0/1]
+        include:
+          # One job alone needs 20 minutes.
+          - { package: analytify-storage, part: 0/3 }
+          - { package: analytify-storage, part: 1/3 }
+          - { package: analytify-storage, part: 2/3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - run: bash tools/install-checks.sh cargo-mutants
-      - run: cargo mutants --package "$PACKAGE" --jobs 2
+      - run: cargo mutants --package "$PACKAGE" --shard "$PART" --jobs 2
         env:
+          PART: ${{ matrix.part }}
           PACKAGE: ${{ matrix.package }}
 
   old-data:

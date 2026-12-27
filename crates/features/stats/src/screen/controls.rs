@@ -62,12 +62,12 @@ pub fn DateControls(saved: Vec<Date>, current: Option<Date>, earlier: Option<Dat
                         available: before,
                         selected: earlier,
                         onselect: move |day| {
-                            state.earlier.set(Some(day));
+                            state.compare_with(Some(day));
                             earlier_open.set(false);
                         },
                     }
                 }
-                button { r#type: "button", class: "plain", onclick: move |_| state.earlier.set(None),
+                button { r#type: "button", class: "plain", onclick: move |_| state.compare_with(None),
                     Symbol { icon: Icon::Close }
                     {l.t("Vergleich beenden", "Stop comparing")}
                 }
@@ -81,7 +81,7 @@ pub fn DateControls(saved: Vec<Date>, current: Option<Date>, earlier: Option<Dat
                     )),
                     onclick: move |_| {
                         state.missing.set(None);
-                        state.earlier.set(previous);
+                        state.compare_with(previous);
                     },
                     Symbol { icon: Icon::Compare }
                     {l.t("Vergleich", "Compare")}

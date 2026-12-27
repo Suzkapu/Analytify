@@ -3,6 +3,7 @@
 
 mod page;
 mod privacy;
+mod sync;
 
 use analytify_ui::{Density, NoSettings, PerRow, Preferences, SettingsLink};
 use dioxus::prelude::*;

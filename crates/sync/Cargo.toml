@@ -9,9 +9,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+analytify-core.workspace = true
 analytify-storage.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
-analytify-core.workspace = true
 serde_json.workspace = true

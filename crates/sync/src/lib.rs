@@ -5,9 +5,18 @@
 //! not done, and the next run finds the rest on its own. So there is no list of changes and no
 //! position in one that could be wrong.
 
+use analytify_core::{Retention, StorageRules};
 use analytify_storage::{Archive, Library, Marks, StoreError, differing};
 use serde::{Deserialize, Serialize};
 use std::{future::Future, pin::Pin};
+
+/// What someone allows to be saved, on their device and in the middle, by switching this on.
+pub const AGREED: StorageRules = StorageRules {
+    song_rankings: Retention::Unlimited,
+    artist_rankings: Retention::Unlimited,
+    plays: Retention::Unlimited,
+    playlists: Retention::Denied,
+};
 
 /// Why the exchange ended early. What arrived before that stays.
 #[derive(Clone, PartialEq, Eq, Debug)]

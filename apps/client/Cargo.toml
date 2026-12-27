@@ -15,6 +15,7 @@ analytify-platform.workspace = true
 analytify-sample.workspace = true
 analytify-spotify = { workspace = true, optional = true }
 analytify-storage.workspace = true
+analytify-sync.workspace = true
 analytify-ui.workspace = true
 analytify-auth.workspace = true
 analytify-compare.workspace = true
@@ -25,7 +26,14 @@ analytify-settings.workspace = true
 analytify-social.workspace = true
 analytify-stats.workspace = true
 dioxus = { workspace = true, features = ["launch"] }
+serde.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+gloo-net.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+reqwest = { workspace = true, optional = true }
 
 [features]
 # Chosen by `dx build --web`. Without it `cargo test` runs the logic on any computer.
@@ -37,4 +45,4 @@ web = ["dioxus/web"]
 desktop = ["dioxus/desktop", "native"]
 # Android.
 mobile = ["dioxus/mobile", "native"]
-native = ["analytify-platform/native", "analytify-spotify?/native"]
+native = ["dep:reqwest", "analytify-platform/native", "analytify-spotify?/native"]

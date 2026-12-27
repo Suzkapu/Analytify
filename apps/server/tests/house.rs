@@ -687,3 +687,27 @@ fn nobody_can_fill_the_server() {
     assert_eq!(send("id-nora", &nora, "2026-01"), Ok(()));
     assert_eq!(send("id-mira", &mira, "2026-01"), Ok(()));
 }
+
+/// Otherwise a full month could count as an empty one.
+#[test]
+fn a_part_only_takes_what_belongs_to_it() {
+    let (house, fake, engine) = start();
+    let mira = Device::new(&house, "mira");
+    let other = Device::new(&house, "mira");
+    let source = common::person(&fake, "mira");
+    let plays = wait(source.plays()).unwrap();
+    wait(
+        other
+            .library
+            .keep_plays(&plays, analytify_storage::Origin::Device),
+    )
+    .unwrap();
+    let text = at_once(other.library.part("2026-05")).unwrap().to_text();
+    let generation = mira.status().generation;
+    let send = |part: &str| wait(house.exchange(&mira.key, &generation, part, Some(&text)));
+    assert_eq!(send("2026-04").err(), Some(Problem::Unreadable));
+    assert_eq!(send("times").err(), Some(Problem::Unreadable));
+    assert!(music(&engine, "mira").is_empty());
+    assert!(send("2026-05").is_ok());
+    assert!(!music(&engine, "mira").is_empty());
+}

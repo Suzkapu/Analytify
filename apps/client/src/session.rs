@@ -1,16 +1,30 @@
-use crate::{cache::Cache, features::States, pages::Route, provider, saving::Saving};
+use crate::{
+    cache::Cache,
+    features::States,
+    online::{self, Online},
+    pages::Route,
+    provider,
+    saving::Saving,
+    server::{Fault, Website},
+};
 use analytify_auth::Problem;
 use analytify_core::{Source, SourceError};
 use analytify_platform::{self as platform, FileSaved, Store};
 use analytify_sample::SampleSource;
-use analytify_settings::{Added, Answer, Connection, Export, SavedData, SavedProblem};
+use analytify_settings::{
+    self as settings, Added, Answer, Connection, Export, OnlineState, Reach, SavedData,
+    SavedProblem,
+};
+use analytify_sync::AGREED;
 use analytify_ui::{CopyReturn, Ui, open_page, replace_page, use_ui};
-use dioxus::prelude::*;
+use dioxus::{dioxus_core::spawn_forever, prelude::*};
 use std::rc::Rc;
 
 const SAMPLE: &str = "sample";
 const DESTINATION: &str = "destination";
 const COPY: &str = "copy";
+/// Minutes between two rounds with the server while the app is open.
+const REST: u32 = 10;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase {
@@ -29,13 +43,14 @@ pub struct SpotifyAnswer(pub Option<String>);
 fn after_return(
     result: Result<(), Problem>,
     signed_in: bool,
-    copying: bool,
+    // Someone who is signed in was asked for one more permission.
+    more: bool,
 ) -> Result<(), Problem> {
     match result {
-        // Someone who is signed in only leaves to allow saving a copy. Without that, the return is
+        // Someone who is signed in only leaves to allow something more. Without that, the return is
         // an old or a foreign one.
         Err(Problem::Cancelled) if signed_in => Ok(()),
-        Err(_) if signed_in && copying => Ok(()),
+        Err(_) if signed_in && more => Ok(()),
         result => result,
     }
 }
@@ -48,6 +63,16 @@ fn setback(problem: Problem) -> SourceError {
         Problem::Unreadable => SourceError::Unreadable,
         Problem::Failed => SourceError::Failed,
         _ => SourceError::Permission,
+    }
+}
+
+/// What the settings say when the server got no permission.
+fn fault(problem: Problem) -> Fault {
+    match problem {
+        Problem::Offline => Fault::Offline,
+        Problem::Busy | Problem::Failed | Problem::Unreadable => Fault::TryLater,
+        Problem::Storage => Fault::Storage,
+        _ => Fault::Denied,
     }
 }
 
@@ -85,6 +110,7 @@ impl OpenCopy {
 enum Errand {
     SignIn(String),
     AllowSaving(String),
+    AllowCollecting(String),
 }
 
 /// Who is signed in and which source the screens read from.
@@ -95,8 +121,28 @@ pub struct Session {
     errand: Signal<Option<Errand>>,
     saving: CopyValue<Rc<Saving>>,
     cache: CopyValue<Rc<Cache>>,
+    server: CopyValue<Rc<Online>>,
+    /// The account that is open, once it is known.
+    who: CopyValue<Option<String>>,
+    /// What the settings show about the server.
+    state: Signal<OnlineState>,
+    /// Minutes until the next round with the server.
+    rest: CopyValue<u32>,
     ui: Ui,
     states: States,
+}
+
+fn server() -> Online {
+    let access = || -> online::Access {
+        Box::pin(async {
+            provider::access().await.map_err(|error| match error {
+                SourceError::Offline => Fault::Offline,
+                SourceError::Reconnect => Fault::Reconnect,
+                _ => Fault::TryLater,
+            })
+        })
+    };
+    Online::new(Rc::new(Website), Rc::new(access))
 }
 
 impl Session {
@@ -108,6 +154,10 @@ impl Session {
             errand: Signal::new(None),
             saving: CopyValue::default(),
             cache: CopyValue::default(),
+            server: CopyValue::new(Rc::new(server())),
+            who: CopyValue::default(),
+            state: Signal::default(),
+            rest: CopyValue::default(),
             ui,
             states,
         });
@@ -129,6 +179,23 @@ impl Session {
                 session.expire();
             }
         });
+        use_effect(move || {
+            let _ = (ui.returned)();
+            let mut rest = session.rest;
+            // The last round was just now if someone only looked away for a moment.
+            if *rest.peek() + 1 < REST {
+                rest.set(REST);
+                spawn(session.round());
+            }
+        });
+        // Without a device time does not pass.
+        #[cfg(any(feature = "native", target_arch = "wasm32"))]
+        use_future(move || async move {
+            loop {
+                platform::pause(std::time::Duration::from_secs(60)).await;
+                session.minute().await;
+            }
+        });
         let SpotifyAnswer(answer) = use_context();
         use_future(move || {
             let answer = answer.clone();
@@ -145,12 +212,18 @@ impl Session {
 
     async fn restore(mut self, answer: Option<String>) {
         if let Some(answer) = answer {
+            let for_server = provider::asks_for_server();
             let result = provider::finish_sign_in(&answer).await;
             let copy = OpenCopy::take();
-            let setback = result.err().map(setback);
-            match after_return(result, provider::has_session(), copy.is_some()) {
+            let setback = result.as_ref().err().map(|problem| setback(*problem));
+            let more = copy.is_some() || for_server;
+            let returned = result.as_ref().map(|_| ()).map_err(|problem| *problem);
+            match after_return(returned, provider::has_session(), more) {
                 Ok(()) => {
                     self.open_spotify().await;
+                    if for_server {
+                        spawn_forever(self.start_collecting(result.map_err(fault)));
+                    }
                     if let Some(copy) = copy {
                         self.go_on(copy, setback);
                     }
@@ -187,20 +260,31 @@ impl Session {
     }
 
     /// Finds out whose data it is before anything is shown, if it may be saved.
-    async fn open_spotify(self) {
+    async fn open_spotify(mut self) {
         let cache = self.cache.peek().clone();
         let mut live = provider::source(&cache).await;
+        let mut who = None;
         if let Some(source) = live {
+            who = source.account().await.ok().map(|account| account.id);
+            let rules = who.as_deref().map(|who| match online::agreed(who) {
+                true => AGREED,
+                false => source.capabilities().storage,
+            });
             let saving = self.saving.peek().clone();
-            live = Some(saving.start(source, platform::now()).await);
+            live = Some(saving.start(source, rules, platform::now()).await);
         }
         self.show(Phase::Spotify, live);
+        self.meet(who);
+        // The app loads today's lists first, so the next round already takes them along.
+        self.rest.set(1);
+        spawn_forever(self.round());
     }
 
     /// Switches the source and clears everything the previous one left behind.
     fn show(mut self, phase: Phase, live: Option<Source>) {
         if phase != Phase::Spotify {
             self.saving.peek().stop();
+            self.meet(None);
         }
         self.states.clear();
         if phase == Phase::Sample {
@@ -255,6 +339,7 @@ impl Session {
         let answer = match &errand {
             Errand::SignIn(client) => provider::sign_in(client).await,
             Errand::AllowSaving(client) => provider::allow_saving(client).await,
+            Errand::AllowCollecting(client) => provider::allow_collecting(client).await,
         };
         match answer {
             Ok(Some(answer)) => self.restore(Some(answer)).await,
@@ -267,6 +352,9 @@ impl Session {
                     self.go_on(copy, Some(setback(problem)));
                 }
             }
+            Err(problem) if matches!(errand, Errand::AllowCollecting(_)) => {
+                self.start_collecting(Err(fault(problem))).await;
+            }
             Err(problem) => self.phase.set(Phase::SignedOut(Some(problem))),
         }
     }
@@ -277,9 +365,13 @@ impl Session {
         platform::remove(Store::Tab, COPY);
         let cache = self.cache.peek().clone();
         cache.leave();
+        let (server, who) = (self.server.peek().clone(), self.who.peek().clone());
         // The page with the button is gone before this is done.
-        dioxus::dioxus_core::spawn_forever(async move {
+        spawn_forever(async move {
             cache.finish_leaving().await;
+            if let Some(who) = who {
+                server.leave(&who).await;
+            }
         });
     }
 
@@ -305,6 +397,7 @@ impl Session {
         SavedData {
             state: saving.state(),
             remembered: cache.is_open(),
+            online: (self.state)().known,
             export: Callback::new(move |what: Export| -> Answer<FileSaved> {
                 let saving = export.clone();
                 let language = self.ui.language();
@@ -316,14 +409,263 @@ impl Session {
             }),
             clear: Callback::new(move |()| -> Answer<()> {
                 let saving = clear.clone();
-                Box::pin(async move { saving.clear().await })
+                Box::pin(async move {
+                    self.step_back().await;
+                    saving.clear().await
+                })
             }),
             wipe: Callback::new(move |()| -> Answer<()> {
                 let (saving, cache) = (wipe.clone(), cache.clone());
                 Box::pin(async move {
+                    self.step_back().await;
+                    let server = self.server.peek().clone();
+                    server.forget_all().await;
                     saving.wipe().await?;
                     cache.clear().await.map_err(|_| SavedProblem::Blocked)
                 })
+            }),
+        }
+    }
+
+    /// Shows what the switches of this account are set to.
+    fn meet(mut self, who: Option<String>) {
+        let phase = *self.phase.peek();
+        self.state.set(OnlineState {
+            reach: match (phase, &who) {
+                (Phase::Spotify, Some(_)) => Reach::Checking,
+                (Phase::Spotify, None) => Reach::Away(Fault::TryLater),
+                _ => Reach::Sample,
+            },
+            ..OnlineState::default()
+        });
+        self.who.set(who);
+        self.read_switches();
+    }
+
+    /// Another tab or a problem can have changed them as well.
+    fn read_switches(mut self) {
+        if let Some(who) = &*self.who.peek() {
+            let mut state = self.state.write();
+            (state.sync, state.known) = (online::syncs(who), online::agreed(who));
+        }
+    }
+
+    /// Whether the same person is still there after something took a while.
+    fn is_still(self, who: &str) -> bool {
+        self.who.peek().as_deref() == Some(who)
+    }
+
+    #[cfg(any(feature = "native", target_arch = "wasm32"))]
+    async fn minute(mut self) {
+        let rest = *self.rest.peek();
+        self.rest.set(rest.saturating_sub(1));
+        if rest == 0 {
+            self.rest.set(REST);
+            self.round().await;
+        }
+    }
+
+    /// Brings this device and the server to the same state, if someone switched that on.
+    async fn round(mut self) {
+        let Some(who) = self.who.peek().clone() else {
+            return;
+        };
+        let (server, saving) = (self.server.peek().clone(), self.saving.peek().clone());
+        if !online::takes_part(&who) || self.state.peek().busy {
+            return;
+        }
+        let Ok(kept) = saving.kept() else {
+            // Another tab saves already, or the device does not allow it.
+            self.state.write().problem = Some(Fault::Storage);
+            return;
+        };
+        self.state.write().busy = true;
+        let done = server.round(&who, kept.library()).await;
+        if !self.is_still(&who) {
+            return;
+        }
+        self.state.write().busy = false;
+        match done {
+            Ok(None) => {}
+            Ok(Some(done)) => {
+                let mut state = self.state.write();
+                state.synced = Some(platform::now());
+                state.problem = None;
+                drop(state);
+                if done.rankings + done.plays > 0 && kept.reread().await.is_ok() {
+                    self.show_arrivals(done.rankings > 0);
+                }
+            }
+            Err(fault) => {
+                self.state.write().problem = Some(fault);
+                if fault == Fault::StartedOver {
+                    self.ui.say(fault.text(self.ui.language()));
+                }
+            }
+        }
+        self.read_switches();
+        self.look().await;
+    }
+
+    /// The open page reads its data again, without losing anything someone chose there.
+    fn show_arrivals(mut self, rankings: bool) {
+        let source = self.ui.source.peek().clone();
+        if rankings {
+            let stats = self.states.stats();
+            let days = source.ranking_dates(stats.period());
+            let start = self.ui.prefs.peek().compare_start;
+            stats.days_arrived(start, &days);
+        }
+        self.ui.source.set(source);
+    }
+
+    /// Whether there is a server, and what it does for this account.
+    async fn look(mut self) {
+        let Some(who) = self.who.peek().clone() else {
+            return;
+        };
+        let server = self.server.peek().clone();
+        let seen = server.look(&who).await;
+        if !self.is_still(&who) {
+            return;
+        }
+        let mut state = self.state.write();
+        match seen {
+            Ok(collecting) => {
+                state.collecting = collecting;
+                state.reach = Reach::Ready;
+            }
+            Err(fault) => state.reach = Reach::Away(fault),
+        }
+    }
+
+    /// Runs something that a switch asked for, and says how it went.
+    async fn switch<T>(mut self, work: impl Future<Output = Result<T, Fault>>) -> bool {
+        self.state.write().busy = true;
+        let result = work.await;
+        self.state.write().busy = false;
+        if let Err(fault) = result {
+            self.ui.say(fault.text(self.ui.language()));
+        }
+        self.read_switches();
+        result.is_ok()
+    }
+
+    /// From now on music stays on this device, so the source has to know.
+    async fn agree(self) {
+        if self.saving.peek().kept().is_ok() {
+            self.round().await;
+        } else {
+            self.open_spotify().await;
+        }
+    }
+
+    async fn set_sync(self, on: bool) {
+        let (Some(who), l) = (self.who.peek().clone(), self.ui.language()) else {
+            return;
+        };
+        let server = self.server.peek().clone();
+        if !on {
+            server.stop_sync(&who, self.state.peek().collecting.is_some());
+            self.read_switches();
+            self.ui.say(l.t(
+                "Sync ist auf diesem Gerät aus. Gespeicherte Musik bleibt.",
+                "Sync is off on this device. Saved music stays.",
+            ));
+        } else if self.switch(server.start_sync(&who)).await {
+            self.agree().await;
+            self.ui.say(l.t("Sync ist an.", "Sync is on."));
+        }
+    }
+
+    async fn set_collecting(mut self, on: bool) {
+        let Some(who) = self.who.peek().clone() else {
+            return;
+        };
+        if on {
+            let Some(client) = provider::saved_client_id() else {
+                return;
+            };
+            let _ = platform::write(Store::Tab, DESTINATION, "/settings/sync");
+            self.errand.set(Some(Errand::AllowCollecting(client)));
+            return;
+        }
+        let server = self.server.peek().clone();
+        if self.switch(server.stop_collecting(&who)).await {
+            self.state.write().collecting = None;
+            let l = self.ui.language();
+            self.ui.say(l.t(
+                "Die Erfassung ist aus. Was da ist, bleibt.",
+                "Collection is off. What is there stays.",
+            ));
+        }
+    }
+
+    /// Goes on after Spotify asked for the permission of the server.
+    async fn start_collecting(self, permit: Result<Option<String>, Fault>) {
+        let (Some(who), l) = (self.who.peek().clone(), self.ui.language()) else {
+            return;
+        };
+        let permit = match permit {
+            Ok(Some(permit)) => permit,
+            Ok(None) | Err(Fault::Denied) => {
+                return self.ui.say(l.t(
+                    "Ohne die Erlaubnis bleibt die Erfassung, wie sie war.",
+                    "Without the permission, collection stays as it was.",
+                ));
+            }
+            Err(fault) => return self.ui.say(fault.text(l)),
+        };
+        let server = self.server.peek().clone();
+        if self.switch(server.start_collecting(&who, &permit)).await {
+            self.agree().await;
+            self.look().await;
+            self.ui
+                .say(l.t("Die Erfassung ist an.", "Collection is on."));
+        }
+    }
+
+    async fn delete_online(mut self) {
+        let Some(who) = self.who.peek().clone() else {
+            return;
+        };
+        let server = self.server.peek().clone();
+        if self.switch(server.delete(&who)).await {
+            self.state.write().collecting = None;
+            let l = self.ui.language();
+            self.ui
+                .say(l.t("Online ist nichts mehr da.", "Nothing is left online."));
+        }
+    }
+
+    /// Ends the exchange, so that nothing comes back while saved music is deleted.
+    async fn step_back(self) {
+        if let Some(who) = &*self.who.peek() {
+            online::step_back(who);
+        }
+        let server = self.server.peek().clone();
+        server.settle().await;
+        self.read_switches();
+    }
+
+    /// The page with a switch can be left before the server answers, so its work goes on without it.
+    pub fn online(self) -> settings::Online {
+        settings::Online {
+            state: (self.state)(),
+            look: EventHandler::new(move |()| {
+                spawn_forever(self.look());
+            }),
+            sync: EventHandler::new(move |on| {
+                spawn_forever(self.set_sync(on));
+            }),
+            collect: EventHandler::new(move |on| {
+                spawn_forever(self.set_collecting(on));
+            }),
+            sync_now: EventHandler::new(move |()| {
+                spawn_forever(self.round());
+            }),
+            delete: EventHandler::new(move |()| {
+                spawn_forever(self.delete_online());
             }),
         }
     }
@@ -360,6 +702,18 @@ mod tests {
         for problem in [Problem::Cancelled, Problem::Denied, Problem::Offline] {
             assert_eq!(after_return(Err(problem), true, true), Ok(()));
             assert_eq!(after_return(Err(problem), false, true), Err(problem));
+        }
+    }
+
+    #[test]
+    fn the_settings_explain_why_the_server_got_no_permission() {
+        assert_eq!(fault(Problem::Offline), Fault::Offline);
+        assert_eq!(fault(Problem::Storage), Fault::Storage);
+        for later in [Problem::Busy, Problem::Failed, Problem::Unreadable] {
+            assert_eq!(fault(later), Fault::TryLater);
+        }
+        for no in [Problem::Cancelled, Problem::Denied] {
+            assert_eq!(fault(no), Fault::Denied);
         }
     }
 
