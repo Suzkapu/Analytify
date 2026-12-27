@@ -287,13 +287,11 @@ fn an_invitation_that_no_longer_counts_says_so() {
             true,
         )
     }
-    let screens: [(fn() -> Element, &str); 3] = [
-        (expired, "The invitation expired."),
-        (full, "The league is full."),
-        (closed, "The league is closed."),
-    ];
-    for (screen, reason) in screens {
-        let page = open(screen);
+    for (page, reason) in [
+        (open(expired), "The invitation expired."),
+        (open(full), "The league is full."),
+        (open(closed), "The league is closed."),
+    ] {
         assert!(!page.can_press("Join"), "{reason}");
         assert!(page.can_press("Decline"));
         assert!(page.text().contains(reason), "{reason}");

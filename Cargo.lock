@@ -246,6 +246,7 @@ dependencies = [
  "analytify-platform",
  "analytify-sample",
  "analytify-scrobbler",
+ "analytify-stage",
  "analytify-storage",
  "analytify-ui",
  "dioxus",
