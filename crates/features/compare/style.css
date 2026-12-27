@@ -1,7 +1,7 @@
 .sources { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .source { min-height: 6rem; padding: .75rem 1rem .75rem .75rem; border-color: var(--edge); border-radius: var(--radius); background: var(--panel); justify-content: flex-start; text-align: start; gap: .9rem; }
 .source strong { font-size: 1.1em; }
-.source > .icon:first-child { color: var(--accent); }
+.source > .icon:first-child { color: var(--mark); }
 .source .cover { width: 5rem; }
 .source .grow > * { display: block; }
 @media (max-width: 34rem) {
@@ -11,7 +11,7 @@
   .source .cover { grid-column: 1/-1; width: calc(100% + 1.5rem); margin-inline: -.75rem; border-radius: 0; }
   .source:not(:has(.cover)) { flex-direction: column; align-items: flex-start; }
 }
-.mark { display: inline-block; width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--accent); background: var(--accent); }
+.mark { display: inline-block; width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--mark); background: var(--mark); }
 .mark.second { background: none; }
 small.song-sources { display: flex; flex-wrap: wrap; gap: .1rem .8rem; }
 
@@ -23,7 +23,7 @@ small.song-sources { display: flex; flex-wrap: wrap; gap: .1rem .8rem; }
 .venn text.on { fill: var(--on-fill); }
 .regions { display: grid; gap: .4rem; }
 .regions button { justify-content: flex-start; text-align: start; background: none; }
-.regions button[aria-pressed=true] { background: var(--tint); border-color: var(--accent); }
+.regions button[aria-pressed=true] { background: var(--tint); border-color: var(--mark); }
 @media (min-width: 48rem) { .venn { grid-template-columns: 24rem minmax(0, 26rem); justify-content: center; gap: 2.5rem; } }
 
 .pick-list button { width: 100%; justify-content: flex-start; text-align: start; padding: .5rem; border-radius: .9rem; }

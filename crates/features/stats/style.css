@@ -2,7 +2,7 @@
 .choices { display: flex; flex-wrap: wrap; gap: .5rem; }
 .tiles .rank { position: absolute; top: .6rem; inset-inline-start: .6rem; z-index: 1; min-width: 2.2rem; padding: .4rem .6rem; border-radius: 1rem; background: var(--surface); color: var(--accent); text-align: center; pointer-events: none; }
 /* First place spans the list with a larger cover, and the next places stay in view. */
-.tiles .item.first { grid-column: 1/-1; flex-flow: row wrap; align-items: center; gap: 1rem; background: linear-gradient(100deg, color-mix(in srgb, var(--glow) 60%, transparent), var(--veil) 80%); border-color: color-mix(in srgb, var(--accent) 35%, var(--edge)); }
+.tiles .item.first { grid-column: 1/-1; flex-flow: row wrap; align-items: center; gap: 1rem; background: linear-gradient(100deg, color-mix(in srgb, var(--glow) 60%, transparent), var(--veil) 55%); border-color: color-mix(in srgb, var(--accent) 35%, var(--edge)); }
 .tiles .first .entry strong { font-size: 1.5em; letter-spacing: -.025em; line-height: 1.15; }
 .tiles .first .rank { position: static; min-width: 2rem; padding: 0; background: none; font-size: 1.9em; }
 .tiles .item.first > .cover, .tiles .item.first > .cover:not(.round) { width: clamp(5.5rem, 14vw, 8rem); margin: 0; }
@@ -20,13 +20,13 @@
 .past-ranks li { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--divider); }
 .past-ranks li:last-child { border: 0; }
 .past-ranks button { padding-inline: 0; font-weight: 500; text-decoration: underline var(--border); text-underline-offset: .25em; }
-.past-ranks button[aria-pressed=true] { font-weight: 750; text-decoration-color: var(--accent); }
+.past-ranks button[aria-pressed=true] { font-weight: 750; text-decoration-color: var(--mark); }
 
 .genre .entry { gap: .5rem; padding-block: .4rem; }
 .genre .entry > * { width: 100%; }
 .bar { position: relative; height: .8rem; border-radius: .5rem; background: var(--raised); overflow: hidden; }
 .bar > * { position: absolute; inset-block: 0; }
-.bar-now { inset-inline-start: 0; background: var(--accent); }
+.bar-now { inset-inline-start: 0; background: var(--mark); }
 .bar-change { background: repeating-linear-gradient(-45deg, var(--quiet) 0 2px, transparent 2px 6px); }
 .bar-then { width: 3px; margin-inline-start: -2px; background: var(--text); }
 .genre-artists { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; }
@@ -39,6 +39,6 @@
   .choices > * { flex: 1 1 6.6rem; min-width: 0; }
   .choices > .anchor { flex-basis: 5.8rem; }
   .choices > .anchor > button { width: 100%; }
-  .choices button, .choices select { padding-inline: .6rem; }
-  .choices select { padding-inline-end: 1.75rem; }
+  .choices > .anchor:only-child { flex: none; }
+  .choices button { padding-inline: .6rem; }
 }
