@@ -1,5 +1,5 @@
 use crate::{LIMITS, League, LeagueState, Member, screen::name};
-use analytify_ui::{Confirm, Dialog, InviteLink, Language, use_ui};
+use analytify_ui::{Confirm, Dialog, Dropdown, InviteLink, Language, use_ui};
 use dioxus::prelude::*;
 use std::rc::Rc;
 
@@ -18,7 +18,7 @@ pub fn Create(onclose: EventHandler<()>) -> Element {
     let l = ui.language();
     let mut state = use_context::<LeagueState>();
     let mut title = use_signal(String::new);
-    let mut zone = use_signal(|| ZONES[0].to_string());
+    let mut zone = use_signal(|| ZONES[0]);
     let mut limit = use_signal(|| 10_usize);
     let valid = !title.read().trim().is_empty() && LIMITS.contains(&limit());
     rsx! {
@@ -40,7 +40,7 @@ pub fn Create(onclose: EventHandler<()>) -> Element {
                         .push(League {
                             id: id.clone(),
                             name: title.read().trim().to_string(),
-                            zone: zone(),
+                            zone: zone().to_string(),
                             limit: limit(),
                             owner: me.id,
                             members: vec![me],
@@ -56,12 +56,14 @@ pub fn Create(onclose: EventHandler<()>) -> Element {
                     "Name"
                     input { required: true, maxlength: "60", initial_value: "{title}", oninput: move |e| title.set(e.value()) }
                 }
-                label { class: "field",
-                    {l.t("Zeitzone für den Reset", "Time zone for the reset")}
-                    select { onchange: move |e| zone.set(e.value()),
-                        for option in ZONES {
-                            option { key: "{option}", value: option, selected: option == zone(), "{option}" }
-                        }
+                div { class: "field",
+                    span { "aria-hidden": "true", {l.t("Zeitzone für den Reset", "Time zone for the reset")} }
+                    Dropdown {
+                        class: "start",
+                        title: l.t("Zeitzone für den Reset", "Time zone for the reset"),
+                        options: ZONES.map(|zone| (zone, zone.to_string())).to_vec(),
+                        value: zone(),
+                        onchange: move |choice| zone.set(choice),
                     }
                 }
                 label { class: "field",

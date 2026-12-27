@@ -127,7 +127,10 @@ fn stats_reads_category_then_dates_then_search_then_ranking() {
         page.place(".ranking"),
     ];
     assert!(order.is_sorted(), "{order:?}");
-    assert_eq!(page.texts(".choices button"), ["14. Mai", "Vergleich"]);
+    assert_eq!(
+        page.texts(".choices button"),
+        ["4 Wochen", "14. Mai", "Vergleich"]
+    );
 }
 
 #[test]

@@ -126,13 +126,14 @@ fn controls_have_a_soft_edge_and_fields_a_strong_one() {
         const add=(tag)=>app.appendChild(document.createElement(tag));
         const button=getComputedStyle(add('button')).borderTopColor;
         const search=add('div'); search.className='search';
-        const fields=[add('input'),add('select'),search].map(f=>getComputedStyle(f).borderTopColor);
+        const dropdown=add('button'); dropdown.className='dropdown';
+        const fields=[add('input'),dropdown,search].map(f=>getComputedStyle(f).borderTopColor);
         const probe=add('i'); probe.style.color='var(--border)';
         const strong=getComputedStyle(probe).color; probe.style.color='var(--edge)';
         return [button, getComputedStyle(probe).color, strong, ...fields];
     })()"#);
     assert_eq!(roles[0], roles[1], "button edge");
-    for (field, name) in ["input", "select", "search"].iter().enumerate() {
+    for (field, name) in ["input", "dropdown", "search"].iter().enumerate() {
         assert_eq!(roles[field + 3], roles[2], "edge of {name}");
     }
 }

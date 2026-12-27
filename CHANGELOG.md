@@ -2,6 +2,10 @@
 
 What changed for people who use Analytify, newest first. All versions so far are previews. The files are under [Releases](https://github.com/Suzkapu/Analytify/releases).
 
+## 27 December 2026
+
+- Choosing a period, a layout or a time zone opens a menu that looks like the rest of the app, no longer the grey one of the phone.
+
 ## 26 December 2026
 
 - The colours are stronger, and the dots in the background are spread differently at every start.

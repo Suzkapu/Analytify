@@ -32,8 +32,8 @@ h3 { font-size: 1em; line-height: 1.35; font-weight: 700; }
 small { font-size: .875em; color: var(--quiet); }
 p { max-width: 68ch; text-wrap: pretty; }
 a { color: var(--accent); }
-button, input, select, textarea { font: inherit; color: inherit; }
-button, a, select, summary { cursor: pointer; }
+button, input, textarea { font: inherit; color: inherit; }
+button, a, summary { cursor: pointer; }
 button:disabled { cursor: default; }
 /* No box of the browser over a touched control, it gives way instead. Its name is not text to select,
    and two quick touches are two touches and not a wish to zoom. */
