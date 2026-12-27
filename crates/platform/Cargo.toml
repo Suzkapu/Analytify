@@ -5,8 +5,8 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# Talking to Android and to the graphics driver on Linux needs unsafe code in one place each. It stays
-# forbidden in every other crate.
+# Talking to Android and to the graphics driver on Linux, and choosing how WebKitGTK draws, needs unsafe
+# code in one place each. It stays forbidden in every other crate.
 [lints.rust]
 unsafe_code = "deny"
 
