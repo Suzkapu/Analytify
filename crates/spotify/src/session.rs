@@ -76,7 +76,7 @@ pub struct Me {
 
 impl Me {
     /// Without the permanent ID nobody could tell later whose data it was.
-    fn account(self) -> Result<Account, SourceError> {
+    pub(crate) fn account(self) -> Result<Account, SourceError> {
         let id = self.account_id.filter(|id| !id.is_empty());
         Ok(Account {
             source: SourceId::Spotify,
@@ -125,10 +125,10 @@ impl Session {
 }
 
 #[derive(Deserialize)]
-struct TokenAnswer {
-    access_token: String,
-    expires_in: f64,
-    refresh_token: Option<String>,
+pub(crate) struct TokenAnswer {
+    pub access_token: String,
+    pub expires_in: f64,
+    pub refresh_token: Option<String>,
     scope: Option<String>,
 }
 
@@ -285,7 +285,7 @@ async fn verify(token: &str) -> Result<Me, SourceError> {
     known(get("https://api.spotify.com/v1/me", token).await?)
 }
 
-fn known(me: Me) -> Result<Me, SourceError> {
+pub(crate) fn known(me: Me) -> Result<Me, SourceError> {
     if me.id.is_empty() {
         return Err(SourceError::Denied);
     }

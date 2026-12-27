@@ -8,7 +8,7 @@ use std::{task::Poll, time::Duration};
 const RETRIES: u32 = 3;
 /// How long an answer may take.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-const PATIENCE: Duration = Duration::from_secs(20);
+pub const PATIENCE: Duration = Duration::from_secs(20);
 /// Nobody looks at an empty page for longer than this.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 const LONGEST_BREAK: Duration = Duration::from_secs(10);
@@ -16,7 +16,7 @@ const LONGEST_BREAK: Duration = Duration::from_secs(10);
 /// Why there is no answer, and how many seconds Spotify wants to be left alone.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
 #[derive(Debug)]
-struct Refusal {
+pub struct Refusal {
     error: SourceError,
     seconds: Option<u64>,
 }
@@ -74,25 +74,34 @@ async fn in_time<T>(
 /// Asks again after a short break if Spotify wants one or the answer got lost. Only for reading, because writing twice
 /// could add something twice.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-async fn patiently<T>(mut ask: impl AsyncFnMut() -> Result<T, Refusal>) -> Result<T, SourceError> {
+async fn patiently<T>(ask: impl AsyncFnMut() -> Result<T, Refusal>) -> Result<T, SourceError> {
+    let pause = analytify_platform::pause;
+    patiently_with(ask, pause, analytify_platform::is_online).await
+}
+
+pub async fn patiently_with<T, P: Future<Output = ()>>(
+    mut ask: impl AsyncFnMut() -> Result<T, Refusal>,
+    pause: impl Fn(Duration) -> P,
+    is_online: impl Fn() -> bool,
+) -> Result<T, SourceError> {
     let mut retries = 0;
     loop {
         let refusal = match ask().await {
             Ok(answer) => return Ok(answer),
             Err(refusal) => refusal,
         };
-        let online = analytify_platform::is_online();
+        let online = is_online();
         let Some(wait) = break_after(&refusal, retries, online) else {
             return Err(refusal.error);
         };
-        analytify_platform::pause(wait).await;
+        pause(wait).await;
         retries += 1;
     }
 }
 
 /// Turns a refusal into something a screen can explain.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-fn error_for(status: u16, body: &str) -> SourceError {
+pub fn error_for(status: u16, body: &str) -> SourceError {
     match status {
         400 | 401 => SourceError::Reconnect,
         403 | 404 => SourceError::Denied,
@@ -110,7 +119,7 @@ fn reason(body: &str) -> Option<String> {
 
 /// Like `error_for`, but only the token address answers 400 to an expired sign-in.
 #[cfg_attr(not(any(feature = "native", target_arch = "wasm32")), allow(dead_code))]
-fn api_error_for(status: u16, body: &str) -> SourceError {
+pub fn api_error_for(status: u16, body: &str) -> SourceError {
     match status {
         400 => SourceError::Denied,
         status => error_for(status, body),
@@ -183,25 +192,13 @@ mod web {
 #[cfg(target_arch = "wasm32")]
 pub use web::{get, post_form, post_json};
 
-#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-mod native {
+/// Requests outside a browser.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod wire {
     use super::*;
-    use reqwest::{Client, RequestBuilder};
-    use std::sync::OnceLock;
+    use reqwest::RequestBuilder;
 
-    fn client() -> &'static Client {
-        static CLIENT: OnceLock<Client> = OnceLock::new();
-        CLIENT.get_or_init(|| {
-            Client::builder()
-                // The tests talk to a server on the same computer.
-                .https_only(!cfg!(test))
-                .timeout(PATIENCE)
-                .build()
-                .expect("the certificates are part of the app")
-        })
-    }
-
-    async fn read<T: DeserializeOwned>(
+    pub async fn read<T: DeserializeOwned>(
         request: RequestBuilder,
         error_for: fn(u16, &str) -> SourceError,
     ) -> Result<T, Refusal> {
@@ -215,6 +212,25 @@ mod native {
             return Err(Refusal { error, seconds });
         }
         Ok(understood(&body)?)
+    }
+}
+
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod native {
+    use super::{wire::read, *};
+    use reqwest::Client;
+    use std::sync::OnceLock;
+
+    fn client() -> &'static Client {
+        static CLIENT: OnceLock<Client> = OnceLock::new();
+        CLIENT.get_or_init(|| {
+            Client::builder()
+                // The tests talk to a server on the same computer.
+                .https_only(!cfg!(test))
+                .timeout(PATIENCE)
+                .build()
+                .expect("the certificates are part of the app")
+        })
     }
 
     pub async fn get<T: DeserializeOwned>(url: &str, token: &str) -> Result<T, SourceError> {
