@@ -170,6 +170,10 @@ fn what_sync_leaves_on_the_device_is_known_and_can_be_deleted() {
     let server = Server::start(&old_data());
     site.add_server(Some(server.address.clone()));
     let mut page = device(&site);
+    // On a slow computer the settings can open before Stats has asked for its pictures.
+    page.wait(
+        "performance.getEntriesByType('resource').some(asked => asked.name.includes('i.scdn.co'))",
+    );
     turn_on_sync(&mut page);
     let signed_in = [
         "accounts.spotify.com",
