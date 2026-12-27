@@ -5,8 +5,8 @@ use analytify_platform as platform;
 use analytify_spotify::{self as spotify, Access, AuthError, SpotifySource};
 
 pub use spotify::{
-    draft, forget_connection, has_session, is_client_id, redirect_address, resume_sign_in,
-    save_draft, saved_client_id, sign_out, take_answer,
+    asks_for_server, draft, forget_connection, has_session, is_client_id, redirect_address,
+    resume_sign_in, save_draft, saved_client_id, sign_out, take_answer,
 };
 
 pub const AVAILABLE: bool = true;
@@ -36,8 +36,22 @@ pub async fn allow_saving(client: &str) -> Result<Option<String>, Problem> {
     answer.map_err(problem)
 }
 
-pub async fn finish_sign_in(answer: &str) -> Result<(), Problem> {
-    spotify::finish_sign_in(answer).await.map_err(problem)
+/// Asks for a permission of its own for the server. The session here stays as it is.
+pub async fn allow_collecting(client: &str) -> Result<Option<String>, Problem> {
+    let answer = spotify::sign_in(client, Access::Collect).await;
+    answer.map_err(problem)
+}
+
+/// Hands out what the server needs if the question was for it.
+pub async fn finish_sign_in(answer: &str) -> Result<Option<String>, Problem> {
+    let permit = spotify::finish_sign_in(answer).await.map_err(problem)?;
+    let text = permit.map(|permit| serde_json::to_string(&permit));
+    text.transpose().map_err(|_| Problem::Unreadable)
+}
+
+/// Shows the server who is signed in here.
+pub async fn access() -> Result<String, SourceError> {
+    spotify::access_token().await
 }
 
 fn problem(error: AuthError) -> Problem {

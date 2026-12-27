@@ -310,7 +310,12 @@ fn League() -> Element {
 fn SettingsHome() -> Element {
     let session = use_context::<Session>();
     rsx! {
-        SettingsScreen { category: None, connection: session.connection(), saved: session.saved_data() }
+        SettingsScreen {
+            category: None,
+            connection: session.connection(),
+            saved: session.saved_data(),
+            online: session.online(),
+        }
     }
 }
 
@@ -318,7 +323,13 @@ fn SettingsHome() -> Element {
 fn Settings(category: String, topic: String) -> Element {
     let session = use_context::<Session>();
     rsx! {
-        SettingsScreen { category, topic, connection: session.connection(), saved: session.saved_data() }
+        SettingsScreen {
+            category,
+            topic,
+            connection: session.connection(),
+            saved: session.saved_data(),
+            online: session.online(),
+        }
     }
 }
 

@@ -84,6 +84,8 @@ pub struct SavedData {
     pub state: SavedState,
     /// The last lists stay on this device until someone signs out, also without saving.
     pub remembered: bool,
+    /// There can be more of it on the server.
+    pub online: bool,
     pub export: Callback<Export, Answer<FileSaved>>,
     /// Takes the text of an exported file.
     pub import: Callback<String, Answer<Added>>,
@@ -206,10 +208,17 @@ pub fn SavedMusic(saved: SavedData) -> Element {
         if confirm() {
             Confirm {
                 title: l.t("Gespeicherte Musik löschen?", "Delete saved music?"),
-                text: l.t(
-                    "Alle gespeicherten Songs, Rankings und Wiedergaben dieses Kontos werden von diesem Gerät entfernt. Nur eine gesicherte Datei bringt sie zurück.",
-                    "This removes all saved songs, rankings and plays of this account from this device. Only an exported file brings them back.",
-                ),
+                text: if saved.online {
+                    l.t(
+                        "Alle gespeicherten Songs, Rankings und Wiedergaben dieses Kontos werden von diesem Gerät entfernt. Sync geht hier aus. Was online ist, bleibt dort und kommt zurück, wenn du Sync wieder einschaltest.",
+                        "This removes all saved songs, rankings and plays of this account from this device. Sync turns off here. What is online stays there and comes back when you turn sync on again.",
+                    )
+                } else {
+                    l.t(
+                        "Alle gespeicherten Songs, Rankings und Wiedergaben dieses Kontos werden von diesem Gerät entfernt. Nur eine gesicherte Datei bringt sie zurück.",
+                        "This removes all saved songs, rankings and plays of this account from this device. Only an exported file brings them back.",
+                    )
+                },
                 action: l.t("Löschen", "Delete"),
                 onclose: move |()| confirm.set(false),
                 onconfirm: move |()| {

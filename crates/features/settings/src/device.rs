@@ -120,17 +120,34 @@ pub fn PrivacySettings(connection: Connection, saved: SavedData) -> Element {
                     Link { class: "button", to: "/sharing", {l.t("Freigaben öffnen", "Open sharing")} }
                     Link { class: "button", to: "/friends", {l.t("Blockierte Personen", "Blocked people")} }
                 }
+            } else if saved.online {
+                p {
+                    {l.t(
+                        "Niemand außer dir. Der Analytify-Server speichert, was du unter „Sync & Erfassung“ eingeschaltet hast, und zeigt es nur deinen eigenen Geräten.",
+                        "Nobody but you. The Analytify server saves what you turned on under “Sync & automatic collection” and shows it to your own devices only.",
+                    )}
+                }
+                div { class: "actions",
+                    Link { class: "button", to: "/settings/sync", {l.t("Sync & Erfassung öffnen", "Open sync & collection")} }
+                }
             } else {
-                p { {l.t("Niemand außer dir. Es gibt keinen Server, der etwas teilen könnte.", "Nobody but you. There is no server that could share anything.")} }
+                p { {l.t("Niemand außer dir. Von deiner Musik ist nichts auf dem Analytify-Server.", "Nobody but you. None of your music is on the Analytify server.")} }
             }
         }
         if confirm() {
             Confirm {
                 title: l.t("Alles auf diesem Gerät löschen?", "Delete everything on this device?"),
-                text: l.t(
-                    "Einstellungen, Client-ID, Anmeldung und gespeicherte Musik werden entfernt. Dein Spotify-Konto bleibt unverändert.",
-                    "This removes settings, client ID, sign-in and saved music. Your Spotify account stays as it is.",
-                ),
+                text: if saved.online {
+                    l.t(
+                        "Einstellungen, Client-ID, Anmeldung und gespeicherte Musik werden entfernt. Dein Spotify-Konto bleibt unverändert. Was online ist, löschst du vorher unter „Sync & Erfassung“.",
+                        "This removes settings, client ID, sign-in and saved music. Your Spotify account stays as it is. To delete what is online, first go to “Sync & automatic collection”.",
+                    )
+                } else {
+                    l.t(
+                        "Einstellungen, Client-ID, Anmeldung und gespeicherte Musik werden entfernt. Dein Spotify-Konto bleibt unverändert.",
+                        "This removes settings, client ID, sign-in and saved music. Your Spotify account stays as it is.",
+                    )
+                },
                 action: l.t("Löschen", "Delete"),
                 onclose: move |()| confirm.set(false),
                 onconfirm: move |()| {

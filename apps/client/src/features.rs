@@ -71,6 +71,10 @@ impl States {
         admin.load(Vec::new(), Vec::new());
     }
 
+    pub fn stats(self) -> StatsState {
+        self.stats
+    }
+
     pub fn playlists(self) -> PlaylistsState {
         self.playlists
     }

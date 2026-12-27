@@ -1,5 +1,5 @@
 use crate::screen::Section;
-use analytify_ui::{Confirm, Language, Switch, use_ui};
+use analytify_ui::{Confirm, Language, use_ui};
 use dioxus::prelude::*;
 
 /// How the app gets its data right now, and the ways to change that.
@@ -65,8 +65,8 @@ pub fn AccountSettings(connection: Connection) -> Element {
         Section { title: l.t("Analytify-Konto", "Analytify account"), scope: l.t("Mein Konto", "My account"),
             p {
                 {l.t(
-                    "Für Sync, Freunde und die Song League braucht es später ein Konto. Das gibt es noch nicht.",
-                    "Sync, friends and Song League will need an account later. It does not exist yet.",
+                    "Sync und Erfassung laufen über deine Spotify-Anmeldung. Für Freunde und die Song League braucht es später ein eigenes Konto. Das gibt es noch nicht.",
+                    "Sync and collection use your Spotify sign-in. Friends and Song League will need an account of their own later. It does not exist yet.",
                 )}
             }
         }
@@ -80,48 +80,6 @@ pub fn AccountSettings(connection: Connection) -> Element {
                 action: l.t("Entfernen", "Remove"),
                 onclose: move |()| confirm.set(false),
                 onconfirm: connection.forget,
-            }
-        }
-    }
-}
-
-/// Both services need the server. Until it exists the switches stay off and say why.
-#[component]
-pub fn SyncSettings() -> Element {
-    let l = use_ui().language();
-    let missing = l.t(
-        "Noch nicht verfügbar, dafür braucht es den Analytify-Server.",
-        "Not available yet, this needs the Analytify server.",
-    );
-    rsx! {
-        Section { title: "Sync", scope: l.t("Mein Konto", "My account"),
-            p {
-                {l.t(
-                    "Kopiert ausgewählte Rankings und Plays auf deine anderen Geräte.",
-                    "Copies selected rankings and plays to your other devices.",
-                )}
-            }
-            Switch {
-                label: l.t("Rankings und Plays abgleichen", "Sync rankings and plays"),
-                hint: missing,
-                checked: false,
-                disabled: true,
-                onchange: |_| {},
-            }
-        }
-        Section { title: l.t("Automatische Erfassung", "Automatic collection"), scope: l.t("Mein Konto", "My account"),
-            p {
-                {l.t(
-                    "Holt neue Ergebnisse, während die App geschlossen ist. Unabhängig vom Sync.",
-                    "Collects new results while the app is closed. Independent of sync.",
-                )}
-            }
-            Switch {
-                label: l.t("Automatisch erfassen", "Collect automatically"),
-                hint: missing,
-                checked: false,
-                disabled: true,
-                onchange: |_| {},
             }
         }
     }

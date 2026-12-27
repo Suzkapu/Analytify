@@ -6,6 +6,7 @@ mod appearance;
 mod device;
 mod legal;
 mod notifications;
+mod online;
 mod saved;
 mod screen;
 mod tiles;
@@ -15,6 +16,7 @@ pub use admin::{AdminState, Job, JobState, Outcome, Report};
 pub use appearance::AppearancePanel;
 pub use device::PrivacySettings;
 pub use legal::{AGREEMENT_VERSION, LegalScreen, LegalTopics, LicencesScreen};
+pub use online::{Collecting, Online, OnlineProblem, OnlineState, Reach, SyncSettings};
 pub use saved::{Added, Answer, Export, SavedData, SavedProblem, SavedState};
 pub use screen::SettingsScreen;
 

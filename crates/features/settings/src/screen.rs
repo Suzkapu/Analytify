@@ -1,10 +1,11 @@
 use crate::{
-    account::{AccountSettings, Connection, SyncSettings},
+    account::{AccountSettings, Connection},
     admin::AdminScreen,
     appearance::AppearanceSettings,
     device::{AccessibilitySettings, PrivacySettings},
     legal::LegalTopics,
     notifications::NotificationSettings,
+    online::{Online, OnlineState, SyncSettings},
     saved::SavedData,
     tiles::{Tile, Tiles},
 };
@@ -80,7 +81,13 @@ impl Category {
 
     /// The current value where there is one, otherwise a short description. `account` names the
     /// connected service.
-    fn summary(self, prefs: &Preferences, account: &str, l: Language) -> String {
+    fn summary(
+        self,
+        prefs: &Preferences,
+        account: &str,
+        online: &OnlineState,
+        l: Language,
+    ) -> String {
         match self {
             Self::Appearance => {
                 format!("{}, {}", prefs.palette.name(), prefs.background.name())
@@ -96,7 +103,7 @@ impl Category {
                 }
             }
             Self::Account => account.to_string(),
-            Self::Sync => l.t("Aus", "Off").to_string(),
+            Self::Sync => online.summary(l).to_string(),
             Self::Notifications => l
                 .t("Auf diesem Gerät aus", "Off on this device")
                 .to_string(),
@@ -118,6 +125,7 @@ pub fn SettingsScreen(
     topic: String,
     connection: Connection,
     saved: SavedData,
+    online: Online,
 ) -> Element {
     let ui = use_ui();
     let l = ui.language();
@@ -171,7 +179,7 @@ pub fn SettingsScreen(
                                     to: format!("/settings/{}", item.slug()),
                                     icon: item.icon(),
                                     name: item.name(l),
-                                    text: item.summary(&prefs, connection.name(l), l),
+                                    text: item.summary(&prefs, connection.name(l), &online.state, l),
                                 })
                                 .collect::<Vec<_>>(),
                         }
@@ -204,7 +212,7 @@ pub fn SettingsScreen(
                     Category::Appearance => rsx! { AppearanceSettings {} },
                     Category::Accessibility => rsx! { AccessibilitySettings {} },
                     Category::Account => rsx! { AccountSettings { connection } },
-                    Category::Sync => rsx! { SyncSettings {} },
+                    Category::Sync => rsx! { SyncSettings { online } },
                     Category::Notifications => rsx! { NotificationSettings {} },
                     Category::Privacy => rsx! { PrivacySettings { connection, saved } },
                     Category::Legal => rsx! { LegalTopics { path: "/settings/legal", topic } },
@@ -254,7 +262,9 @@ mod tests {
 
     #[test]
     fn tiles_show_the_current_value() {
-        let summary = |c: Category, prefs: &Preferences| c.summary(prefs, "Spotify", Language::En);
+        let summary = |c: Category, prefs: &Preferences| {
+            c.summary(prefs, "Spotify", &OnlineState::default(), Language::En)
+        };
         let prefs = Preferences::default();
         assert_eq!(summary(Category::Appearance, &prefs), "Spotify, Dark");
         assert_eq!(summary(Category::Account, &prefs), "Spotify");
@@ -272,7 +282,12 @@ mod tests {
         for change in changes {
             let mut prefs = Preferences::default();
             change(&mut prefs);
-            let text = Category::Accessibility.summary(&prefs, "Spotify", Language::En);
+            let text = Category::Accessibility.summary(
+                &prefs,
+                "Spotify",
+                &OnlineState::default(),
+                Language::En,
+            );
             assert_eq!(text, "Customised");
         }
     }
