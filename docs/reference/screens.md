@@ -34,7 +34,7 @@ Apply the [shared tile or list preference](../explanation/design.md#compact-mode
 | Feature notifications | Quiet bell at the right of the page title. Open a bottom sheet. | Same bell in the page header. Open a popover anchored to it. |
 | Back | Replace the top-left menu with Back on deeper pages, below the safe area. Dismiss a sheet first. On the website that needs `CloseWatcher`. In older browsers without it, Back leaves the page. | Place Back at the far left on the top bar baseline, including setup. Escape dismisses the active layer. Browser and in-app Back follow the same history. A page that was opened directly leads to the one above it instead. |
 
-In **Settings → Appearance → Navigation**, rearrange desktop tabs and choose and order the mobile shortcuts. Show remaining mobile destinations in More. Keep the full menu available from the top left. Recompute pending counts after moves and offer Restore defaults. Customisation lives inside Settings.
+In **Settings → Navigation**, rearrange desktop tabs and choose and order the mobile shortcuts. Show remaining mobile destinations in More. Keep the full menu available from the top left. Recompute pending counts after moves and offer Restore defaults. Customisation lives inside Settings.
 
 Use one heading row with View and the feature bell in a stable order. On desktop, slide short menus out from the control, over the list or pushing it down. Keep longer edits in the page. Reserve centred dialogs for decisions that must interrupt work. On phones use a short sheet for contextual choices and a page for setup. Never put Back in the middle of a form. Keep the originating title visible when drilling down.
 
@@ -42,14 +42,15 @@ Highlight the current destination, including More when it contains the open feat
 
 ## Settings
 
-Group categories under **This device** (Appearance, Accessibility), **Account & services** (Account & connections, Sync & automatic collection, Notifications, Privacy & data) and **Information & administration** (Legal & privacy and, for administrators, Admin settings). Link to the public legal topics from Login as well. Group those topics under Data & rights and About Analytify. Keep source code and licences together under About Analytify. Use the same [adaptive tile layout](../explanation/design.md#compact-mode) for both screens.
+Group categories under **This device** (Appearance, Navigation, Accessibility), **Account & services** (Account & connections, Sync & automatic collection, Notifications, Privacy & data) and **Information & administration** (Legal & privacy and, for administrators, Admin settings). Link to the public legal topics from Login as well. Group those topics under Data & rights and About Analytify. Keep source code and licences together under About Analytify. Use the same [adaptive tile layout](../explanation/design.md#compact-mode) for both screens.
 
 Open **Settings** from the labelled gear or profile. Show the category name, a short description and a useful current value. For example, “Appearance · Iris, Dark” and “Notifications · Off on this device”. Keep the same categories and order on both layouts. A direct link opens the requested category. Back returns to the originating screen.
 
 | ID | Category | What belongs here |
 | --- | --- | --- |
 | SET-01 | Account & connections | Reconnect, change client ID, add or switch Spotify accounts, optional Analytify account, [link or remove devices](startup.md#link-another-device) and sign-out |
-| SET-02 | Appearance | Palette and background preview, global density, cards per row on a phone, highlight of the first place in Stats, layout by feature, [Stats comparison defaults](features.md#dates-and-defaults), navigation order and restore defaults. Share the theme preview with Login. |
+| SET-02 | Appearance | Palette and background preview, global density, cards per row on a phone, highlight of the first place in Stats, layout by feature, [Stats comparison defaults](features.md#dates-and-defaults). Share the theme preview with Login. |
+| SET-09 | Navigation | What is in the bottom bar on phones, order of the bar and of the tabs in wide windows, restore defaults |
 | SET-03 | Accessibility | Text size preview, reduced motion, reduced transparency and system preferences. Keep essential keyboard and screen reader support available by default. |
 | SET-04 | Sync & automatic collection | Separate switches, scope, first upload preview, intervals, last success, next run and retry |
 | SET-05 | Notifications | Delivery on this device, permission status and [events by feature](notifications.md#notification-controls) |

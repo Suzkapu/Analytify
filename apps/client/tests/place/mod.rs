@@ -287,8 +287,8 @@ fn only_pages_that_exist_can_be_arranged() {
     page.fixtures.denied.clear();
     connect(&mut page, false);
     page.expect_page("/stats", "Stats");
-    page.visit("/settings/appearance");
-    page.expect_page("/settings/appearance", "Appearance");
+    page.visit("/settings/navigation");
+    page.expect_page("/settings/navigation", "Navigation");
     let lists = "[...document.querySelectorAll('.order')].map(o=>[...o.querySelectorAll('li>.grow')].map(e=>e.innerText).join()).join('|')";
     page.wait(&format!(
         "{lists}==='Stats,History,Playlists|Stats,History,Playlists'"

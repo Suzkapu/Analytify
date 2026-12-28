@@ -16,6 +16,7 @@ use dioxus::prelude::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Category {
     Appearance,
+    Navigation,
     Accessibility,
     Account,
     Sync,
@@ -26,8 +27,9 @@ enum Category {
 }
 
 impl Category {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Appearance,
+        Self::Navigation,
         Self::Accessibility,
         Self::Account,
         Self::Sync,
@@ -40,6 +42,7 @@ impl Category {
     fn slug(self) -> &'static str {
         match self {
             Self::Appearance => "appearance",
+            Self::Navigation => "navigation",
             Self::Accessibility => "accessibility",
             Self::Account => "account",
             Self::Sync => "sync",
@@ -54,9 +57,15 @@ impl Category {
         Self::ALL.into_iter().find(|c| c.slug() == slug)
     }
 
+    /// Accessibility leads to the glass alone, without the rest of Appearance.
+    fn shows_only_glass(self, topic: &str) -> bool {
+        self == Self::Appearance && topic == GLASS
+    }
+
     fn icon(self) -> Icon {
         match self {
             Self::Appearance => Icon::Palette,
+            Self::Navigation => Icon::Menu,
             Self::Accessibility => Icon::Accessible,
             Self::Account => Icon::User,
             Self::Sync => Icon::Refresh,
@@ -70,6 +79,7 @@ impl Category {
     fn name(self, l: Language) -> &'static str {
         match self {
             Self::Appearance => l.t("Darstellung", "Appearance"),
+            Self::Navigation => "Navigation",
             Self::Accessibility => l.t("Barrierefreiheit", "Accessibility"),
             Self::Account => l.t("Konto & Verbindungen", "Account & connections"),
             Self::Sync => l.t("Sync & Erfassung", "Sync & automatic collection"),
@@ -93,6 +103,7 @@ impl Category {
             Self::Appearance => {
                 format!("{}, {}", prefs.palette.name(), prefs.background.name())
             }
+            Self::Navigation => l.t("Untere Leiste & Tabs", "Bottom bar & tabs").to_string(),
             Self::Accessibility => {
                 let untouched = !prefs.less_motion && prefs.text_size == TextSize::Normal;
                 if untouched {
@@ -115,8 +126,6 @@ impl Category {
     }
 }
 
-/// The part of Appearance that the menu on a phone leads to.
-const NAVIGATION: &str = "navigation";
 /// The part of Appearance that Accessibility leads to.
 const GLASS: &str = "glass";
 
@@ -124,7 +133,7 @@ const GLASS: &str = "glass";
 #[component]
 pub fn SettingsScreen(
     category: Option<String>,
-    /// The open question under Legal, or [`NAVIGATION`] or [`GLASS`] under Appearance.
+    /// The open question under Legal, or [`GLASS`] under Appearance.
     #[props(default)]
     topic: String,
     connection: Connection,
@@ -147,7 +156,11 @@ pub fn SettingsScreen(
     let groups = [
         (
             l.t("Auf diesem Gerät", "This device"),
-            vec![Category::Appearance, Category::Accessibility],
+            vec![
+                Category::Appearance,
+                Category::Navigation,
+                Category::Accessibility,
+            ],
         ),
         (
             l.t("Konto & Dienste", "Account & services"),
@@ -168,8 +181,7 @@ pub fn SettingsScreen(
         ),
     ];
 
-    let part = |name| open == Some(Category::Appearance) && topic == name;
-    let (only_navigation, only_glass) = (part(NAVIGATION), part(GLASS));
+    let only_glass = open.is_some_and(|c| c.shows_only_glass(&topic));
 
     let Some(open) = open else {
         return rsx! {
@@ -179,7 +191,7 @@ pub fn SettingsScreen(
                 for (name, items) in groups {
                     section { key: "{name}",
                         h2 { "{name}" }
-                        Tiles {
+                        Tiles { low: true,
                             tiles: items
                                 .into_iter()
                                 .map(|item| Tile {
@@ -196,9 +208,7 @@ pub fn SettingsScreen(
         };
     };
 
-    let title = if only_navigation {
-        "Navigation"
-    } else if only_glass {
+    let title = if only_glass {
         l.t("Glas", "Glass")
     } else {
         open.name(l)
@@ -223,9 +233,9 @@ pub fn SettingsScreen(
             div { class: "setting-page",
                 h1 { "{title}" }
                 match open {
-                    Category::Appearance if only_navigation => rsx! { NavigationSettings {} },
                     Category::Appearance if only_glass => rsx! { GlassSettings {} },
                     Category::Appearance => rsx! { AppearanceSettings {} },
+                    Category::Navigation => rsx! { NavigationSettings {} },
                     Category::Accessibility => rsx! { AccessibilitySettings {} },
                     Category::Account => rsx! { AccountSettings { connection } },
                     Category::Sync => rsx! { SyncSettings { online } },
@@ -266,6 +276,7 @@ mod tests {
             Category::ALL.map(|c| c.name(Language::En)),
             [
                 "Appearance",
+                "Navigation",
                 "Accessibility",
                 "Account & connections",
                 "Sync & automatic collection",
@@ -275,6 +286,22 @@ mod tests {
                 "Admin settings",
             ]
         );
+    }
+
+    #[test]
+    fn every_category_has_its_own_address() {
+        assert_eq!(Category::find("navigation"), Some(Category::Navigation));
+        for category in Category::ALL {
+            assert_eq!(Category::find(category.slug()), Some(category));
+        }
+        assert_eq!(Category::find("nothing"), None);
+    }
+
+    #[test]
+    fn only_appearance_can_show_the_glass_alone() {
+        assert!(Category::Appearance.shows_only_glass("glass"));
+        assert!(!Category::Appearance.shows_only_glass(""));
+        assert!(!Category::Legal.shows_only_glass("glass"));
     }
 
     #[test]

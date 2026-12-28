@@ -1,6 +1,6 @@
 # Roadmap
 
-The website and previews for Android, Windows and Linux are published. They work with sample data and show current Stats, History and Playlists from Spotify. Saving rankings and plays is built and tested, but not switched on. There is no server yet, and no step below is complete. The first public version should answer one question. Who or what have I been listening to lately?
+The website and previews for Android, Windows and Linux are published. They work with sample data and show current Stats, History and Playlists from Spotify. Since 27 December 2026 people can turn on sync and automatic collection, and a server keeps their rankings and plays. These parts came earlier than planned, so no step below is complete yet. The first public version should answer one question. Who or what have I been listening to lately?
 
 During 0.x, each patch adds a usable part of the current feature or fixes a problem. The next minor release closes that feature. Patch numbers count up with every release and preview, starting from the published 0.0.28. They do not say which step is finished. A minor version such as 0.1.0 appears only when its milestone is complete. Every public patch needs the [checks for its stage](docs/how-to/build.md#required-results-by-release-stage).
 
@@ -18,7 +18,7 @@ Windows, Linux, web and Android come first. iOS and macOS follow later without a
 
 Build one thin path through every layer before adding features. Use sample data for everything that is saved. It answers whether the chosen stack works on the first platforms. It is not a public release.
 
-So far GitHub builds the Android and Linux packages on every push with code changes. It starts the Linux app and clicks through the sample on Android in an emulator, where a forged sign-in answer is refused. A complete sign-in with a real Spotify account, saving in the app, the long list, installation on real devices and everything on Windows are still open.
+So far GitHub builds the Android and Linux packages on every push with code changes. It starts the Linux app and clicks through the sample on Android in an emulator, where a forged sign-in answer is refused. A complete sign-in with a real Spotify account, the long list, installation on real devices and everything on Windows are still open.
 
 | Try this on each of the four platforms | It works when |
 | --- | --- |
@@ -48,7 +48,7 @@ The steps have no fixed version numbers. The release notes of each version name 
 
 Genres are in Stats since 27 December 2026. Spotify still sends them with top artists, although its [artist reference](https://developer.spotify.com/documentation/web-api/reference/get-an-artist) no longer lists them. If they stop, the page says so and another source is needed.
 
-From step 6 the online features need a server. The plan is to use the maintainer's existing server and to avoid recurring costs. Check its capacity, availability and an encrypted backup in a second location first.
+From step 6 the online features need a server. The plan is to use the maintainer's existing server and to avoid recurring costs. It already runs sync and automatic collection with a checked daily copy. An encrypted backup in a second location is still missing.
 
 The database, device sync and automatic collection must pass the [0.1.0 checks](docs/how-to/test.md#before-010) before starting Playlists. Users can leave both services off. A missing permission or data source for a required feature keeps the milestone open.
 

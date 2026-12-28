@@ -1,4 +1,7 @@
-use crate::{Secret, mark};
+use crate::{
+    Secret, mark,
+    records::{self, clean_name, put},
+};
 use analytify_storage::{Change, Engine, StoreError};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::rc::Rc;
@@ -11,7 +14,6 @@ const SESSION: i64 = 365 * DAY;
 const RENEW: i64 = 30 * DAY;
 /// How long an old link can still say why it does not work.
 const EXPLAIN: i64 = 30 * DAY;
-const LONGEST_NAME: usize = 40;
 
 const MEMBERS: &str = "club/member/";
 const SESSIONS: &str = "club/session/";
@@ -85,32 +87,6 @@ pub struct Invitation {
     pub renews: Option<String>,
 }
 
-/// Letters, numbers and signs that everyone can see. Hidden ones could imitate another name.
-fn clean_name(name: &str) -> Result<String, Problem> {
-    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    let hidden = |c: char| {
-        c.is_control()
-            || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
-                | '\u{2060}'..='\u{206f}' | '\u{feff}')
-    };
-    let fits = (1..=LONGEST_NAME).contains(&name.chars().count());
-    if fits && !name.contains(hidden) {
-        Ok(name)
-    } else {
-        Err(Problem::BadName)
-    }
-}
-
-fn put(prefix: &str, id: &str, record: &impl Serialize) -> Change {
-    let text = serde_json::to_string(record).expect("records always become JSON");
-    Change::Put(format!("{prefix}{id}"), text)
-}
-
-fn parse<T: DeserializeOwned>(key: &str, text: &str) -> Result<T, StoreError> {
-    // The key contains no secret, only its mark.
-    serde_json::from_str(text).map_err(|_| StoreError::Damaged(key.into()))
-}
-
 /// Everyone in the league. Only one task at a time may change something.
 #[derive(Clone)]
 pub struct Club {
@@ -124,21 +100,14 @@ impl Club {
 
     async fn get<T: DeserializeOwned>(
         &self,
-        prefix: &str,
+        kind: &str,
         id: &str,
     ) -> Result<Option<T>, StoreError> {
-        let key = format!("{prefix}{id}");
-        let text = self.engine.read(vec![key.clone()]).await?.remove(0);
-        text.map(|text| parse(&key, &text)).transpose()
+        records::get(&*self.engine, kind, id).await
     }
 
-    /// Everything of one kind with its ID or mark.
-    async fn all<T: DeserializeOwned>(&self, prefix: &str) -> Result<Vec<(String, T)>, StoreError> {
-        let found = self.engine.scan(prefix.into()).await?;
-        let found = found.into_iter();
-        found
-            .map(|(key, text)| Ok((key[prefix.len()..].into(), parse(&key, &text)?)))
-            .collect()
+    async fn all<T: DeserializeOwned>(&self, kind: &str) -> Result<Vec<(String, T)>, StoreError> {
+        records::all(&*self.engine, kind).await
     }
 
     async fn load(&self, id: &str) -> Result<Option<Member>, StoreError> {

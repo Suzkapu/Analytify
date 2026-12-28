@@ -3,7 +3,7 @@
 use crate::support::Browser;
 use serde_json::json;
 
-const PAGES: [&str; 22] = [
+const PAGES: [&str; 23] = [
     "/stats",
     "/history",
     "/playlists",
@@ -14,6 +14,7 @@ const PAGES: [&str; 22] = [
     "/league",
     "/settings",
     "/settings/appearance",
+    "/settings/navigation",
     "/settings/legal",
     "/settings/legal?topic=privacy",
     "/settings/accessibility",

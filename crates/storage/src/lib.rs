@@ -14,6 +14,7 @@ mod engine;
 mod file;
 mod forget;
 mod gate;
+mod inspect;
 mod key;
 mod library;
 mod memory;
@@ -31,6 +32,7 @@ pub use engine::{Change, Engine, StoreError, Task, Turn, wipe};
 #[cfg(not(target_arch = "wasm32"))]
 pub use file::FileEngine;
 pub use gate::Gate;
+pub use inspect::{Held, inspect};
 pub use library::{Kept, Library, PlaysKept};
 pub use memory::MemoryEngine;
 pub use parts::{Marks, differing};

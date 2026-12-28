@@ -14,7 +14,7 @@ The website and all apps are one project. They share everything except the small
 | Data | `crates/sync` | Brings the music of one account to the same state on several devices. | Core, Data |
 | Data | `crates/collect` | Remembers what a source forgets and notes the gaps. | Core, Data |
 | Data | `crates/legacy` | Converts the tables of the previous Analytify. Can be deleted when nobody needs it. | Core, Data |
-| Data | `crates/members` | Who belongs to the Song League: invitation links, sessions and keys for scrobblers. | Core, Data |
+| Data | `crates/members` | Who belongs to the Song League: invitation links, sessions and keys for scrobblers. Also the rules for friends between accounts, which no server uses yet. | Core, Data |
 | Device | `crates/platform` | Browser and operating system: login callback, credentials, sharing, clipboard. | Core |
 | Source | `crates/spotify`, `crates/sample` | Talk to one provider and convert its answers. | Core, Device |
 | Source | `crates/scrobbler` | Reads plays that a scrobbler sends. | Core, Device |
@@ -37,7 +37,7 @@ The previous app broke because the same rule lived in several places: in Angular
 
 ## How data is kept
 
-A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. `KeptSource::start` asks the source whose data it is. Without a permanent ID nothing is saved. Screens use it like any other source. The app starts it in `apps/client/src/saving.rs`. As long as a source forbids saving, no file or database is created there. Settings gets export, import and deletion as functions and does not know how records are kept.
+A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. `KeptSource::start` asks the source whose data it is. Without a permanent ID nothing is saved. Screens use it like any other source. The app starts it in `apps/client/src/saving.rs`. Without permission to save, no file or database is created there. Settings gets export, import and deletion as functions and does not know how records are kept.
 
 - **`Library`** holds the rules of one account at one source. It has no function that takes another account, so mixing two is not possible by mistake. `clear` removes everything of one origin.
 - **`Engine`** only keeps text under a key and saves several changes together or not at all. There is one for memory, one for a file and one for IndexedDB in the browser. Every engine has to pass the same tests in `contract.rs`. For IndexedDB they run in Chrome.
@@ -51,7 +51,7 @@ An `Archive` is one account in one JSON file. It is the export, the way to anoth
 
 The [data model](../reference/data-model.md) lists the fields and the rules for data from the previous app.
 
-Saving is not switched on in the app yet. That needs a decision on the data source, new privacy text and a new agreement.
+With Spotify, saving starts when someone turns on sync or automatic collection in the settings. Both are off at the start.
 
 ## How devices get the same music
 
