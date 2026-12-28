@@ -330,6 +330,8 @@ fn without_the_server_only_turning_off_works() {
         state.sync = true;
     });
     let hints = page.texts("button.switch-row small");
+    // One hint for each switch. An empty one would not be here at all.
+    assert_eq!(hints.len(), 2, "{hints:?}");
     assert!(hints[0].contains("cannot be reached"), "{hints:?}");
     let page = sync(|state| {
         state.busy = true;
