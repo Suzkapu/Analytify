@@ -2,7 +2,9 @@ use crate::{Keep, Provider};
 use analytify_core::{Account, Moment, SourceError, SourceId};
 use analytify_legacy::convert;
 use analytify_members::{Secret, mark};
-use analytify_storage::{Archive, Change, Engine, Gate, Imported, Library, StoreError};
+use analytify_storage::{
+    Archive, Change, Engine, Gate, Held, Imported, Library, StoreError, inspect,
+};
 use analytify_sync::{AGREED, Centre};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
@@ -465,6 +467,13 @@ impl House {
             found.skipped += skipped;
         }
         Ok(found)
+    }
+
+    /// Reads everything once, to find out whether a copy of the data could take its place.
+    pub async fn check(&self) -> Result<Held, StoreError> {
+        self.people().await?;
+        self.all::<Device>(DEVICES).await?;
+        inspect(&*self.engine).await
     }
 
     /// Forgets devices that nobody uses any more.

@@ -5,7 +5,7 @@ use analytify_core::{
 use analytify_members::{Club, DAY, Member, Problem};
 use analytify_rounds::{LIMITS, League, Listening, Member as Seat, Pick, Rejection, round_start};
 use analytify_scrobbler::{answer, read};
-use analytify_storage::{Engine, Library, Origin, StoreError};
+use analytify_storage::{Engine, Held, Library, Origin, StoreError, inspect};
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
@@ -200,6 +200,14 @@ impl House {
         self.library(id).await?.clear().await?;
         self.picks.remove(id).await?;
         self.club.remove(id).await
+    }
+
+    /// Reads everything once, to find out whether a copy of the data could take its place.
+    pub async fn check(&self) -> Result<Held, Problem> {
+        let everyone = self.club.everyone().await?;
+        self.picks.open(&everyone).await?;
+        self.picks.points().await?;
+        Ok(inspect(&*self.engine).await?)
     }
 
     /// Deletes what nobody needs any more.

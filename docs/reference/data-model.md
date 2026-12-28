@@ -2,7 +2,7 @@
 
 What a saved ranking or play contains and how data from the previous app becomes one. [How data is kept](../explanation/architecture.md#how-data-is-kept) explains the rules around it. The shapes are in `crates/storage/src/record.rs`, and the code decides if this page differs.
 
-Saving is not switched on in the app yet.
+With Spotify, the app saves these records once someone turns on sync or automatic collection.
 
 ## Records
 

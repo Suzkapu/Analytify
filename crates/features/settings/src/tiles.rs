@@ -12,12 +12,18 @@ pub struct Tile {
 
 /// A group of entries as tiles, or as rows in one panel in the compact view.
 #[component]
-pub fn Tiles(tiles: Vec<Tile>) -> Element {
+pub fn Tiles(
+    tiles: Vec<Tile>,
+    /// Of three tiles the last one takes a line of its own, instead of a tall first one.
+    #[props(default)]
+    low: bool,
+) -> Element {
     let compact = use_ui().prefs.read().density == Density::Compact;
     let count = tiles.len();
     rsx! {
         div {
             class: if compact { "setting-tiles rows" } else { "setting-tiles" },
+            class: if low { "low" },
             "data-count": "{count}",
             for tile in tiles {
                 Link { key: "{tile.to}", class: "setting-tile", to: tile.to,

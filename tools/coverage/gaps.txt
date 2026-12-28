@@ -38,7 +38,6 @@
 3 crates/features/social/src/sharing.rs
 3 crates/features/stats/src/screen/details.rs
 1 crates/legacy/src/convert.rs
-1 crates/members/src/club.rs
 7 crates/platform/src/headless.rs
 2 crates/rounds/src/league.rs
 12 crates/sample/src/source.rs

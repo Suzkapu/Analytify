@@ -30,7 +30,9 @@ Start the workflow **Old data**. It reads the old database, which it can't chang
 
 ## Backups
 
-A copy is made every day in `/var/backups/analytify-server` and replaced after a week. It is on the same server, so it does not help if the server is lost. To go back to a copy, stop `analytify-server.service`, copy the file to `/var/lib/analytify-server/data`, give it to the user `analytify-server` and start the service.
+A copy is made every day in `/var/backups/analytify-server` and replaced after a week. Before it replaces an older copy, the server program reads all of it. If something is damaged, the older copies stay, the damaged one lies beside them as `unchecked`, and `systemctl status analytify-server-backup.service` shows that the copy failed. To try a copy yourself, run `/opt/analytify-server/server check <file>`. It only prints how much it could read.
+
+The copies are on the same server, so they do not help if the server is lost. To go back to a copy, stop `analytify-server.service`, copy the file to `/var/lib/analytify-server/data`, give it to the user `analytify-server` and start the service.
 
 The file and its copies contain what people listened to and the permissions to read more. Only the user of the server can read them, but they are not encrypted by the program. Keep them on an encrypted disk and never copy them to GitHub.
 

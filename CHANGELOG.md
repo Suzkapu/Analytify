@@ -4,6 +4,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 28 December 2026
 
+- The buttons of the bottom bar have their own place in the settings, called Navigation. They are no longer at the end of Appearance or in the menu.
 - On a phone, Back on the legal page of the settings leads to the settings, also if a link opened that page.
 - Details that you open again with Forward in the browser close as usual. Before, the next Back seemed to do nothing.
 - History shows the days of the week as soon as the first play arrives, without leaving the page.
@@ -23,7 +24,7 @@ What changed for people who use Analytify, newest first. All versions so far are
 - Genres are back in Stats, also with your own Spotify account. They show how your top artists spread across genres.
 - On a computer the choices and the search above Stats and Playlists share one row, so the music starts higher.
 - The Linux app no longer has a grey title bar. The buttons to minimise, maximise and close stand in the bar of the app. Drag that bar to move the window, or click it twice to fill the screen.
-- On a phone you choose what is in the bottom bar. The settings for it show the same symbols as the bar, and the menu leads straight to them.
+- On a phone you choose what is in the bottom bar. The settings for it show the same symbols as the bar.
 - Sync and automatic collection can be turned on in the settings. Both are off at the start. Rankings and plays from the earlier Analytify come along, and Stats shows what has changed since.
 - Choosing a period, a layout or a time zone opens a menu that looks like the rest of the app, no longer the grey one of the phone.
 

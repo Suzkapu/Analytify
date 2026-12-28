@@ -49,4 +49,4 @@ The charts are drawn with RSX and CSS and need no library.
 - **Checks on every push:** `cargo-deny` for licences and security warnings, `cargo-mutants` for the strength of the tests, `llvm-tools` from Rust itself for the lines without a test, `typos` for spelling and `lychee` for links. They only run on GitHub and are not part of the app.
 - **Dependabot:** proposes updates once a week.
 
-Notification providers and libraries still need to be evaluated. Rankings and plays are kept without a database library, see [how data is kept](../explanation/architecture.md#how-data-is-kept). Saving is not switched on yet, and what the server uses is still open.
+Notification providers and libraries still need to be evaluated. Rankings and plays are kept without a database library, see [how data is kept](../explanation/architecture.md#how-data-is-kept). The servers keep them in the same way.

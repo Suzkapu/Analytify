@@ -229,7 +229,7 @@ fn a_link_can_open_one_part_of_appearance() {
 }
 
 fn navigation() -> Page {
-    Stage::new(|| settings("appearance", "navigation"), &Shelf::default()).open()
+    Stage::new(|| settings("navigation", ""), &Shelf::default()).open()
 }
 
 /// The names in both ordered lists and in the one under “More”.
@@ -323,7 +323,7 @@ fn the_first_and_last_place_go_no_further() {
     let mut can = everything();
     can.online = false;
     let shelf = Shelf::default().that_can(can);
-    let page = Stage::new(|| settings("appearance", "navigation"), &shelf).open();
+    let page = Stage::new(|| settings("navigation", ""), &shelf).open();
     for list in page.all("ol.order") {
         let rows = list.all("li");
         let off = |row: usize, step: usize| rows[row].all(".steps button")[step].get("disabled");
@@ -338,7 +338,7 @@ fn what_this_source_does_not_offer_keeps_its_place() {
     let mut can = everything();
     can.games = false;
     let stage = Stage::new(
-        || settings("appearance", "navigation"),
+        || settings("navigation", ""),
         &Shelf::default().that_can(can),
     );
     let (league, stats, history) = (Feature::League, Feature::Stats, Feature::History);
@@ -412,5 +412,9 @@ fn the_overview_follows_the_compact_view() {
         let all = page.all("div.setting-tiles").len();
         assert_eq!((rows > 0, all), (density == Density::Compact, 3));
         assert!(rows == 0 || rows == all);
+        // Three in a group stay low here, but not under Legal.
+        assert_eq!(page.all("div.setting-tiles.low").len(), all);
+        let legal = Stage::new(|| settings("legal", ""), &Shelf::default()).open();
+        assert!(legal.all("div.setting-tiles.low").is_empty());
     }
 }
