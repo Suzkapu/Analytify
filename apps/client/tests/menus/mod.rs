@@ -162,8 +162,16 @@ fn the_bottom_bar_shows_what_was_chosen_for_it() {
     page.expect_page("/stats", "Stats");
     page.wait(&format!("{BAR}==='Stats,History,Playlists'"));
     page.click("Open menu");
-    page.click("Customise bottom bar");
-    page.expect_page("/settings/appearance", "Navigation");
+    page.wait("document.querySelector('.menu nav')?.innerText.includes('Settings')");
+    assert_eq!(
+        page.js("/customi[sz]e/i.test(document.querySelector('.menu nav').innerText)"),
+        false
+    );
+    page.click("Close");
+    page.click("Settings");
+    page.expect_page("/settings", "Settings");
+    page.click("Navigation");
+    page.expect_page("/settings/navigation", "Navigation");
 
     page.click("Stats: remove from the bar");
     page.wait(&format!("{BAR}==='History,Playlists,More'"));

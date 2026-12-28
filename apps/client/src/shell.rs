@@ -230,10 +230,6 @@ fn Menu(tabs: Vec<Feature>, current: Option<Feature>, onclose: EventHandler<()>)
                         Symbol { icon: Icon::Settings }
                         span { {l.t("Einstellungen", "Settings")} }
                     }
-                    Link { class: "destination", to: "/settings/appearance?topic=navigation",
-                        Symbol { icon: Icon::Sliders }
-                        span { {l.t("Untere Leiste anpassen", "Customise bottom bar")} }
-                    }
                 }
             }
         }

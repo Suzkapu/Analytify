@@ -2,7 +2,8 @@
 .setting-groups section { display: grid; grid-template-rows: auto 1fr; gap: .75rem; }
 .setting-tiles { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
 .setting-tiles[data-count="1"] { grid-template-columns: 1fr; }
-.setting-tiles[data-count="3"] > :first-child { grid-row: span 2; }
+.setting-tiles[data-count="3"]:not(.low) > :first-child { grid-row: span 2; }
+.setting-tiles.low[data-count="3"] > :last-child { grid-column: 1/-1; }
 .setting-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; gap: .9rem .5rem; min-width: 0; padding: .9rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); color: var(--text); text-decoration: none; }
 .setting-tile > .icon:first-child { color: var(--mark); width: 1.6rem; height: 1.6rem; }
 .setting-tile > .icon:last-child { grid-area: 1/2; width: 1.2rem; height: 1.2rem; }
