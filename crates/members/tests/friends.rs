@@ -181,6 +181,44 @@ fn twenty_links_can_be_open() {
 }
 
 #[test]
+fn making_and_cancelling_links_has_an_end() {
+    let place = Place::new();
+    let cancel_all = |now| {
+        for link in place.open("mira", now) {
+            wait(place.friends.cancel("mira", &link.id)).unwrap();
+        }
+    };
+    for _ in 0..99 {
+        place.invite("mira", NOW).unwrap();
+        cancel_all(NOW);
+    }
+    place.invite("mira", NOW).unwrap();
+    let last = place.open("mira", NOW).remove(0).id;
+    let renew = |now| wait(place.friends.renew("mira", &last, place.chance(), now)).map(|_| ());
+    assert_eq!(renew(NOW), Err(Refusal::TooMany));
+    assert_eq!(place.open("mira", NOW).len(), 1, "the last one still works");
+    cancel_all(NOW);
+    assert_eq!(place.invite("mira", NOW), Err(Refusal::TooMany));
+    assert!(place.invite("jon", NOW).is_ok());
+    assert_eq!(renew(NOW + 7 * DAY), Ok(()));
+}
+
+#[test]
+fn someone_is_known_as_long_as_anything_is_left() {
+    let place = Place::new();
+    let friends = &place.friends;
+    let knows = |id: &str| wait(friends.knows(id)).unwrap();
+    assert!(knows("mira") && !knows("eve"));
+    wait(friends.introduce("eve", "Eve", None)).unwrap();
+    wait(friends.block("mira", "eve")).unwrap();
+    wait(friends.clear("eve")).unwrap();
+    // Mira's block needs the ID, but it is nobody else's.
+    assert!(knows("eve") && !knows("adam"));
+    wait(friends.unblock("mira", "eve")).unwrap();
+    assert!(!knows("eve"));
+}
+
+#[test]
 fn after_a_no_the_same_person_has_to_wait() {
     let place = Place::new();
     let friends = &place.friends;

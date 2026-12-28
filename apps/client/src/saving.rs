@@ -189,6 +189,7 @@ mod tests {
         Account, Art, Artist, Basis, Capabilities, Completeness, Date, MusicSource, Pending,
         Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, SourceId, Track, ready,
     };
+    use analytify_storage::{Change, MemoryEngine, Task};
 
     fn wait<T>(task: impl Future<Output = T>) -> T {
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
@@ -205,7 +206,10 @@ mod tests {
 
     impl MusicSource for Live {
         fn capabilities(&self) -> Capabilities {
-            Capabilities::default()
+            Capabilities {
+                genres: true,
+                ..Capabilities::default()
+            }
         }
         fn account(&self) -> Pending<Account> {
             ready(Ok(Account {
@@ -310,6 +314,9 @@ mod tests {
         look(&start(&saving, Retention::Unlimited, "me"));
         assert!(marked());
         assert_eq!(saving.state(), SavedState::On);
+        // Saving takes nothing away from what the source can do.
+        let source = start(&saving, Retention::Unlimited, "me");
+        assert!(source.capabilities().genres);
         let text = file(wait(saving.export(Export::Everything, Language::En)));
         assert!(text.contains("Mira Vale"));
         assert_eq!(wait(saving.clear()), Ok(()));
@@ -427,6 +434,90 @@ mod tests {
         look(&source);
         assert_eq!(wait(saving.wipe()), Ok(()));
         look(&source);
+        assert_eq!(records(&saving), 0);
+    }
+
+    /// A place that stops saving, or takes its time.
+    #[derive(Default)]
+    struct Stubborn {
+        inside: MemoryEngine,
+        full: Cell<bool>,
+        slow: Cell<bool>,
+    }
+
+    impl Engine for Stubborn {
+        fn read(&self, keys: Vec<String>) -> Task<'_, Vec<Option<String>>> {
+            self.inside.read(keys)
+        }
+        fn keys(&self, prefix: String) -> Task<'_, Vec<String>> {
+            self.inside.keys(prefix)
+        }
+        fn scan(&self, prefix: String) -> Task<'_, Vec<(String, String)>> {
+            self.inside.scan(prefix)
+        }
+        fn commit(&self, changes: Vec<Change>) -> Task<'_, ()> {
+            if self.full.get() {
+                return Box::pin(std::future::ready(Err(StoreError::Blocked)));
+            }
+            let mut changes = Some(changes);
+            Box::pin(std::future::poll_fn(move |context| {
+                if self.slow.get() {
+                    return std::task::Poll::Pending;
+                }
+                let changes = changes.take().expect("a commit ends once");
+                self.inside.commit(changes).as_mut().poll(context)
+            }))
+        }
+    }
+
+    fn on(place: &Rc<Stubborn>) -> Saving {
+        let saving = Saving::default();
+        *saving.engine.borrow_mut() = Some(place.clone());
+        saving
+    }
+
+    #[test]
+    fn a_full_device_is_reported_while_the_music_still_shows() {
+        let place = Rc::new(Stubborn::default());
+        let saving = on(&place);
+        let source = start(&saving, Retention::Unlimited, "me");
+        place.full.set(true);
+        look(&source);
+        assert_eq!(saving.state(), SavedState::Failed);
+    }
+
+    #[test]
+    fn saving_goes_on_after_a_deletion_that_failed() {
+        let place = Rc::new(Stubborn::default());
+        let saving = on(&place);
+        look(&start(&saving, Retention::Unlimited, "other"));
+        let source = start(&saving, Retention::Unlimited, "me");
+        place.full.set(true);
+        assert_eq!(wait(saving.wipe()), Err(SavedProblem::Blocked));
+        // The mark stays, so that the music can still be found and deleted.
+        assert!(marked());
+        place.full.set(false);
+        let before = records(&saving);
+        look(&source);
+        assert!(records(&saving) > before);
+        assert_eq!(saving.state(), SavedState::On);
+    }
+
+    #[test]
+    fn nothing_new_is_saved_while_everything_is_deleted() {
+        let place = Rc::new(Stubborn::default());
+        let saving = on(&place);
+        look(&start(&saving, Retention::Unlimited, "other"));
+        let source = start(&saving, Retention::Unlimited, "me");
+        let before = records(&saving);
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut wiping = std::pin::pin!(saving.wipe());
+        place.slow.set(true);
+        assert!(wiping.as_mut().poll(&mut context).is_pending());
+        place.slow.set(false);
+        look(&source);
+        assert_eq!(records(&saving), before);
+        assert_eq!(wait(wiping), Ok(()));
         assert_eq!(records(&saving), 0);
     }
 

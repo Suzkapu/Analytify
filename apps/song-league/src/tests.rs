@@ -3,6 +3,7 @@
 #[path = "../../client/src/tests/page.rs"]
 mod page;
 
+mod joining;
 mod league;
 mod people;
 

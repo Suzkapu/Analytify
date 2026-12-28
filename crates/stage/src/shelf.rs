@@ -1,10 +1,11 @@
 use analytify_core::{
-    Album, Art, Artist, ArtistRef, Capabilities, Date, MusicSource, NewPlaylist, Owner, Pending,
-    Period, PlayLog, Playlist, PlaylistSong, Ranking, SourceError, Track, ready,
+    Album, Art, Artist, ArtistRef, Basis, Capabilities, Completeness, Date, Moment, MusicSource,
+    NewPlaylist, Owner, Pending, Period, Play, PlayLog, PlayTime, Playlist, PlaylistSong, Ranking,
+    SourceError, SourceId, Track, ready,
 };
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     rc::Rc,
     task::{Poll, Waker},
 };
@@ -50,6 +51,41 @@ pub fn song(id: &str, artists: &[&str]) -> Rc<Track> {
     })
 }
 
+/// An artist whose ID is the name in small letters. Without genres the source did not answer.
+pub fn artist(name: &str, genres: Option<&[&str]>) -> Rc<Artist> {
+    Rc::new(Artist {
+        id: name.to_lowercase(),
+        name: name.into(),
+        genres: genres.map(|all| all.iter().map(|genre| genre.to_string()).collect()),
+        art: Art::default(),
+        url: None,
+    })
+}
+
+/// A complete list of the last four weeks, saved at noon.
+pub fn ranking<T>(day: Date, entries: Vec<Rc<T>>) -> Ranking<T> {
+    Ranking {
+        period: Period::FourWeeks,
+        captured: Moment::new(day, 12, 0),
+        source: SourceId::Sample,
+        completeness: Completeness::Complete,
+        basis: Basis::Reported,
+        entries,
+    }
+}
+
+pub fn play(track: &Rc<Track>, at: Moment) -> Play {
+    Play {
+        source: SourceId::Sample,
+        id: at.utc_ms.to_string(),
+        track: track.clone(),
+        at,
+        time: PlayTime::Ended,
+        heard_ms: None,
+        service: None,
+    }
+}
+
 /// A playlist of mine. Its ID is its name in small letters.
 pub fn playlist(name: &str) -> Playlist {
     Playlist {
@@ -78,6 +114,19 @@ struct Inside {
     waiting: RefCell<Vec<Waker>>,
     asked: RefCell<Vec<String>>,
     copies: RefCell<Vec<(String, Vec<String>)>>,
+    top_songs: RefCell<Vec<Ranking<Track>>>,
+    top_artists: RefCell<Vec<Ranking<Artist>>>,
+    plays: RefCell<Option<PlayLog>>,
+}
+
+fn find<T: Clone>(
+    all: &[Ranking<T>],
+    period: Period,
+    day: Date,
+) -> Result<Ranking<T>, SourceError> {
+    let mut all = all.iter();
+    let found = all.find(|r| r.period == period && r.captured.date == day);
+    found.cloned().ok_or(SourceError::Unsupported)
 }
 
 impl Default for Inside {
@@ -92,6 +141,9 @@ impl Default for Inside {
             waiting: RefCell::default(),
             asked: RefCell::default(),
             copies: RefCell::default(),
+            top_songs: RefCell::default(),
+            top_artists: RefCell::default(),
+            plays: RefCell::default(),
         }
     }
 }
@@ -109,6 +161,30 @@ impl Shelf {
     pub fn with_dated(self, playlist: Playlist, songs: Vec<PlaylistSong>) -> Self {
         self.0.songs.borrow_mut().insert(playlist.id.clone(), songs);
         self.0.playlists.borrow_mut().push(playlist);
+        self
+    }
+
+    /// Adds the top songs of one day.
+    pub fn with_songs(self, songs: Ranking<Track>) -> Self {
+        self.0.top_songs.borrow_mut().push(songs);
+        self
+    }
+
+    /// Adds the top artists of one day.
+    pub fn with_artists(self, artists: Ranking<Artist>) -> Self {
+        self.0.top_artists.borrow_mut().push(artists);
+        self
+    }
+
+    /// Everything that was heard. Without it nobody knows.
+    pub fn with_plays(self, plays: Vec<Play>) -> Self {
+        let now = Moment::new(self.today(), 12, 0);
+        self.with_log(PlayLog::new(plays, Vec::new(), now))
+    }
+
+    /// The same, together with what is known about gaps.
+    pub fn with_log(self, log: PlayLog) -> Self {
+        self.0.plays.replace(Some(log));
         self
     }
 
@@ -136,7 +212,8 @@ impl Shelf {
         }
     }
 
-    /// The questions since the last look: `playlists`, `refresh` or the ID of a playlist.
+    /// The questions since the last look: `playlists`, `plays`, `refresh`, the ID of a playlist, or
+    /// `songs` and `artists` with a day.
     pub fn asked(&self) -> Vec<String> {
         self.0.asked.take()
     }
@@ -177,17 +254,31 @@ impl MusicSource for Shelf {
     fn refresh(&self) {
         self.note("refresh");
     }
-    fn ranking_dates(&self, _: Period) -> Vec<Date> {
-        vec![]
+    fn ranking_dates(&self, period: Period) -> Vec<Date> {
+        let (songs, artists) = (self.0.top_songs.borrow(), self.0.top_artists.borrow());
+        let songs = songs.iter().map(|r| (r.period, r.captured.date));
+        let artists = artists.iter().map(|r| (r.period, r.captured.date));
+        let dates = songs.chain(artists).filter(|(of, _)| *of == period);
+        let dates: BTreeSet<_> = dates.map(|(_, date)| date).collect();
+        dates.into_iter().collect()
     }
-    fn top_songs(&self, _: Period, _: Date) -> Pending<Ranking<Track>> {
-        ready(Err(SourceError::Unsupported))
+    fn top_songs(&self, period: Period, day: Date) -> Pending<Ranking<Track>> {
+        self.note(&format!("songs {day}"));
+        self.answer(find(&self.0.top_songs.borrow(), period, day))
     }
-    fn top_artists(&self, _: Period, _: Date) -> Pending<Ranking<Artist>> {
-        ready(Err(SourceError::Unsupported))
+    fn top_artists(&self, period: Period, day: Date) -> Pending<Ranking<Artist>> {
+        self.note(&format!("artists {day}"));
+        self.answer(find(&self.0.top_artists.borrow(), period, day))
     }
     fn plays(&self) -> Pending<PlayLog> {
-        ready(Err(SourceError::Unsupported))
+        self.note("plays");
+        self.answer(
+            self.0
+                .plays
+                .borrow()
+                .clone()
+                .ok_or(SourceError::Unsupported),
+        )
     }
     fn playlists(&self) -> Pending<Vec<Playlist>> {
         self.note("playlists");

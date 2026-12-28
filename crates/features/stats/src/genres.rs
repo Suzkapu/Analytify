@@ -1,5 +1,5 @@
 use analytify_core::{Artist, Ranked, Ranking};
-use std::{collections::BTreeMap, rc::Rc};
+use std::{cmp::Reverse, collections::BTreeMap, rc::Rc};
 
 /// Share of one genre among the top artists. `name: None` collects artists without any genre.
 #[derive(Clone, PartialEq, Debug)]
@@ -66,8 +66,7 @@ pub fn genre_shares(ranking: &Ranking<Artist>) -> GenreShares {
             GenreShare {
                 name: name.map(str::to_owned),
                 exact,
-                // The small margin absorbs floating point noise such as 28.999999.
-                percent: (exact * 100.0 + 1e-9).floor() as u32,
+                percent: (exact * 100.0).floor() as u32,
                 artists,
             }
         })
@@ -94,15 +93,13 @@ fn round_to_hundred(shares: &mut [GenreShare]) {
     let rest = |s: &GenreShare| s.exact * 100.0 - f64::from(s.percent);
     let missing = 100_u32.saturating_sub(shares.iter().map(|s| s.percent).sum());
     let mut order: Vec<_> = (0..shares.len()).collect();
-    order.sort_by(|&a, &b| {
-        let difference = rest(&shares[b]) - rest(&shares[a]);
-        if difference.abs() < 1e-6 {
-            shares[a].name.cmp(&shares[b].name)
-        } else {
-            difference.total_cmp(&0.0)
-        }
+    // Rounded, so that floating point noise never decides between equal shares.
+    order.sort_by_key(|&index| {
+        let share = &shares[index];
+        (Reverse((rest(share) * 1e6).round() as i64), &share.name)
     });
-    for index in order.into_iter().take(missing as usize) {
+    let order: Vec<_> = order.into_iter().take(missing as usize).collect();
+    for index in order {
         shares[index].percent += 1;
     }
 }
@@ -137,6 +134,43 @@ mod tests {
             .into_iter()
             .map(|s| (s.name.unwrap_or("?".into()), s.percent))
             .collect()
+    }
+
+    #[test]
+    fn the_largest_remainder_wins_even_if_all_are_below_one_half() {
+        let of = |genre: &'static [&'static str], ids: &[&'static str]| -> Vec<_> {
+            ids.iter().map(|&id| (id, Some(genre))).collect()
+        };
+        let artists = [
+            of(&["Techno"], &["1", "2", "3", "4"]),
+            of(&["Pop"], &["5", "6", "7"]),
+            of(&["Jazz"], &["8", "9"]),
+        ]
+        .concat();
+        // 44.4, 33.3 and 22.2 percent. The name must not decide here.
+        assert_eq!(
+            percents(genre_shares(&ranking(&artists))),
+            [
+                ("Techno".into(), 45),
+                ("Pop".into(), 33),
+                ("Jazz".into(), 22)
+            ]
+        );
+    }
+
+    #[test]
+    fn equal_shares_get_their_missing_point_by_name() {
+        // Six sixths add up to a little less than one. That must not decide anything.
+        let six = ["a", "b", "c", "d", "e", "f"];
+        let mut artists: Vec<(String, &[&str])> = vec![("whole".into(), &["z"])];
+        artists.extend((0..6).map(|n| (n.to_string(), &six[..])));
+        let artists = artists
+            .iter()
+            .map(|(id, genres)| (id.as_str(), Some(*genres)));
+        let mut shares = percents(genre_shares(&ranking(&artists.collect::<Vec<_>>())));
+        shares.sort();
+        let points: Vec<_> = shares.iter().map(|(_, percent)| *percent).collect();
+        assert_eq!(points, [15, 15, 14, 14, 14, 14, 14], "{shares:?}");
     }
 
     #[test]

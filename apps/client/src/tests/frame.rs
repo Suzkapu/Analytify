@@ -106,3 +106,21 @@ fn a_browser_or_phone_has_no_window_buttons() {
     assert!(page.all(".window-buttons").is_empty());
     assert!(page.all(".window-edges").is_empty());
 }
+
+#[test]
+fn each_page_with_the_bar_has_the_buttons_only_there() {
+    for path in ["/stats", "/playlists/night", "/settings/legal", "/nowhere"] {
+        let page = open_framed(path, false);
+        assert_eq!(page.all(".top-end .window-buttons").len(), 1, "{path}");
+        assert!(page.all(".window-corner").is_empty(), "{path}");
+    }
+    // Signed in or not, these pages have no bar.
+    for path in ["/legal", "/legal/licences", "/setup"] {
+        let page = open_framed(path, false);
+        assert_eq!(
+            page.all(".window-corner .window-buttons").len(),
+            1,
+            "{path}"
+        );
+    }
+}

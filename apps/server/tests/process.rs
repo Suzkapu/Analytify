@@ -125,7 +125,11 @@ struct Running(Child, String);
 
 impl Running {
     fn start(data: &Data) -> Self {
-        let mut child = data.program().spawn().unwrap();
+        Self::with(&mut data.program())
+    }
+
+    fn with(program: &mut Command) -> Self {
+        let mut child = program.spawn().unwrap();
         let mut line = String::new();
         let mut words = BufReader::new(child.stderr.take().unwrap());
         words.read_line(&mut line).unwrap();
@@ -299,6 +303,16 @@ fn a_copy_is_only_good_if_everything_in_it_can_be_read() {
 }
 
 #[test]
+fn friends_are_only_there_if_the_setting_says_so() {
+    let data = Data::new("friends");
+    for (value, error) in [("", "switched-off"), ("on", "signed-out")] {
+        let server = Running::with(data.program().env("ANALYTIFY_FRIENDS", value));
+        let answer = server.send("GET /api/v1/friends", "nobody", "");
+        assert_eq!(answer["error"], error);
+    }
+}
+
+#[test]
 fn a_wrong_setting_is_named() {
     let data = Data::new("settings");
     let without = |name: &str, value: &str, command: &[&str]| {
@@ -309,6 +323,7 @@ fn a_wrong_setting_is_named() {
     };
     assert!(without("ANALYTIFY_DATA", "", &[]).contains("ANALYTIFY_DATA"));
     assert!(without("ANALYTIFY_DATA", "/", &[]).contains("the disk refuses"));
+    assert!(without("ANALYTIFY_FRIENDS", "yes", &[]).contains("ANALYTIFY_FRIENDS"));
     assert!(without("ANALYTIFY_LISTEN", "nowhere", &[]).contains("nowhere"));
     // Keys of real people never go to another address.
     let far = without("ANALYTIFY_SPOTIFY", "http://elsewhere.example", &[]);

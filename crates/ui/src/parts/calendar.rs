@@ -95,7 +95,8 @@ pub fn WeekStrip(
             week.set(Some(monday(day)));
         }
     }));
-    let Some(first) = week() else {
+    // Without any day there was no week to start with. The first one can still arrive.
+    let Some(first) = week().or(start.map(monday)) else {
         return rsx! {};
     };
     let next = first.plus(7);

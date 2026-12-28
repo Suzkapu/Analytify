@@ -5,6 +5,9 @@ What changed for people who use Analytify, newest first. All versions so far are
 ## 28 December 2026
 
 - The buttons of the bottom bar have their own place in the settings, called Navigation. They are no longer at the end of Appearance or in the menu.
+- On a phone, Back on the legal page of the settings leads to the settings, also if a link opened that page.
+- Details that you open again with Forward in the browser close as usual. Before, the next Back seemed to do nothing.
+- History shows the days of the week as soon as the first play arrives, without leaving the page.
 
 ## 27 December 2026
 
