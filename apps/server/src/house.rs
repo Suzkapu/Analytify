@@ -166,7 +166,7 @@ pub(crate) fn chance() -> [u8; 32] {
 }
 
 /// Does not tell anything about the account, so it may stand anywhere.
-fn generation() -> String {
+pub(crate) fn generation() -> String {
     let mut text = Secret::new(chance()).text;
     text.truncate(32);
     text
@@ -197,12 +197,18 @@ impl House {
         Self { friends_on, ..self }
     }
 
-    async fn get<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>, StoreError> {
+    pub(crate) async fn get<T: DeserializeOwned>(
+        &self,
+        key: &str,
+    ) -> Result<Option<T>, StoreError> {
         let text = self.engine.read(vec![key.into()]).await?.remove(0);
         text.map(|text| read_as(key, &text)).transpose()
     }
 
-    async fn all<T: DeserializeOwned>(&self, prefix: &str) -> Result<Vec<(String, T)>, StoreError> {
+    pub(crate) async fn all<T: DeserializeOwned>(
+        &self,
+        prefix: &str,
+    ) -> Result<Vec<(String, T)>, StoreError> {
         let pairs = self.engine.scan(prefix.into()).await?.into_iter();
         pairs
             .map(|(key, text)| read_as(&key, &text).map(|value| (key, value)))
@@ -305,7 +311,7 @@ impl House {
         let devices = self.all::<Device>(DEVICES).await?;
         let other = devices.iter().any(|(_, d)| d.account == person.id);
         let empty = self.own_library(&person).await?.marks().await?.is_empty();
-        let alone = self.friends().face(&mark(&person.id)).await?.is_none();
+        let alone = self.friend_id(&person.id).await?.is_none();
         if !other && empty && alone && person.collecting.is_none() {
             let gone = vec![Change::Remove(person_key(&person.id))];
             self.engine.commit(gone).await?;
@@ -443,8 +449,9 @@ impl House {
             ..person.clone()
         };
         self.stop(next, emptied.into_iter().collect()).await?;
-        self.friends().clear(&mark(&person.id)).await?;
-        Ok(self.own_library(&person).await?.clear().await?)
+        // The music first, so that nothing wrong with friends can keep it here.
+        self.own_library(&person).await?.clear().await?;
+        self.leave_friends(&person.id).await
     }
 
     /// Takes the export of the previous Analytify. Doing it twice adds nothing the second time.
@@ -492,7 +499,7 @@ impl House {
     /// Forgets devices that nobody uses any more and invitations that ran out.
     pub async fn tidy(&self) -> Result<(), Problem> {
         let now = (self.clock)().utc_ms;
-        self.friends().tidy(now).await?;
+        self.tidy_friends(now).await?;
         let devices = self.all::<Device>(DEVICES).await?.into_iter();
         let old = devices.filter(|(_, device)| now - device.seen_ms > FORGOTTEN);
         let old: HashSet<_> = old.map(|(key, _)| key).collect();

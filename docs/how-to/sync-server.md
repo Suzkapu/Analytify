@@ -59,7 +59,7 @@ All of them start with `/api/v1`. A device shows its key as `Authorization: Bear
 | `do` | Also needs | What it does |
 | --- | --- | --- |
 | `introduce` | `name`, maybe `picture` | Sets what others see. Nobody can invite or accept without it. |
-| `invite` | | Returns a `link` for one person, valid for seven days |
+| `invite` | | Returns a `link` for one person, valid for seven days. At most 20 are open at a time, and at most 100 are made in a week. |
 | `renew`, `cancel` | `id` of the invitation | Replaces an invitation with a new `link`, or ends it |
 | `look`, `accept`, `decline` | `link` | Shows who sent it, or answers it. The server only takes the secret, the app has to build an address around it. |
 | `remove`, `block`, `unblock` | `id` of the person | Ends a friendship or all contact, or allows contact again |

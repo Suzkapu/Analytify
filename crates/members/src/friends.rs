@@ -12,6 +12,8 @@ const PAUSE: i64 = 30 * DAY;
 /// How long an old link can still say why it does not work.
 const EXPLAIN: i64 = 30 * DAY;
 const MOST_OPEN: usize = 20;
+/// Cancelled links count here too, or making and cancelling them would fill the server.
+const MOST_A_WEEK: usize = 100;
 const LONGEST_ADDRESS: usize = 500;
 
 const FACES: &str = "friends/face/";
@@ -221,6 +223,11 @@ impl Friends {
         chance: [u8; 32],
         now: i64,
     ) -> Result<Secret, Refusal> {
+        let links = self.links_of(me).await?;
+        let this_week = links.iter().filter(|(_, link)| now < link.until_ms);
+        if this_week.count() >= MOST_A_WEEK {
+            return Err(Refusal::TooMany);
+        }
         let secret = Secret::new(chance);
         let record = LinkRecord {
             from: me.into(),
@@ -440,6 +447,20 @@ impl Friends {
         changes.push(Change::Remove(format!("{FACES}{}", mark(me))));
         self.commit(changes).await?;
         Ok(self.engine.erase().await?)
+    }
+
+    /// Whether anything is left about this ID. Whoever hands out the IDs has to keep it until then,
+    /// or a blocked person would come back as someone else.
+    pub async fn knows(&self, me: &str) -> Result<bool, Refusal> {
+        if self.face(me).await?.is_some() || !self.pairs_of(me).await?.is_empty() {
+            return Ok(true);
+        }
+        let pairs: Vec<(String, PairRecord)> = all(&*self.engine, PAIRS).await?;
+        let gone = |(id, between): &(String, PairRecord)| {
+            let other = between.other("");
+            other.is_some_and(|other| pair(me, other) == *id)
+        };
+        Ok(pairs.iter().any(gone))
     }
 
     /// Clears away what has run out. Call it when the server starts and once in a while.

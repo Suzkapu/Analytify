@@ -712,19 +712,83 @@ fn a_part_only_takes_what_belongs_to_it() {
     assert!(!music(&engine, "mira").is_empty());
 }
 
-#[test]
-fn damaged_friends_are_reported() {
+fn with_friends() -> (House, Rc<MemoryEngine>, Fake) {
     let engine = Rc::<MemoryEngine>::default();
     let fake = Fake::default();
     let clock = fake.clone();
     let clock = Rc::new(move || clock.moment());
-    let house = House::new(engine.clone(), Rc::new(fake), clock).with_friends(true);
-    let key = wait(house.connect("access-mira".into())).unwrap().text;
+    let house = House::new(engine.clone(), Rc::new(fake.clone()), clock);
+    (house.with_friends(true), engine, fake)
+}
+
+fn wish(house: &House, key: &str, wish: serde_json::Value) -> serde_json::Value {
+    wait(house.befriend(key, serde_json::from_value(wish).unwrap())).unwrap()
+}
+
+#[test]
+fn damaged_friends_are_reported_but_never_keep_music_here() {
+    let (house, engine, fake) = with_friends();
+    let key = |name: &str| wait(house.connect(format!("access-{name}"))).unwrap().text;
+    let (mira, jon) = (key("mira"), key("jon"));
+    wish(
+        &house,
+        &mira,
+        serde_json::json!({ "do": "introduce", "name": "Mira" }),
+    );
+    for (name, key) in [("mira", &mira), ("jon", &jon)] {
+        wait(house.start_collecting(key, fake.grant(name))).unwrap();
+        wait(house.pull(&format!("id-{name}"))).unwrap();
+    }
+    assert!(!music(&engine, "mira").is_empty() && !music(&engine, "jon").is_empty());
     let bad = Change::Put("friends/pair/x".into(), "{".into());
     wait(engine.commit(vec![bad])).unwrap();
-    let damaged = Err(Problem::Storage(StoreError::Damaged(
-        "friends/pair/x".into(),
-    )));
-    assert_eq!(wait(house.circle(&key)), damaged);
-    assert_eq!(wait(house.tidy()), damaged.map(|_: serde_json::Value| ()));
+    let damaged = Problem::Storage(StoreError::Damaged("friends/pair/x".into()));
+    assert_eq!(wait(house.circle(&mira)), Err(damaged.clone()));
+    assert_eq!(wait(house.tidy()), Err(damaged.clone()));
+    assert_eq!(wait(house.delete(&mira)), Err(damaged));
+    // Someone who never used friends does not even notice.
+    assert_eq!(wait(house.delete(&jon)), Ok(()));
+    assert!(music(&engine, "mira").is_empty() && music(&engine, "jon").is_empty());
+}
+
+#[test]
+fn the_id_for_friends_is_left_to_chance_and_outlives_a_block() {
+    let (house, engine, _) = with_friends();
+    let key = |name: &str| wait(house.connect(format!("access-{name}"))).unwrap().text;
+    let (mira, jon) = (key("mira"), key("jon"));
+    let ids = || wait(engine.scan("server/friend/".into())).unwrap();
+    let introduce = |key: &str| {
+        wish(
+            &house,
+            key,
+            serde_json::json!({ "do": "introduce", "name": "Someone" }),
+        );
+        let circle = wait(house.circle(key)).unwrap();
+        circle["me"]["id"].as_str().unwrap().to_string()
+    };
+    let (id, blocked) = (introduce(&mira), introduce(&jon));
+    assert_ne!(id, blocked);
+    assert_ne!(id, analytify_members::mark("id-mira"));
+    wish(
+        &house,
+        &mira,
+        serde_json::json!({ "do": "block", "id": blocked }),
+    );
+    wait(house.delete(&jon)).unwrap();
+    wait(house.tidy()).unwrap();
+    assert_eq!(introduce(&jon), blocked, "still the one who is blocked");
+    // Without a block nothing is left, and the next ID is a new one.
+    wish(
+        &house,
+        &mira,
+        serde_json::json!({ "do": "unblock", "id": blocked }),
+    );
+    wait(house.delete(&jon)).unwrap();
+    assert_eq!(ids().len(), 1);
+    // A look at the empty page alone keeps no ID for long.
+    wait(house.circle(&jon)).unwrap();
+    assert_eq!(ids().len(), 2);
+    wait(house.tidy()).unwrap();
+    assert_eq!(ids().len(), 1);
+    assert_ne!(introduce(&jon), blocked);
 }
