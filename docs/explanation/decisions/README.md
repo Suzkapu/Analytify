@@ -40,11 +40,12 @@ A ranking row should work the same way in Stats and in a comparison. Keep the ro
 - Review historical comparisons, derived statistics and Song League separately. The [Spotify Developer Policy](https://developer.spotify.com/policy) dated 7 January 2027 restricts analysis and games. Use synthetic examples for unresolved features.
 - Build with sample data and use Spotify only where its rules allow it. Two sources for rankings and history are under review. People can request their own listening history from Spotify as a file and import it on the device. [ListenBrainz](https://listenbrainz.readthedocs.io/en/latest/users/api/statistics.html) offers continuous updates, but plays there are public. Check the terms and the origin of the data before choosing.
 
-Decisions from 25 and 26 December 2026, replacing the open points above where they differ:
+Decisions from 25 to 27 December 2026, replacing the open points above where they differ:
 
 | Decision | What follows |
 | --- | --- |
-| The maintainer does not ask Spotify in its developer forum. | Nothing waits for an answer. Saving a history, own statistics and Song League stay off for all Spotify data. |
+| The maintainer does not ask Spotify in its developer forum. | Nothing waits for an answer. Own statistics and Song League stay off for all Spotify data. |
+| Sync and automatic collection may save rankings and plays from Spotify (27 December). | Everyone can turn them on in the settings, both are off at the start. This replaces the earlier decision to save no history. How it fits Spotify's rules for a public version is still open. |
 | Lists from Spotify stay on the device as last seen, until the person signs out. | The app shows them at once and loads only what is new. This is a cache and no history. |
 | Points in Song League come from plays outside Spotify. | The league is [an app of its own](../../how-to/song-league-server.md) without the Spotify API and receives plays from a scrobbler. |
 

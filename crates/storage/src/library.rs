@@ -64,7 +64,7 @@ pub(crate) fn to_text(value: &impl Serialize) -> String {
     serde_json::to_string(value).expect("records always become JSON")
 }
 
-fn from_text<T: DeserializeOwned>(key: &str, text: &str) -> Result<T, StoreError> {
+pub(crate) fn read_as<T: DeserializeOwned>(key: &str, text: &str) -> Result<T, StoreError> {
     serde_json::from_str(text).map_err(|_| StoreError::Damaged(key.into()))
 }
 
@@ -79,7 +79,7 @@ impl Library {
         }
         let format = engine.read(vec![FORMAT_KEY.into()]).await?.remove(0);
         if let Some(format) = &format {
-            let format: u32 = from_text(FORMAT_KEY, format)?;
+            let format: u32 = read_as(FORMAT_KEY, format)?;
             if format > FORMAT {
                 return Err(StoreError::Newer);
             }
@@ -136,7 +136,7 @@ impl Library {
             .into_iter()
             .map(|(key, text)| {
                 let key = key[self.base.len()..].to_string();
-                let value = from_text(&key, &text)?;
+                let value = read_as(&key, &text)?;
                 Ok((key, value))
             })
             .collect()
@@ -189,8 +189,8 @@ impl Library {
         let mut changes = Vec::new();
         for ((key, item), saved) in wanted.into_iter().zip(saved) {
             let item = match &saved {
-                Some(text) if current => item.over(from_text(&key, text)?),
-                Some(text) => from_text::<Item>(&key, text)?.over(item),
+                Some(text) if current => item.over(read_as(&key, text)?),
+                Some(text) => read_as::<Item>(&key, text)?.over(item),
                 None => item,
             };
             let text = to_text(&item);
@@ -210,7 +210,7 @@ impl Library {
         let texts = self.read(&keys).await?;
         keys.iter()
             .zip(texts)
-            .map(|(key, text)| text.map(|text| from_text(key, &text)).transpose())
+            .map(|(key, text)| text.map(|text| read_as(key, &text)).transpose())
             .collect()
     }
 

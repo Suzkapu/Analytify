@@ -2,7 +2,7 @@
 
 ## Release the current website and apps
 
-These steps apply today. The plan below adds more once the app saves data or a server exists.
+These steps apply today. The servers are updated [separately](sync-server.md). The plan below is not built yet.
 
 1. Check that every check on the last `development` commit is green, including the emulator test in "App packages". Merge `main` into `development` first if `main` has a change that is missing there.
 2. Open a pull request from `development` to `main` and list what is new. Merge it with a merge commit, not squashed.
