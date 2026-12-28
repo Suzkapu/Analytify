@@ -35,12 +35,12 @@ analytify-stats = { path = "crates/features/stats" }
 # External crates. Every new entry needs approval, see docs/reference/tech-stack.md.
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-base64 = "0.22"
+base64 = "0.23"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dioxus = { version = "0.7.9", default-features = false, features = ["macro", "html", "signals", "hooks", "router", "document", "mounted"] }
 dirs = "7"
-getrandom = "0.3"
-gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
+getrandom = "0.4"
+gloo-net = { version = "0.8", default-features = false, features = ["http", "json"] }
 jni = "0.22"
 js-sys = "0.3"
 ndk-context = "0.1"

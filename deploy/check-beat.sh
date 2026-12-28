@@ -14,7 +14,9 @@ started=()
 clean() {
   kill "${started[@]}" 2> /dev/null || true
   wait 2> /dev/null || true
-  rm -rf "$try"
+  # The desktop's file portal can still have a folder of its own mounted here, as in check-graphics.sh.
+  # What stays behind in a temporary folder says nothing about the app, so it does not decide the check.
+  rm -rf "$try" 2> /dev/null || true
 }
 trap clean EXIT
 
