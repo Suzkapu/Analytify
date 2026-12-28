@@ -60,7 +60,7 @@ dependencies = [
  "analytify-sync",
  "analytify-ui",
  "dioxus",
- "gloo-net",
+ "gloo-net 0.8.0",
  "reqwest",
  "serde",
  "serde_json",
@@ -150,7 +150,7 @@ dependencies = [
  "arboard",
  "chrono",
  "dirs 7.0.0",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "jni 0.22.5",
  "js-sys",
  "ndk-context",
@@ -218,7 +218,7 @@ dependencies = [
  "analytify-sync",
  "axum",
  "chrono",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
  "tokio",
@@ -257,7 +257,7 @@ dependencies = [
  "analytify-storage",
  "analytify-ui",
  "dioxus",
- "gloo-net",
+ "gloo-net 0.8.0",
  "serde",
  "serde_json",
 ]
@@ -273,7 +273,7 @@ dependencies = [
  "analytify-storage",
  "axum",
  "chrono",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
  "tokio",
@@ -285,8 +285,8 @@ version = "0.0.1"
 dependencies = [
  "analytify-core",
  "analytify-platform",
- "base64 0.22.1",
- "gloo-net",
+ "base64 0.23.1",
+ "gloo-net 0.8.0",
  "reqwest",
  "serde",
  "serde_json",
@@ -1524,7 +1524,7 @@ dependencies = [
  "futures",
  "futures-channel",
  "futures-util",
- "gloo-net",
+ "gloo-net 0.6.0",
  "headers",
  "http",
  "http-body",
@@ -2048,9 +2048,9 @@ dependencies = [
 
 [[package]]
 name = "field-offset"
-version = "0.3.7"
+version = "0.3.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b0a5cff589680ff103df1735af675a35ebc6c8cf4e380414febcd1d08c7e26a"
+checksum = "ad8997c5852f91b33ca373ba3682ce7bb3f17e42f92b801a138cd9ecec0b596c"
 dependencies = [
  "memoffset",
 ]
@@ -2528,7 +2528,7 @@ dependencies = [
  "futures-channel",
  "futures-core",
  "futures-sink",
- "gloo-utils",
+ "gloo-utils 0.2.0",
  "http",
  "js-sys",
  "pin-project",
@@ -2541,10 +2541,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "gloo-net"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca0d014b3eb3645bf8e44000afb0ed0faf33b42bec5f463fa9d233b7da45feac"
+dependencies = [
+ "gloo-utils 0.3.1",
+ "http",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.23",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "gloo-utils"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b5555354113b18c547c1d3a98fbf7fb32a9ff4f6fa112ce823a21641a0ba3aa"
+dependencies = [
+ "js-sys",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
+name = "gloo-utils"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b49e445aecd7ad851e4a3704f370f53ae7b267ace62d17be3ec4fac5024eec0e"
 dependencies = [
  "js-sys",
  "serde",
