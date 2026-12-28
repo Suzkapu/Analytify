@@ -9,6 +9,7 @@ It keeps the rankings and plays of people who switched on sync, and asks Spotify
 | `ANALYTIFY_DATA` | The file with all data. It is created if it is missing. |
 | `ANALYTIFY_LISTEN` | Where it listens, by default `127.0.0.1:8091`. |
 | `ANALYTIFY_SPOTIFY` | Only for tests: a stand-in for Spotify at `http://127.0.0.1:<port>`. Any other address is refused. |
+| `ANALYTIFY_FRIENDS` | `on` lets people become friends. Leave it out until reports can be handled, see [issue 223](https://github.com/Suzkapu/Analytify/issues/223). No page of the app uses it yet. |
 | `TZ` | The time zone, such as `Europe/Vienna`. It decides which day a collected list belongs to. |
 
 Try it with `ANALYTIFY_DATA=/tmp/analytify cargo run --package analytify-server`.
@@ -49,7 +50,19 @@ All of them start with `/api/v1`. A device shows its key as `Authorization: Bear
 | `POST /parts/{generation}/{month}` | Takes the month of this device, or nothing, and returns everything there is of it |
 | `PUT /collecting` with `client` and `refresh` | Starts collecting with a Spotify permission of its own |
 | `DELETE /collecting` | Stops it and forgets the permission |
-| `DELETE /data` | Deletes all music of this account on the server and stops collecting |
+| `DELETE /data` | Deletes all music and friends of this account on the server and stops collecting |
+| `GET /friends` | What others see of this person, their friends, open invitations and whom they blocked |
+| `POST /friends` with `do` | Changes something about friends, see below |
+
+`do` is one of these. Without `ANALYTIFY_FRIENDS` the answer is always `switched-off`.
+
+| `do` | Also needs | What it does |
+| --- | --- | --- |
+| `introduce` | `name`, maybe `picture` | Sets what others see. Nobody can invite or accept without it. |
+| `invite` | | Returns a `link` for one person, valid for seven days |
+| `renew`, `cancel` | `id` of the invitation | Replaces an invitation with a new `link`, or ends it |
+| `look`, `accept`, `decline` | `link` | Shows who sent it, or answers it. The server only takes the secret, the app has to build an address around it. |
+| `remove`, `block`, `unblock` | `id` of the person | Ends a friendship or all contact, or allows contact again |
 
 `GET /health` answers `ok`.
 

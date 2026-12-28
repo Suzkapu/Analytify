@@ -174,7 +174,8 @@ impl Friends {
         Ok(links.into_iter().filter(|(_, l)| l.from == me).collect())
     }
 
-    async fn face(&self, id: &str) -> Result<Option<Face>, StoreError> {
+    /// What others see of someone, if they have chosen it.
+    pub async fn face(&self, id: &str) -> Result<Option<Face>, StoreError> {
         get(&*self.engine, FACES, &mark(id)).await
     }
 

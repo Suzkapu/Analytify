@@ -711,3 +711,20 @@ fn a_part_only_takes_what_belongs_to_it() {
     assert!(send("2026-05").is_ok());
     assert!(!music(&engine, "mira").is_empty());
 }
+
+#[test]
+fn damaged_friends_are_reported() {
+    let engine = Rc::<MemoryEngine>::default();
+    let fake = Fake::default();
+    let clock = fake.clone();
+    let clock = Rc::new(move || clock.moment());
+    let house = House::new(engine.clone(), Rc::new(fake), clock).with_friends(true);
+    let key = wait(house.connect("access-mira".into())).unwrap().text;
+    let bad = Change::Put("friends/pair/x".into(), "{".into());
+    wait(engine.commit(vec![bad])).unwrap();
+    let damaged = Err(Problem::Storage(StoreError::Damaged(
+        "friends/pair/x".into(),
+    )));
+    assert_eq!(wait(house.circle(&key)), damaged);
+    assert_eq!(wait(house.tidy()), damaged.map(|_: serde_json::Value| ()));
+}
