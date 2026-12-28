@@ -324,6 +324,13 @@ fn without_the_server_only_turning_off_works() {
             "{hints:?}"
         );
     }
+    // Whoever turned it on hears what is wrong before the first time, too.
+    let page = sync(|state| {
+        state.reach = Reach::Away(OnlineProblem::Offline);
+        state.sync = true;
+    });
+    let hints = page.texts("button.switch-row small");
+    assert!(hints[0].contains("cannot be reached"), "{hints:?}");
     let page = sync(|state| {
         state.busy = true;
         state.sync = true;
