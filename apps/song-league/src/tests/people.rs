@@ -5,13 +5,30 @@ use crate::server::{Fault, Pending, Server, Way, replace_server};
 use analytify_core::Date;
 use analytify_ui::Language;
 use serde_json::{Value, json};
-use std::{cell::RefCell, future::ready, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    future::poll_fn,
+    rc::Rc,
+    task::{Poll, Waker},
+};
 
 /// Answers with what a test wrote down and remembers the questions.
 #[derive(Default)]
 pub struct Fake {
     answers: Vec<(&'static str, Result<Value, Fault>)>,
     pub asked: RefCell<Vec<String>>,
+    /// Answers arrive only once this is over. The page then has to be looked at again.
+    slow: Rc<Cell<bool>>,
+    waiting: Rc<RefCell<Vec<Waker>>>,
+}
+
+impl Fake {
+    pub fn is_slow(&self, slow: bool) {
+        self.slow.set(slow);
+        if !slow {
+            self.waiting.take().into_iter().for_each(Waker::wake);
+        }
+    }
 }
 
 impl Server for Fake {
@@ -19,9 +36,15 @@ impl Server for Fake {
         let line = format!("{way:?} {path}");
         self.asked.borrow_mut().push(format!("{line} {body}"));
         let found = self.answers.iter().find(|(known, _)| *known == line);
-        Box::pin(ready(
-            found.map_or(Err(Fault::Offline), |(_, answer)| answer.clone()),
-        ))
+        let answer = found.map_or(Err(Fault::Offline), |(_, answer)| answer.clone());
+        let (slow, waiting) = (self.slow.clone(), self.waiting.clone());
+        Box::pin(poll_fn(move |context| {
+            if slow.get() {
+                waiting.borrow_mut().push(context.waker().clone());
+                return Poll::Pending;
+            }
+            Poll::Ready(answer.clone())
+        }))
     }
 }
 
@@ -36,7 +59,7 @@ pub fn server(answers: Vec<(&'static str, Result<Value, Fault>)>) -> Rc<Fake> {
 
 const LOOK: &str = "Post /invitations/look";
 
-fn me(owner: bool, scrobbler: bool, plays: usize) -> Value {
+pub fn me(owner: bool, scrobbler: bool, plays: usize) -> Value {
     // Noon in the headless clock of the tests, two days earlier.
     let last =
         (plays > 0).then(|| analytify_core::Moment::new(Date::new(2026, 5, 12), 9, 0).utc_ms);
@@ -46,7 +69,7 @@ fn me(owner: bool, scrobbler: bool, plays: usize) -> Value {
     })
 }
 
-fn everyone() -> Value {
+pub fn everyone() -> Value {
     json!([
         { "id": "jon", "name": "Jon", "owner": false },
         { "id": "mira", "name": "Mira", "owner": true },

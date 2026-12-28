@@ -1,9 +1,11 @@
 //! The stage has to refuse what a person could not do, or a test would pass on a broken screen.
 
-use analytify_core::{Capabilities, SourceError};
-use analytify_stage::{Page, Shelf, Stage, everything, note, open_app, playlist, song};
+use analytify_core::{Capabilities, Date, Moment, MusicSource, Pending, Period, SourceError};
+use analytify_stage::{
+    Page, Shelf, Stage, artist, everything, note, open_app, play, playlist, ranking, song,
+};
 use analytify_ui::{Confirm, LoadState, SaveCopy, SearchField, use_load, use_ui};
-use dioxus::prelude::*;
+use dioxus::{history::History, prelude::*};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 fn controls() -> Element {
@@ -121,6 +123,103 @@ fn a_link_changes_the_address_and_keeps_the_screen() {
     page.press("Leave");
     assert_eq!(page.address(), "/elsewhere");
     assert_eq!(page.texts("button")[0], "On");
+}
+
+#[test]
+fn a_page_that_was_replaced_is_not_on_the_way_back() {
+    #[component]
+    fn App() -> Element {
+        let history = dioxus::history::history();
+        let (replacing, pushing) = (history.clone(), history);
+        rsx! {
+            button { onclick: move |_| replacing.replace("/instead".into()), "Instead" }
+            button { onclick: move |_| pushing.push("/next".into()), "Next" }
+        }
+    }
+    let mut page = open_app(App, "/first");
+    assert!(!page.can_go_back());
+    page.press("Instead");
+    assert_eq!(page.address(), "/instead");
+    assert!(!page.can_go_back());
+    page.press("Next");
+    assert!(page.can_go_back());
+}
+
+#[test]
+fn the_way_forward_opens_after_going_back() {
+    #[component]
+    fn App() -> Element {
+        let history = dioxus::history::history();
+        let (on, back) = (history.clone(), history);
+        let mut seen = use_signal(String::new);
+        let mut look = move |on: &dyn History| {
+            seen.set(format!("{} {}", on.current_route(), on.can_go_forward()));
+        };
+        rsx! {
+            button {
+                onclick: move |_| {
+                    back.push("/next".into());
+                    back.go_back();
+                    look(&*back);
+                },
+                "There and back"
+            }
+            button {
+                onclick: move |_| {
+                    on.go_forward();
+                    look(&*on);
+                },
+                "Forward"
+            }
+            p { "{seen}" }
+        }
+    }
+    let mut page = open_app(App, "/first");
+    page.press("There and back");
+    assert_eq!(page.one("p").text(), "/first true");
+    page.press("Forward");
+    assert_eq!(page.one("p").text(), "/next false");
+}
+
+#[test]
+fn the_browser_can_go_back_without_asking_the_page() {
+    let mut page = open();
+    page.press("Leave");
+    page.browser_back();
+    assert_eq!(page.address(), "/here");
+    assert!(!page.can_go_back());
+
+    #[derive(Clone, PartialEq, Routable)]
+    enum Places {
+        #[route("/:name")]
+        Place { name: String },
+    }
+    #[component]
+    fn Place(name: String) -> Element {
+        rsx! {
+            p { "{name}" }
+            Link { to: "/second", "Next" }
+        }
+    }
+    let mut page = open_app(|| rsx! { Router::<Places> {} }, "/first");
+    page.press("Next");
+    assert_eq!(page.one("p").text(), "second");
+    page.browser_back();
+    assert_eq!(page.one("p").text(), "first");
+    page.browser_forward();
+    assert_eq!(page.one("p").text(), "second");
+}
+
+#[test]
+#[should_panic(expected = "nothing to go forward to")]
+fn the_browser_cannot_go_forward_from_the_last_page() {
+    open().browser_forward();
+}
+
+#[test]
+#[should_panic(expected = "nothing to go back to")]
+fn the_browser_cannot_go_back_from_the_first_page() {
+    open().browser_back();
 }
 
 fn library() -> Element {
@@ -291,4 +390,48 @@ fn a_whole_app_brings_its_own_addresses() {
     let page = open_app(App, "/there?open=1");
     assert_eq!(page.texts("p"), ["/there?open=1"]);
     assert_eq!(page.address(), "/there?open=1");
+}
+
+#[test]
+fn the_shelf_has_rankings_and_plays_of_single_days() {
+    let day = |day| Date::new(2026, 5, day);
+    let shelf = Shelf::default()
+        .with_songs(ranking(day(14), vec![song("b", &["Mira"])]))
+        .with_songs(ranking(day(7), vec![song("a", &["Mira"])]))
+        .with_artists(ranking(day(14), vec![artist("Mira", Some(&["folk"]))]))
+        .with_plays(vec![play(
+            &song("a", &["Mira"]),
+            Moment::new(day(13), 9, 0),
+        )]);
+    let (four, six) = (Period::FourWeeks, Period::SixMonths);
+    // Oldest first, and each day once.
+    assert_eq!(shelf.ranking_dates(four), [day(7), day(14)]);
+    assert!(shelf.ranking_dates(six).is_empty());
+    let songs = wait(shelf.top_songs(four, day(7))).unwrap();
+    assert_eq!((songs.period, songs.captured.date), (four, day(7)));
+    assert_eq!(songs.entries[0].id, "a");
+    let artists = wait(shelf.top_artists(four, day(14))).unwrap();
+    assert_eq!(artists.entries[0].genres, Some(vec!["folk".into()]));
+    assert_eq!(wait(shelf.plays()).unwrap().plays[0].track.id, "a");
+    let missing = Some(SourceError::Unsupported);
+    assert_eq!(wait(shelf.top_songs(six, day(7))).err(), missing);
+    assert_eq!(wait(shelf.top_songs(four, day(8))).err(), missing);
+    assert_eq!(wait(shelf.top_artists(four, day(7))).err(), missing);
+    let asked = shelf.asked();
+    assert_eq!(
+        asked[..3],
+        ["songs 2026-05-07", "artists 2026-05-14", "plays"]
+    );
+    shelf.fails(SourceError::Offline);
+    assert_eq!(wait(shelf.plays()).err(), Some(SourceError::Offline));
+    let empty = Shelf::default();
+    assert_eq!(wait(empty.plays()).err(), missing);
+}
+
+fn wait<T>(answer: Pending<T>) -> Result<T, SourceError> {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    match std::pin::pin!(answer).poll(&mut context) {
+        std::task::Poll::Ready(value) => value,
+        std::task::Poll::Pending => panic!("a shelf that is not slow answers at once"),
+    }
 }
