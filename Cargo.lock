@@ -285,7 +285,7 @@ version = "0.0.1"
 dependencies = [
  "analytify-core",
  "analytify-platform",
- "base64 0.22.1",
+ "base64 0.23.1",
  "gloo-net",
  "reqwest",
  "serde",
