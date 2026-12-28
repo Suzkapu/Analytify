@@ -331,8 +331,9 @@ impl Preferences {
         let (bar, more) = self.mobile_split(can);
         if on && more.contains(&feature) && self.bar_has_room(can) {
             let order: Vec<_> = bar.into_iter().chain([feature]).collect();
+            // The bar can show one that was taken out, because nothing else was left.
+            self.outside_bar.retain(|f| !order.contains(f));
             self.shortcuts = rearranged(&self.shortcuts, &order);
-            self.outside_bar.retain(|f| *f != feature);
         } else if !on && bar.contains(&feature) && bar.len() > 1 {
             // Otherwise the next one from “More” would move up into the free place.
             for out in more.into_iter().chain([feature]) {
@@ -665,6 +666,20 @@ mod tests {
         assert_eq!(
             prefs.mobile_split(only(true, false)),
             (vec![Feature::Stats], vec![Feature::History])
+        );
+    }
+
+    #[test]
+    fn adding_to_a_bar_that_only_shows_its_last_resort_keeps_both() {
+        let can = only(true, false);
+        let mut prefs = Preferences {
+            outside_bar: vec![Feature::Stats, Feature::History],
+            ..Default::default()
+        };
+        prefs.set_in_bar(can, Feature::History, true);
+        assert_eq!(
+            prefs.mobile_split(can),
+            (vec![Feature::Stats, Feature::History], vec![])
         );
     }
 

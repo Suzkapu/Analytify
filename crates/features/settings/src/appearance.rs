@@ -1,4 +1,4 @@
-use crate::{navigation::NavigationSettings, screen::Section};
+use crate::screen::Section;
 use analytify_ui::{
     Background, CompareStart, Density, Dropdown, Feature, Glass, Language, Layout, Palette, PerRow,
     Segmented, Switch, highlight_label, per_row_label, use_ui,
@@ -210,6 +210,5 @@ pub fn AppearanceSettings() -> Element {
                 }
             }
         }
-        NavigationSettings {}
     }
 }

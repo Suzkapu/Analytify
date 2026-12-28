@@ -77,7 +77,7 @@ fn phone_bar_shows_only_what_was_chosen() {
 
 #[test]
 fn navigation_settings_say_what_is_in_the_bar_and_what_is_under_more() {
-    let page = open("/settings/appearance");
+    let page = open("/settings/navigation");
     let phone = page.one(".bar-choice");
     assert_eq!(phone.texts("h3"), ["In der Leiste", "Unter „Mehr“"]);
     assert_eq!(
@@ -122,7 +122,7 @@ fn navigation_settings_say_what_is_in_the_bar_and_what_is_under_more() {
 
 #[test]
 fn a_bar_with_room_takes_more_and_keeps_its_last_destination() {
-    let page = open_with("/settings/appearance", |prefs| {
+    let page = open_with("/settings/navigation", |prefs| {
         prefs.outside_bar = Feature::ALL[1..].to_vec();
     });
     let phone = page.one(".bar-choice");
@@ -133,14 +133,18 @@ fn a_bar_with_room_takes_more_and_keeps_its_last_destination() {
 }
 
 #[test]
-fn the_phone_menu_leads_to_the_choice_of_the_bar() {
-    let page = open("/settings/appearance?topic=navigation");
+fn the_bars_have_their_own_place_in_the_settings() {
+    let page = open("/settings/navigation");
     assert_eq!(page.one("h1").text(), "Navigation");
     assert_eq!(
         page.texts(".setting-page h2"),
         ["Leiste unten am Handy", "Tabs oben in breiten Fenstern"]
     );
-    assert_eq!(open("/settings/appearance").one("h1").text(), "Darstellung");
+    // There and nowhere else.
+    assert!(open("/settings/appearance").all(".order").is_empty());
+    let page = open("/settings");
+    let tile = page.all(".setting-tile")[1];
+    assert_eq!(tile.text(), "Navigation Untere Leiste & Tabs");
 }
 
 #[test]
@@ -419,6 +423,7 @@ fn settings_tiles_carry_the_short_names_of_the_sketch() {
         page.texts(".setting-tile strong"),
         [
             "Darstellung",
+            "Navigation",
             "Barrierefreiheit",
             "Konto & Verbindungen",
             "Sync & Erfassung",
