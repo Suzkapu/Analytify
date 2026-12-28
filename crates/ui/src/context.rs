@@ -119,7 +119,8 @@ pub enum Status {
 pub struct Loaded<T: 'static> {
     pub data: Signal<Option<T>>,
     pub status: Signal<Status>,
-    attempt: Signal<u32>,
+    /// Asks again whenever it is set.
+    attempt: Signal<()>,
     source: Signal<Source>,
 }
 
@@ -138,7 +139,7 @@ impl<T> PartialEq for Loaded<T> {
 impl<T> Loaded<T> {
     pub fn retry(mut self) {
         self.source.peek().refresh();
-        self.attempt += 1;
+        self.attempt.set(());
     }
 }
 
@@ -229,7 +230,7 @@ where
         let first = first.borrow();
         first.as_ref().map(|f| (f.source.clone(), f.key.clone()))
     });
-    let attempt = use_signal(|| 0);
+    let attempt = use_signal(|| ());
     let seen = use_hook(|| Rc::new(Cell::new(*ui.returned.peek())));
     use_resource(move || {
         attempt();

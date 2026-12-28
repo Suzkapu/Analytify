@@ -352,6 +352,7 @@ version = "0.0.1"
 dependencies = [
  "analytify-core",
  "analytify-platform",
+ "analytify-stage",
  "dioxus",
  "qrcodegen",
  "serde",

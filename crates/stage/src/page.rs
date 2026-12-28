@@ -1,6 +1,6 @@
 use crate::{
     Node, Shelf,
-    event::{Arrived, Click, Pressed, Typed, prepare},
+    event::{Arrived, Broken, Click, Ended, Focused, Pressed, Seen, Typed, prepare},
     picture,
 };
 use analytify_core::Source;
@@ -8,7 +8,13 @@ use analytify_ui::{CopyArea, Language, Preferences, ToastArea, Ui, provide_ui};
 use dioxus::{
     core::{ElementId, NoOpMutations, VirtualDom},
     history::{History, MemoryHistory},
-    html::{PlatformEventData, input_data::keyboard_types::Key},
+    html::{
+        PlatformEventData,
+        input_data::{
+            MouseButton,
+            keyboard_types::{Key, Modifiers},
+        },
+    },
     prelude::*,
 };
 use std::{
@@ -30,6 +36,7 @@ struct Set {
     prefs: Preferences,
     notes: Rc<RefCell<Vec<String>>>,
     ui: Rc<Cell<Option<Ui>>>,
+    place: Option<[f64; 4]>,
 }
 
 /// Tells the test that a screen reported something to whoever uses it.
@@ -135,6 +142,7 @@ impl Stage {
                 prefs: Preferences::default(),
                 notes: Rc::default(),
                 ui: Rc::default(),
+                place: None,
             },
             path: "/here".into(),
         }
@@ -146,6 +154,13 @@ impl Stage {
 
     pub fn prefers(mut self, change: impl FnOnce(&mut Preferences)) -> Self {
         change(&mut self.set.prefs);
+        self
+    }
+
+    /// The window says that every element is here: left, top, width and height in pixels. Without
+    /// this no element has a place.
+    pub fn placed(mut self, place: [f64; 4]) -> Self {
+        self.set.place = Some(place);
         self
     }
 
@@ -246,17 +261,20 @@ impl Page {
                 news = true;
                 let name = if id.is_empty() { name } else { id };
                 let focus = self.focus.clone();
-                self.send(element, "mounted", Arrived { name, focus });
+                let place = self.set.place;
+                self.send(element, "mounted", Arrived { name, focus, place });
             }
         }
         news
     }
 
-    fn send(&self, to: ElementId, name: &str, data: impl Any) {
+    /// Says whether the browser would still do what it does on its own, such as following a link.
+    fn send(&self, to: ElementId, name: &str, data: impl Any) -> bool {
         let bubbles = name != "mounted";
         let data: Rc<dyn Any> = Rc::new(PlatformEventData::new(Box::new(data)));
         let event = Event::new(data, bubbles);
-        self.dom.runtime().handle_event(name, event, to);
+        self.dom.runtime().handle_event(name, event.clone(), to);
+        event.default_action_enabled()
     }
 
     /// The one element with this name that hears the event.
@@ -274,11 +292,14 @@ impl Page {
         found[0]
     }
 
-    fn act(&mut self, selector: &str, wanted: &str, event: &str, data: impl Any) {
-        let node = self.find(selector, wanted, &format!("on{event}"));
+    /// Clicks the element with this name. Says whether the browser would then follow a link.
+    fn click(&mut self, selector: &str, wanted: &str, click: Click) -> bool {
+        let node = self.find(selector, wanted, "onclick");
+        let is_link = !node.get("href").is_empty();
         let id = node.id.expect("an element that hears something");
-        self.send(id, event, data);
+        let follows = self.send(id, "click", click) && is_link;
         self.settle();
+        follows
     }
 
     /// Presses the button or link with this name.
@@ -288,7 +309,88 @@ impl Page {
 
     /// The same, if the name appears more than once: `.dialog button`.
     pub fn press_in(&mut self, selector: &str, name: &str) {
-        self.act(selector, name, "click", Click);
+        let inside = self.leads_inside(selector, name);
+        let follows = self.click(selector, name, Click::PLAIN);
+        assert!(!(follows && inside), "the browser would load the page anew");
+    }
+
+    fn leads_inside(&self, selector: &str, name: &str) -> bool {
+        let node = self.find(selector, name, "onclick");
+        node.get("href").starts_with('/')
+    }
+
+    /// Presses a link together with Control. The browser then opens it in a new tab, if the page
+    /// lets it.
+    pub fn press_with_control(&mut self, name: &str) {
+        let keys = Modifiers::CONTROL;
+        self.opens_a_tab(
+            name,
+            Click {
+                keys,
+                ..Click::PLAIN
+            },
+        );
+    }
+
+    /// Presses a link with the middle button of the mouse, which opens it in a new tab as well.
+    pub fn press_with_the_wheel(&mut self, name: &str) {
+        let button = MouseButton::Auxiliary;
+        let click = Click {
+            button,
+            ..Click::PLAIN
+        };
+        self.opens_a_tab(name, click);
+    }
+
+    fn opens_a_tab(&mut self, name: &str, click: Click) {
+        let follows = self.click("*", name, click);
+        assert!(follows, "“{name}” opens no tab");
+    }
+
+    /// Something that nobody presses happens to the only element of this kind that hears it.
+    fn happens(&mut self, selector: &str, event: &str, data: impl Any) {
+        let id = self.hearing(selector, event).id;
+        let id = id.expect("an element that hears something");
+        self.send(id, event, data);
+        self.settle();
+    }
+
+    fn hearing(&self, selector: &str, event: &str) -> &Node {
+        let all = self.shown.all(selector).into_iter();
+        let found: Vec<_> = all.filter(|n| n.hears(&format!("on{event}"))).collect();
+        assert_eq!(found.len(), 1, "{selector} that hears {event}");
+        found[0]
+    }
+
+    /// The animation with this name ends on the only element of this kind.
+    pub fn animation_ends(&mut self, selector: &str, name: &str) {
+        self.happens(selector, "animationend", Ended(name.into()));
+    }
+
+    /// The only element of this kind scrolls into view.
+    pub fn comes_into_view(&mut self, selector: &str) {
+        self.happens(selector, "visible", Seen(true));
+    }
+
+    pub fn leaves_the_view(&mut self, selector: &str) {
+        self.happens(selector, "visible", Seen(false));
+    }
+
+    /// The picture can't be loaded.
+    pub fn picture_breaks(&mut self, selector: &str) {
+        self.happens(selector, "error", Broken);
+    }
+
+    /// Someone moves here with Tab. The page can send the focus on.
+    pub fn tab_to(&mut self, selector: &str) {
+        let here = name(self.hearing(selector, "focus"));
+        self.focus.replace(here);
+        self.happens(selector, "focus", Focused);
+    }
+
+    /// Presses a key while the only element of this kind has the focus.
+    pub fn press_key(&mut self, selector: &str, key: Key) {
+        self.happens(selector, "keydown", Pressed(key));
     }
 
     /// Presses one of several equal elements, counted from 0.
@@ -300,7 +402,7 @@ impl Page {
         assert_ne!(node.get("disabled"), "true", "{selector} {index} is off");
         assert!(node.hears("onclick"), "{selector} {index} hears nothing");
         let id = node.id.expect("an element that hears something");
-        self.send(id, "click", Click);
+        self.send(id, "click", Click::PLAIN);
         self.settle();
     }
 
@@ -364,7 +466,8 @@ impl Page {
             assert_eq!(forms.len(), 1, "nothing to send with “{button}”");
             forms[0].id.expect("a form that hears something")
         };
-        self.send(id, "submit", Typed(String::new()));
+        let reloads = self.send(id, "submit", Typed(String::new()));
+        assert!(!reloads, "the browser would load the page anew");
         self.settle();
     }
 

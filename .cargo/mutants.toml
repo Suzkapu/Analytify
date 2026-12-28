@@ -13,6 +13,11 @@ exclude_re = [
     "spotify/src/unattended.rs.*replace client ",
     # Only exists in a browser, too. The questions themselves are tested with a server made for that.
     "song-league/src/server.rs.*<impl Server for Web>",
+    # The website's half only exists in a browser, the other one is a script for the window of an app.
+    # Chrome opens and closes dialogs with it.
+    "ui/src/parts/layers.rs.* (use_close_request|use_return_to_opener)",
+    # Only exists on Android.
+    "ui/src/parts/file.rs.* android::",
     "client/src/server.rs.* (web|native)::<impl Server for Website>",
 ]
 exclude_globs = [
@@ -33,5 +38,4 @@ exclude_globs = [
     "tools/coverage/src/main.rs",
     # Only exists in a browser. Chrome runs the same checks as for every other engine.
     "crates/storage/src/browser.rs",
-    "crates/ui/src/parts/**",
 ]

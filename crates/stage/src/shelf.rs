@@ -1,7 +1,7 @@
 use analytify_core::{
     Album, Art, Artist, ArtistRef, Basis, Capabilities, Completeness, Date, Moment, MusicSource,
-    NewPlaylist, Owner, Pending, Period, Play, PlayLog, PlayTime, Playlist, PlaylistSong, Ranking,
-    SourceError, SourceId, Track, ready,
+    NewPlaylist, Obstacle, Owner, Pending, Period, Play, PlayLog, PlayTime, Playlist, PlaylistSong,
+    Ranking, SourceError, SourceId, Track,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -112,8 +112,11 @@ struct Inside {
     locked: RefCell<HashMap<String, SourceError>>,
     slow: Cell<bool>,
     waiting: RefCell<Vec<Waker>>,
+    /// Goes up whenever the answers on their way may arrive.
+    round: Cell<u32>,
     asked: RefCell<Vec<String>>,
     copies: RefCell<Vec<(String, Vec<String>)>>,
+    obstacles: RefCell<HashMap<String, Obstacle>>,
     top_songs: RefCell<Vec<Ranking<Track>>>,
     top_artists: RefCell<Vec<Ranking<Artist>>>,
     plays: RefCell<Option<PlayLog>>,
@@ -129,6 +132,11 @@ fn find<T: Clone>(
     found.cloned().ok_or(SourceError::Unsupported)
 }
 
+/// The place of a copy, from the ID that `create_playlist` gave it.
+fn number(id: &str) -> usize {
+    id.parse().expect("an ID from create_playlist")
+}
+
 impl Default for Inside {
     fn default() -> Self {
         Self {
@@ -139,8 +147,10 @@ impl Default for Inside {
             locked: RefCell::default(),
             slow: Cell::default(),
             waiting: RefCell::default(),
+            round: Cell::default(),
             asked: RefCell::default(),
             copies: RefCell::default(),
+            obstacles: RefCell::default(),
             top_songs: RefCell::default(),
             top_artists: RefCell::default(),
             plays: RefCell::default(),
@@ -194,6 +204,12 @@ impl Shelf {
         self
     }
 
+    /// This song can't be put into a new playlist.
+    pub fn holds_back(self, song: &str, obstacle: Obstacle) -> Self {
+        self.0.obstacles.borrow_mut().insert(song.into(), obstacle);
+        self
+    }
+
     /// From now on every question fails, or works again.
     pub fn fails(&self, error: impl Into<Option<SourceError>>) {
         self.0.trouble.set(error.into());
@@ -208,8 +224,14 @@ impl Shelf {
     pub fn is_slow(&self, slow: bool) {
         self.0.slow.set(slow);
         if !slow {
-            self.0.waiting.take().into_iter().for_each(Waker::wake);
+            self.lets_through();
         }
+    }
+
+    /// Only the answers that are on their way arrive. The next ones are as slow as before.
+    pub fn lets_through(&self) {
+        self.0.round.set(self.0.round.get() + 1);
+        self.0.waiting.take().into_iter().for_each(Waker::wake);
     }
 
     /// The questions since the last look: `playlists`, `plays`, `refresh`, the ID of a playlist, or
@@ -233,8 +255,9 @@ impl Shelf {
             Some(error) => Err(error),
             None => value,
         };
+        let round = inside.round.get();
         Box::pin(std::future::poll_fn(move |context| {
-            if inside.slow.get() {
+            if inside.slow.get() && inside.round.get() == round {
                 inside.waiting.borrow_mut().push(context.waker().clone());
                 return Poll::Pending;
             }
@@ -292,21 +315,29 @@ impl MusicSource for Shelf {
         let songs = self.0.songs.borrow().get(id).cloned();
         self.answer(songs.ok_or(SourceError::Denied))
     }
+    fn obstacle(&self, song: &Track) -> Option<Obstacle> {
+        self.0.obstacles.borrow().get(&song.id).copied()
+    }
     fn create_playlist(&self, name: &str) -> Pending<NewPlaylist> {
         if let Some(error) = self.0.trouble.get() {
-            return ready(Err(error));
+            return self.answer(Err(error));
         }
         let mut copies = self.0.copies.borrow_mut();
         copies.push((name.into(), Vec::new()));
-        ready(Ok(NewPlaylist {
+        self.answer(Ok(NewPlaylist {
             id: (copies.len() - 1).to_string(),
-            url: None,
+            url: Some(format!("https://music.example/{name}")),
         }))
     }
     fn add_to_playlist(&self, id: &str, songs: &[Rc<Track>]) -> Pending<()> {
-        let at: usize = id.parse().expect("an ID from create_playlist");
-        let ids = songs.iter().map(|song| song.id.clone());
-        self.0.copies.borrow_mut()[at].1.extend(ids);
+        if self.0.trouble.get().is_none() {
+            let ids = songs.iter().map(|song| song.id.clone());
+            self.0.copies.borrow_mut()[number(id)].1.extend(ids);
+        }
         self.answer(Ok(()))
+    }
+    fn playlist_length(&self, id: &str) -> Pending<usize> {
+        let length = self.0.copies.borrow()[number(id)].1.len();
+        self.answer(Ok(length))
     }
 }

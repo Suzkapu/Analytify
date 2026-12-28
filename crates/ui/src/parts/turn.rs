@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, cmp::Ordering, rc::Rc};
 
 /// Remembers the last position and names the way to the new one, so that a style can move
 /// accordingly. The names alternate, because an animation only starts again under another name.
@@ -11,15 +11,13 @@ struct Turn<T> {
 
 impl<T: PartialOrd + Copy> Turn<T> {
     fn to(self, at: T) -> Self {
-        if at == self.at {
-            return self;
-        }
         let again = !self.way.is_empty() && !self.way.ends_with("again");
-        let way = match (at > self.at, again) {
-            (true, false) => "ahead",
-            (true, true) => "ahead again",
-            (false, false) => "back",
-            (false, true) => "back again",
+        let way = match (at.partial_cmp(&self.at), again) {
+            (Some(Ordering::Greater), false) => "ahead",
+            (Some(Ordering::Greater), true) => "ahead again",
+            (Some(Ordering::Less), false) => "back",
+            (Some(Ordering::Less), true) => "back again",
+            _ => return self,
         };
         Self { at, way }
     }

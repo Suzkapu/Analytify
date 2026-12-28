@@ -21,6 +21,7 @@ mod node;
 mod page;
 mod shelf;
 
+pub use dioxus::html::Key;
 pub use node::{Node, picture};
 pub use page::{Page, Stage, note, open_app};
 pub use shelf::{Shelf, artist, everything, play, playlist, ranking, song};

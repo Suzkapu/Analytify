@@ -1,6 +1,7 @@
 //! What a test says in place of everyone outside the app. Without a word from a test there is no
 //! connection.
 
+use crate::Handover;
 use std::{
     cell::{Cell, RefCell},
     future::poll_fn,
@@ -33,6 +34,10 @@ thread_local! {
     /// Breaks since the last minute.
     static BREAKS: Cell<u32> = const { Cell::new(0) };
     static FULL: Cell<bool> = const { Cell::new(false) };
+    static OFFLINE: Cell<bool> = const { Cell::new(false) };
+    static SHARING: Cell<Handover> = const { Cell::new(Handover::Failed) };
+    static SHARED: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
+    static TITLE: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 /// Answers every question of this test.
@@ -104,6 +109,39 @@ pub fn refuse_saving(refuses: bool) {
 
 pub(crate) fn is_full() -> bool {
     FULL.get()
+}
+
+/// From now on the device knows that it has no connection, or that it has one again.
+pub fn lose_connection(lost: bool) {
+    OFFLINE.set(lost);
+}
+
+pub(crate) fn is_connected() -> bool {
+    !OFFLINE.get()
+}
+
+/// What happens to every link that someone passes on from now on. Until then nothing works.
+pub fn sharing_ends_with(end: Handover) {
+    SHARING.set(end);
+}
+
+pub(crate) fn share(title: &str, link: &str) -> Handover {
+    SHARED.with_borrow_mut(|shared| shared.push((title.into(), link.into())));
+    SHARING.get()
+}
+
+/// Title and address of every link that someone wanted to pass on since the last look.
+pub fn shared() -> Vec<(String, String)> {
+    SHARED.take()
+}
+
+pub(crate) fn name_tab(title: &str) {
+    TITLE.set(title.into());
+}
+
+/// The name of the browser tab.
+pub fn title() -> String {
+    TITLE.with_borrow(String::clone)
 }
 
 #[cfg(test)]
@@ -185,6 +223,35 @@ mod tests {
         assert_eq!(read(Store::Device, "key").unwrap(), "old");
         refuse_saving(false);
         assert_eq!(write(Store::Device, "key", "new"), Ok(()));
+    }
+
+    #[test]
+    fn the_device_tells_what_became_of_a_link() {
+        let mut first = pin!(crate::share_link("Mine", "https://a.example"));
+        assert_eq!(look(&mut first), Poll::Ready(Handover::Failed));
+        sharing_ends_with(Handover::Copied);
+        let mut second = pin!(crate::share_link("Yours", "https://b.example"));
+        assert_eq!(look(&mut second), Poll::Ready(Handover::Copied));
+        let link = |title: &str, link: &str| (title.to_string(), link.to_string());
+        let both = [
+            link("Mine", "https://a.example"),
+            link("Yours", "https://b.example"),
+        ];
+        assert_eq!(shared(), both);
+        assert!(shared().is_empty());
+    }
+
+    #[test]
+    fn the_connection_can_be_lost_and_the_tab_has_a_name() {
+        assert!(crate::is_online());
+        lose_connection(true);
+        assert!(!crate::is_online());
+        lose_connection(false);
+        assert!(crate::is_online());
+        assert_eq!(title(), "");
+        crate::set_title("One");
+        crate::set_title("Two");
+        assert_eq!(title(), "Two");
     }
 
     #[test]
