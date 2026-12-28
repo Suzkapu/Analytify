@@ -1,7 +1,7 @@
 //! The workflows in this repository follow the rules.
 
 use analytify_rules::{jobs_missing_from_gate, workflow_problems};
-use std::{fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 fn workflows() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows")
@@ -53,25 +53,27 @@ fn a_new_push_stops_older_builds_except_where_releases_come_from() {
     assert!(!start("checks.yml").contains("concurrency:"));
 }
 
-/// Storage has so many rules that one job reaches its time limit.
+/// Some packages have so many rules that one job reaches its time limit.
 #[test]
 fn a_package_split_into_parts_misses_none_of_them() {
     let text = fs::read_to_string(workflows().join("quality.yml")).unwrap();
     assert!(text.contains(r#"--shard "$PART""#));
-    let mut parts: Vec<_> = text
-        .lines()
-        .filter_map(|line| {
-            line.trim()
-                .strip_prefix("- { package: analytify-storage, part: ")
-        })
-        .map(|part| part.trim_end_matches(" }"))
-        .collect();
-    parts.sort_unstable();
-    let all: Vec<_> = (0..parts.len())
-        .map(|part| format!("{part}/{}", parts.len()))
-        .collect();
-    assert!(parts.len() > 1);
-    assert_eq!(parts, all);
+    let mut packages = BTreeMap::<_, Vec<_>>::new();
+    for line in text.lines() {
+        let entry = line.trim().strip_prefix("- { package: ");
+        if let Some((package, part)) = entry.and_then(|entry| entry.split_once(", part: ")) {
+            let part = part.trim_end_matches(" }");
+            packages.entry(package).or_default().push(part);
+        }
+    }
+    for (package, mut parts) in packages.clone() {
+        parts.sort_unstable();
+        let all: Vec<_> = (0..parts.len())
+            .map(|part| format!("{part}/{}", parts.len()))
+            .collect();
+        assert_eq!(parts, all, "{package}");
+    }
+    assert!(packages["analytify-storage"].len() > 1);
 }
 
 #[test]
