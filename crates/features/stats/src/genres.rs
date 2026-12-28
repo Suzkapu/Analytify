@@ -137,6 +137,28 @@ mod tests {
     }
 
     #[test]
+    fn the_largest_remainder_wins_even_if_all_are_below_one_half() {
+        let of = |genre: &'static [&'static str], ids: &[&'static str]| -> Vec<_> {
+            ids.iter().map(|&id| (id, Some(genre))).collect()
+        };
+        let artists = [
+            of(&["Techno"], &["1", "2", "3", "4"]),
+            of(&["Pop"], &["5", "6", "7"]),
+            of(&["Jazz"], &["8", "9"]),
+        ]
+        .concat();
+        // 44.4, 33.3 and 22.2 percent. The name must not decide here.
+        assert_eq!(
+            percents(genre_shares(&ranking(&artists))),
+            [
+                ("Techno".into(), 45),
+                ("Pop".into(), 33),
+                ("Jazz".into(), 22)
+            ]
+        );
+    }
+
+    #[test]
     fn equal_shares_get_their_missing_point_by_name() {
         // Six sixths add up to a little less than one. That must not decide anything.
         let six = ["a", "b", "c", "d", "e", "f"];
