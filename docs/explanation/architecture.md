@@ -14,7 +14,7 @@ The website and all apps are one project. They share everything except the small
 | Data | `crates/sync` | Brings the music of one account to the same state on several devices. | Core, Data |
 | Data | `crates/collect` | Remembers what a source forgets and notes the gaps. | Core, Data |
 | Data | `crates/legacy` | Converts the tables of the previous Analytify. Can be deleted when nobody needs it. | Core, Data |
-| Data | `crates/members` | Who belongs to the Song League: invitation links, sessions and keys for scrobblers. | Core, Data |
+| Data | `crates/members` | Who belongs to the Song League: invitation links, sessions and keys for scrobblers. Also the rules for friends between accounts, which no server uses yet. | Core, Data |
 | Device | `crates/platform` | Browser and operating system: login callback, credentials, sharing, clipboard. | Core |
 | Source | `crates/spotify`, `crates/sample` | Talk to one provider and convert its answers. | Core, Device |
 | Source | `crates/scrobbler` | Reads plays that a scrobbler sends. | Core, Device |
