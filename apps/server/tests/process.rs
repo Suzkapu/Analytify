@@ -249,6 +249,53 @@ fn damage_does_not_stop_it_but_is_reported() {
 }
 
 #[test]
+fn a_copy_is_only_good_if_everything_in_it_can_be_read() {
+    let data = Data::new("check");
+    assert!(data.import(&old_data(&["mira", "jon"])).status.success());
+    let copy = data.path.with_extension("copy");
+    let check = |file: &std::path::Path| {
+        let mut program = data.program();
+        program.env("ANALYTIFY_DATA", "").arg("check").arg(file);
+        let output = program.output().unwrap();
+        let words = [output.stdout, output.stderr].concat();
+        (output.status.success(), String::from_utf8(words).unwrap())
+    };
+
+    // The daily copy is made while the server has the file open.
+    let server = Running::start(&data);
+    std::fs::copy(&data.path, &copy).unwrap();
+    drop(server);
+    let good = "2 accounts, 6 plays and 2 lists can be read\n";
+    assert_eq!(check(&copy), (true, good.into()));
+
+    // One letter is different.
+    let mut bytes = std::fs::read(&copy).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 1;
+    std::fs::write(&copy, bytes).unwrap();
+    let (fine, words) = check(&copy);
+    assert!(!fine && words.contains("it is damaged"), "{words}");
+
+    // Every line is whole, but a person or a device can't be read.
+    for key in ["server/account/x", "server/device/x"] {
+        std::fs::copy(&data.path, &copy).unwrap();
+        let engine = FileEngine::open(&copy).unwrap();
+        wait(engine.commit(vec![Change::Put(key.into(), "{}".into())])).unwrap();
+        drop(engine);
+        let (fine, words) = check(&copy);
+        assert!(!fine && words.contains("of no use"), "{words}");
+        // This ends up in a log.
+        assert!(!words.contains("server/"), "{words}");
+    }
+
+    std::fs::write(&copy, "").unwrap();
+    assert!(check(&copy).1.contains("nothing in this copy"));
+    std::fs::remove_file(&copy).unwrap();
+    assert!(!check(&copy).0);
+    assert!(!copy.exists(), "a check makes no file");
+}
+
+#[test]
 fn a_wrong_setting_is_named() {
     let data = Data::new("settings");
     let without = |name: &str, value: &str, command: &[&str]| {
@@ -265,6 +312,7 @@ fn a_wrong_setting_is_named() {
     assert!(far.contains("ANALYTIFY_SPOTIFY"));
     assert!(without("TZ", "", &["unknown"]).contains("unknown"));
     assert!(without("TZ", "", &["import"]).contains("import <file>"));
+    assert!(without("TZ", "", &["check"]).contains("check <file>"));
     assert!(without("TZ", "", &["import", "/nothing/here"]).contains("/nothing/here"));
     let broken = data.import("{}");
     assert!(

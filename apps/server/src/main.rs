@@ -1,5 +1,5 @@
 //! `analytify-server` answers requests and asks Spotify every hour. `import <file>` takes the export
-//! of the previous Analytify, with `-` from the input.
+//! of the previous Analytify, with `-` from the input. `check <file>` reads a copy of the data.
 //!
 //! Settings come from the environment, see docs/how-to/sync-server.md.
 
@@ -14,7 +14,10 @@ fn setting(name: &str) -> Option<String> {
 }
 
 fn open() -> Result<Office, String> {
-    let file = setting("ANALYTIFY_DATA").ok_or("ANALYTIFY_DATA names no file")?;
+    open_file(setting("ANALYTIFY_DATA").ok_or("ANALYTIFY_DATA names no file")?)
+}
+
+fn open_file(file: String) -> Result<Office, String> {
     let spotify = Spotify::new(setting("ANALYTIFY_SPOTIFY").as_deref());
     let spotify = spotify.ok_or("ANALYTIFY_SPOTIFY is only for a stand-in on 127.0.0.1")?;
     let office = Office::open(move || {
@@ -58,11 +61,29 @@ async fn import(file: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Tries a backup. An empty or missing file would open as well, but it helps nobody.
+async fn check(file: &str) -> Result<(), String> {
+    if !fs::metadata(file).is_ok_and(|file| file.len() > 0) {
+        return Err("There is nothing in this copy".into());
+    }
+    let office = open_file(file.into())?;
+    let held = office.ask(|house| async move { house.check().await });
+    let held = held.await.ok_or("the data is closed")?;
+    let held = held.map_err(|error| format!("This copy is of no use, {}", reason(&error)))?;
+    println!(
+        "{} accounts, {} plays and {} lists can be read",
+        held.accounts, held.plays, held.rankings
+    );
+    Ok(())
+}
+
 async fn run() -> Result<(), String> {
     let mut words = env::args().skip(1);
     match (words.next().as_deref(), words.next()) {
         (Some("import"), Some(file)) => import(&file).await,
         (Some("import"), None) => Err("analytify-server import <file>".into()),
+        (Some("check"), Some(file)) => check(&file).await,
+        (Some("check"), None) => Err("analytify-server check <file>".into()),
         (Some(other), _) => Err(format!("unknown command {other}")),
         (None, _) => {
             let office = open()?;

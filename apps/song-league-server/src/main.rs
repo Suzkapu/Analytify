@@ -1,10 +1,11 @@
 //! `analytify-song-league-server` answers requests, and with `link` it makes a link for the owner.
+//! `check <file>` reads a copy of the data.
 //!
 //! Settings come from the environment, see docs/how-to/song-league-server.md.
 
 use analytify_song_league_server::{House, Office, now, serve};
 use analytify_storage::FileEngine;
-use std::{env, process::ExitCode, rc::Rc, time::Duration};
+use std::{env, fs, process::ExitCode, rc::Rc, time::Duration};
 
 const DAY: Duration = Duration::from_secs(86_400);
 
@@ -12,11 +13,36 @@ fn setting(name: &str) -> Option<String> {
     env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-async fn run() -> Result<(), String> {
-    let file = setting("SONG_LEAGUE_DATA").ok_or("SONG_LEAGUE_DATA names no file")?;
+fn open(file: String) -> Result<Office, String> {
     let office = Office::open(move || Ok(House::new(Rc::new(FileEngine::open(file)?))));
-    let office = office.map_err(|error| format!("the data can't be opened: {error:?}"))?;
-    match env::args().nth(1).as_deref() {
+    office.map_err(|error| format!("the data can't be opened: {error:?}"))
+}
+
+/// Tries a backup. An empty or missing file would open as well, but it helps nobody.
+async fn check(file: &str) -> Result<(), String> {
+    if !fs::metadata(file).is_ok_and(|file| file.len() > 0) {
+        return Err("There is nothing in this copy".into());
+    }
+    let office = open(file.into())?;
+    let held = office.ask(|house| async move { house.check().await });
+    let held = held.await.ok_or("the data is closed")?;
+    let held = held.map_err(|error| format!("this copy is of no use: {error:?}"))?;
+    println!(
+        "{} members with {} plays can be read",
+        held.accounts, held.plays
+    );
+    Ok(())
+}
+
+async fn run() -> Result<(), String> {
+    let mut words = env::args().skip(1);
+    let command = words.next();
+    if command.as_deref() == Some("check") {
+        let file = words.next();
+        return check(&file.ok_or("analytify-song-league-server check <file>")?).await;
+    }
+    let office = open(setting("SONG_LEAGUE_DATA").ok_or("SONG_LEAGUE_DATA names no file")?)?;
+    match command.as_deref() {
         Some("link") => {
             let address = setting("SONG_LEAGUE_ADDRESS").ok_or("SONG_LEAGUE_ADDRESS is empty")?;
             let link = office.link().await.ok_or("the data is closed")?;

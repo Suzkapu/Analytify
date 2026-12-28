@@ -272,22 +272,52 @@ fn the_server_runs_again_after_an_import_whatever_happened() {
     }
 }
 
+/// Stands in for the server and only reads what is not broken.
+const CHECK: &str = r#"#!/usr/bin/env bash
+[[ "$1" == check ]] && ! grep -q broken "$2"
+"#;
+
 #[test]
-fn a_copy_of_the_data_lasts_a_week() {
+fn a_copy_of_the_data_lasts_a_week_and_only_a_good_one_takes_its_place() {
     let computer = Computer::new("backup");
     let script = Path::new(ROOT).join("deploy/server/backup.sh");
-    assert!(computer.run(&script, "", FINE).status.success());
+    let run = || computer.run(&script, "", FINE).status.success();
+    // Nobody is here yet, so there is nothing to copy.
+    assert!(run());
+    let home = computer.0.join("opt/analytify-server");
+    fs::create_dir_all(&home).unwrap();
+    fs::write(home.join("server"), CHECK).unwrap();
+    fs::set_permissions(home.join("server"), fs::Permissions::from_mode(0o755)).unwrap();
     fs::create_dir_all(computer.0.join("var/lib/analytify-server")).unwrap();
-    for text in ["one", "two"] {
-        fs::write(computer.0.join("var/lib/analytify-server/data"), text).unwrap();
-        assert!(computer.run(&script, "", FINE).status.success());
+    let copies = || {
         let copies = fs::read_dir(computer.0.join("var/backups/analytify-server")).unwrap();
-        let copies: Vec<_> = copies.map(|copy| copy.unwrap().path()).collect();
-        assert_eq!(copies.len(), 1, "{copies:?}");
-        assert_eq!(fs::read_to_string(&copies[0]).unwrap(), text);
-        let mode = fs::metadata(&copies[0]).unwrap().permissions().mode();
+        let mut copies: Vec<_> = copies.map(|copy| copy.unwrap().path()).collect();
+        copies.sort();
+        copies
+    };
+    let change =
+        |text: &str| fs::write(computer.0.join("var/lib/analytify-server/data"), text).unwrap();
+    for text in ["one", "two"] {
+        change(text);
+        assert!(run());
+        // The name is the day of the week, so the eighth copy takes the place of the first.
+        assert_eq!(copies().len(), 1, "{:?}", copies());
+        assert_eq!(fs::read_to_string(&copies()[0]).unwrap(), text);
+        let mode = fs::metadata(&copies()[0]).unwrap().permissions().mode();
         assert_eq!(mode & 0o077, 0);
     }
+    // systemd then shows that the copy failed, and the damaged file is still there to be looked at.
+    change("broken");
+    assert!(!run());
+    assert_eq!(fs::read_to_string(&copies()[0]).unwrap(), "two");
+    assert!(copies()[1].ends_with("unchecked"));
+    change("");
+    assert!(!run());
+    assert_eq!(fs::read_to_string(&copies()[0]).unwrap(), "two");
+    change("three");
+    assert!(run());
+    assert_eq!(copies().len(), 1);
+    assert_eq!(fs::read_to_string(&copies()[0]).unwrap(), "three");
 }
 
 #[test]

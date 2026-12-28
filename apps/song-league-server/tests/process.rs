@@ -177,6 +177,48 @@ fn old_data_is_cleared_away_when_it_starts() {
 }
 
 #[test]
+fn a_copy_is_only_good_if_everything_in_it_can_be_read() {
+    let data = Data::new("check");
+    assert!(
+        data.program()
+            .arg("link")
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    let copy = data.path.with_extension("copy");
+    let check = || {
+        let mut program = data.program();
+        program.env("SONG_LEAGUE_DATA", "").arg("check").arg(&copy);
+        program.output().unwrap()
+    };
+    std::fs::copy(&data.path, &copy).unwrap();
+    let good = check();
+    assert!(good.status.success(), "{good:?}");
+    let words = String::from_utf8(good.stdout).unwrap();
+    assert_eq!(words, "0 members with 0 plays can be read\n");
+    for key in [
+        "club/member/x",
+        "league/pick/x",
+        "league/points/x",
+        "scrobbler/x/play/x",
+    ] {
+        std::fs::copy(&data.path, &copy).unwrap();
+        let engine = FileEngine::open(&copy).unwrap();
+        wait(engine.commit(vec![Change::Put(key.into(), "{}".into())])).unwrap();
+        drop(engine);
+        assert!(error(check()).contains("of no use"), "{key}");
+    }
+    std::fs::write(&copy, "").unwrap();
+    assert!(error(check()).contains("nothing in this copy"));
+    std::fs::remove_file(&copy).unwrap();
+    assert!(error(check()).contains("nothing in this copy"));
+    let nothing = data.program().arg("check").output().unwrap();
+    assert!(error(nothing).contains("check <file>"));
+}
+
+#[test]
 fn a_wrong_setting_is_named() {
     let data = Data::new("settings");
     let without = |name: &str, command: &[&str]| {

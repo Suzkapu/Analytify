@@ -39,7 +39,7 @@ To install it on another server, `deploy/pack-song-league.sh` builds the server 
 4. Run `sudo ./https.sh league.example`, or add HTTPS for the address in another way. The app only works over HTTPS.
 5. Run `sudo /opt/song-league/link.sh` and open the invitation it prints. It is for the owner.
 
-The settings are in `/etc/song-league.env`. Whoever changes `SONG_LEAGUE_LISTEN` later also has to change it in `/etc/nginx/sites-available/song-league`. A copy of the data is made every day in `/var/backups/song-league` and replaced after a week. It is on the same server, so it does not help if the server is lost. To go back to a copy, stop `song-league.service`, copy the file to `/var/lib/song-league/data`, give it to the user `song-league` and start the service.
+The settings are in `/etc/song-league.env`. Whoever changes `SONG_LEAGUE_LISTEN` later also has to change it in `/etc/nginx/sites-available/song-league`. A copy of the data is made every day in `/var/backups/song-league` and replaced after a week. Before it replaces an older copy, the server program reads all of it. If something is damaged, the older copies stay, the damaged one lies beside them as `unchecked`, and `systemctl status song-league-backup.service` shows that the copy failed. `/opt/song-league/server check <file>` tries a copy by hand. The copies are on the same server, so they do not help if the server is lost. To go back to a copy, stop `song-league.service`, copy the file to `/var/lib/song-league/data`, give it to the user `song-league` and start the service.
 
 What the package takes care of:
 
