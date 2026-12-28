@@ -132,7 +132,9 @@ pub struct OpenInvitation {
 
 /// The same for both sides, whoever is named first.
 fn pair(a: &str, b: &str) -> String {
-    let (first, second) = if a < b { (a, b) } else { (b, a) };
+    let mut both = [a, b];
+    both.sort_unstable();
+    let [first, second] = both;
     // The length keeps two different pairs apart.
     mark(&format!("{}/{first}/{second}", first.len()))
 }
