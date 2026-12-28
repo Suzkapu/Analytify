@@ -24,6 +24,12 @@ fn is_on(page: &mut Browser, name: &str, on: bool) {
     ));
 }
 
+/// A switch rests while the device talks to the server, for example right after a reload.
+fn press(page: &mut Browser, name: &str) {
+    page.wait(&format!("{}?.disabled === false", switch(name)));
+    page.click(name);
+}
+
 fn says(page: &mut Browser, text: &str) {
     page.wait(&format!("document.body.innerText.includes({text:?})"));
 }
@@ -49,7 +55,7 @@ fn open_switches(page: &mut Browser) {
 fn turn_on_sync(page: &mut Browser) {
     open_switches(page);
     is_on(page, SYNC, false);
-    page.click(SYNC);
+    press(page, SYNC);
     says(page, "Data from the earlier Analytify is added.");
     page.click("Turn on");
     is_on(page, SYNC, true);
@@ -85,7 +91,7 @@ fn old_lists_show_what_changed_on_every_device() {
     // The choice survives, and turning it off keeps the lists.
     open_switches(&mut phone);
     is_on(&mut phone, SYNC, true);
-    phone.click(SYNC);
+    press(&mut phone, SYNC);
     is_on(&mut phone, SYNC, false);
     phone.click("Stats");
     phone.click("Compare");
@@ -103,14 +109,14 @@ fn the_server_collects_with_a_permission_of_its_own() {
     // Whoever says no stays signed in, and nothing changes.
     page.fixtures.denied = vec![1];
     open_switches(&mut page);
-    page.click(COLLECT);
+    press(&mut page, COLLECT);
     page.click("Continue to Spotify");
     page.expect_page("/settings/sync", "Sync & automatic collection");
     says(&mut page, "Without the permission");
     is_on(&mut page, COLLECT, false);
     assert_eq!(server.asked.load(Ordering::SeqCst), 0);
 
-    page.click(COLLECT);
+    press(&mut page, COLLECT);
     page.click("Continue to Spotify");
     page.expect_page("/settings/sync", "Sync & automatic collection");
     is_on(&mut page, COLLECT, true);
@@ -123,7 +129,7 @@ fn the_server_collects_with_a_permission_of_its_own() {
     }
     page.reload();
     says(&mut page, "Last collected:");
-    page.click(COLLECT);
+    press(&mut page, COLLECT);
     is_on(&mut page, COLLECT, false);
 }
 
