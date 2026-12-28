@@ -87,9 +87,10 @@ impl Layer {
         for cell in 0..columns * ROWS {
             let (column, row) = (cell / ROWS, cell % ROWS);
             // Steps of the golden ratio spread the sizes, so large dots don't meet in one place.
-            let share = (first + cell as f32 * 0.618_034).fract();
-            // Only the column before and this one are near enough to matter.
-            let near = &dots[cell.saturating_sub(2 * ROWS)..];
+            let share = (cell as f32).mul_add(0.618_034, first).fract();
+            // Only the cells next to this one are near enough to matter. The first of them is one
+            // column back and one row up.
+            let near = &dots[cell.saturating_sub(ROWS + 1)..];
             let (dot, _) = (0..TRIES)
                 .map(|_| {
                     let dot = Dot {
@@ -236,6 +237,8 @@ mod tests {
             (0, [0.320, 0.124, 4.413]),
             (1, [0.101, 0.282, 3.458]),
             (30, [2.328, 0.193, 3.265]),
+            // Here the dot one column back and one row up makes the difference.
+            (13, [0.668, 0.671, 4.499]),
             (84, [5.630, 0.960, 4.200]),
         ];
         for (at, [x, y, size]) in known {
