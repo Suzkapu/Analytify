@@ -210,6 +210,9 @@ fn a_copy_is_only_good_if_everything_in_it_can_be_read() {
         drop(engine);
         assert!(error(check()).contains("of no use"), "{key}");
     }
+    // Cut off in its first line.
+    std::fs::write(&copy, "{").unwrap();
+    assert!(error(check()).contains("nothing in this copy"));
     std::fs::write(&copy, "").unwrap();
     assert!(error(check()).contains("nothing in this copy"));
     std::fs::remove_file(&copy).unwrap();

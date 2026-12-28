@@ -18,9 +18,10 @@ fn open(file: String) -> Result<Office, String> {
     office.map_err(|error| format!("the data can't be opened: {error:?}"))
 }
 
-/// Tries a backup. An empty or missing file would open as well, but it helps nobody.
+/// Tries a backup. An empty or missing file would open as well, and so would one that was cut off in
+/// its first line, but they help nobody.
 async fn check(file: &str) -> Result<(), String> {
-    if !fs::metadata(file).is_ok_and(|file| file.len() > 0) {
+    if !fs::read(file).is_ok_and(|bytes| bytes.contains(&b'\n')) {
         return Err("There is nothing in this copy".into());
     }
     let office = open(file.into())?;

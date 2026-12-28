@@ -61,9 +61,10 @@ async fn import(file: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Tries a backup. An empty or missing file would open as well, but it helps nobody.
+/// Tries a backup. An empty or missing file would open as well, and so would one that was cut off in
+/// its first line, but they help nobody.
 async fn check(file: &str) -> Result<(), String> {
-    if !fs::metadata(file).is_ok_and(|file| file.len() > 0) {
+    if !fs::read(file).is_ok_and(|bytes| bytes.contains(&b'\n')) {
         return Err("There is nothing in this copy".into());
     }
     let office = open_file(file.into())?;

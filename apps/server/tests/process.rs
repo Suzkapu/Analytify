@@ -288,6 +288,9 @@ fn a_copy_is_only_good_if_everything_in_it_can_be_read() {
         assert!(!words.contains("server/"), "{words}");
     }
 
+    // Cut off in its first line.
+    std::fs::write(&copy, "{").unwrap();
+    assert!(check(&copy).1.contains("nothing in this copy"));
     std::fs::write(&copy, "").unwrap();
     assert!(check(&copy).1.contains("nothing in this copy"));
     std::fs::remove_file(&copy).unwrap();

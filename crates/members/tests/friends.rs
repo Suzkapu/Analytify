@@ -289,7 +289,15 @@ fn others_see_a_name_and_a_picture_that_are_safe_to_show() {
         (face.name.as_str(), face.picture.as_deref()),
         ("Mira M.", Some(picture))
     );
-    for name in ["", " ", "Mi\u{202e}ra", &"a".repeat(41)] {
+    for name in [
+        "",
+        " ",
+        "Mi\u{2060}ra",
+        "Mira\u{feff}",
+        "Mi\u{7}ra",
+        "Mi\u{202e}ra",
+        &"a".repeat(41),
+    ] {
         assert_eq!(
             wait(friends.introduce("mira", name, None)),
             Err(Refusal::BadName)
@@ -330,16 +338,69 @@ fn whoever_leaves_takes_everything_along() {
     let before = place.records();
     wait(place.friends.introduce("eve", "Eve", None)).unwrap();
     place.connect("eve", "jon");
-    wait(place.friends.block("mira", "eve")).unwrap();
+    wait(place.friends.block("eve", "mira")).unwrap();
+    let declined = place.invite("ada", NOW).unwrap();
+    wait(place.friends.decline("eve", &declined, NOW)).unwrap();
     let link = place.invite("eve", NOW).unwrap();
     for _ in 0..2 {
         assert_eq!(wait(place.friends.clear("eve")), Ok(()));
     }
-    assert_eq!(place.records(), before);
+    let left = place.records().into_iter();
+    let left: Vec<_> = left.filter(|(key, _)| !key.contains("link/")).collect();
+    assert_eq!(left, before);
     assert_eq!(
         wait(place.friends.look("ada", &link, NOW)),
         Err(Refusal::Unknown)
     );
+}
+
+#[test]
+fn leaving_and_coming_back_does_not_get_around_a_block_or_a_no() {
+    let place = Place::new();
+    let friends = &place.friends;
+    let before = place.records();
+    let join = || wait(friends.introduce("eve", "Eve", None)).unwrap();
+    join();
+    wait(friends.block("mira", "eve")).unwrap();
+    let link = place.invite("eve", NOW).unwrap();
+    wait(friends.decline("jon", &link, NOW)).unwrap();
+    for _ in 0..2 {
+        wait(friends.clear("eve")).unwrap();
+        // Nothing left says who it was.
+        assert!(
+            place
+                .records()
+                .iter()
+                .all(|(_, text)| !text.contains("eve"))
+        );
+        assert!(wait(friends.blocked("mira")).unwrap().is_empty());
+        join();
+        let link = place.invite("eve", NOW + 1).unwrap();
+        let answer = |me: &str| wait(friends.accept(me, &link, NOW + 1));
+        assert_eq!(answer("mira"), Err(Refusal::Unknown));
+        assert_eq!(answer("jon"), Err(Refusal::Declined));
+        assert_eq!(wait(friends.blocked("mira")).unwrap()[0].0, "eve");
+    }
+    // The refusal ends as always, also while the person is gone.
+    wait(friends.clear("eve")).unwrap();
+    wait(friends.tidy(NOW + 30 * DAY)).unwrap();
+    let pairs = || {
+        wait(place.engine.keys("friends/pair/".into()))
+            .unwrap()
+            .len()
+    };
+    assert_eq!(pairs(), 1);
+    // Only Mira can end the block.
+    join();
+    wait(friends.unblock("mira", "eve")).unwrap();
+    assert_eq!(pairs(), 0);
+    place.connect("eve", "mira");
+    wait(friends.block("mira", "eve")).unwrap();
+    // If both are gone, so is the block.
+    wait(friends.clear("eve")).unwrap();
+    wait(friends.clear("mira")).unwrap();
+    let mira = wait(place.engine.scan("friends/face/".into())).unwrap();
+    assert_eq!((pairs(), mira.len()), (0, before.len() - 1));
 }
 
 #[test]

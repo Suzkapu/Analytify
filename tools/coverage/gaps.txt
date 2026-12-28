@@ -52,7 +52,6 @@
 26 crates/features/stats/src/screen/mod.rs
 13 crates/features/stats/src/screen/ranking_view.rs
 1 crates/legacy/src/convert.rs
-1 crates/members/src/club.rs
 7 crates/platform/src/headless.rs
 2 crates/rounds/src/league.rs
 25 crates/sample/src/source.rs

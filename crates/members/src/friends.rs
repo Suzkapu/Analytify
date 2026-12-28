@@ -74,12 +74,23 @@ impl PairRecord {
         }
     }
 
-    fn change(&self) -> Change {
-        let id = pair(&self.people[0], &self.people[1]);
+    /// Forgets `me`, except that the other one wants to be left alone. Their ID goes as well. The
+    /// mark of the pair is enough to know them if they come back.
+    fn without(mut self, me: &str) -> Self {
+        self.since_ms = None;
+        self.blocked_by.retain(|who| who != me);
+        self.declined.retain(|(who, _)| who != me);
+        for id in self.people.iter_mut().filter(|id| *id == me) {
+            id.clear();
+        }
+        self
+    }
+
+    fn change(&self, id: &str) -> Change {
         if self.since_ms.is_none() && self.blocked_by.is_empty() && self.declined.is_empty() {
             Change::Remove(format!("{PAIRS}{id}"))
         } else {
-            put(PAIRS, &id, self)
+            put(PAIRS, id, self)
         }
     }
 }
@@ -148,10 +159,12 @@ impl Friends {
         }))
     }
 
-    async fn pairs_of(&self, me: &str) -> Result<Vec<PairRecord>, StoreError> {
+    async fn pairs_of(&self, me: &str) -> Result<Vec<(String, PairRecord)>, StoreError> {
         let pairs: Vec<(String, PairRecord)> = all(&*self.engine, PAIRS).await?;
-        let pairs = pairs.into_iter().map(|(_, pair)| pair);
-        Ok(pairs.filter(|pair| pair.other(me).is_some()).collect())
+        let mine = pairs
+            .into_iter()
+            .filter(|(_, pair)| pair.other(me).is_some());
+        Ok(mine.collect())
     }
 
     async fn links_of(&self, me: &str) -> Result<Vec<(String, LinkRecord)>, StoreError> {
@@ -185,8 +198,17 @@ impl Friends {
             return Err(Refusal::BadPicture);
         }
         let picture = picture.map(String::from);
-        self.commit(vec![put(FACES, &mark(me), &Face { name, picture })])
-            .await
+        let mut changes = vec![put(FACES, &mark(me), &Face { name, picture })];
+        // Whoever blocked them before they left can see and end that again.
+        let pairs: Vec<(String, PairRecord)> = all(&*self.engine, PAIRS).await?;
+        for (id, mut between) in pairs {
+            let other = between.other("").cloned();
+            if let Some(other) = other.filter(|other| pair(me, other) == id) {
+                between.people = [me.into(), other];
+                changes.push(between.change(&id));
+            }
+        }
+        self.commit(changes).await
     }
 
     async fn new_link(
@@ -307,35 +329,41 @@ impl Friends {
     }
 
     pub async fn accept(&self, me: &str, link: &str, now: i64) -> Result<(), Refusal> {
-        let (mut record, mut pair) = self.open(me, link, now).await?;
-        if pair.since_ms.is_some() {
+        let (mut record, mut between) = self.open(me, link, now).await?;
+        if between.since_ms.is_some() {
             return Ok(());
         }
         self.face(me).await?.ok_or(Refusal::NoFace)?;
         record.state = State::Used;
-        pair.since_ms = Some(now);
-        pair.declined.clear();
-        self.commit(vec![put(LINKS, &mark(link), &record), pair.change()])
-            .await
+        between.since_ms = Some(now);
+        between.declined.clear();
+        self.commit(vec![
+            put(LINKS, &mark(link), &record),
+            between.change(&pair(me, &record.from)),
+        ])
+        .await
     }
 
     /// Uses the link up. Further links from the same person do nothing for 30 days.
     pub async fn decline(&self, me: &str, link: &str, now: i64) -> Result<(), Refusal> {
-        let (mut record, mut pair) = self.open(me, link, now).await?;
-        if pair.since_ms.is_some() {
+        let (mut record, mut between) = self.open(me, link, now).await?;
+        if between.since_ms.is_some() {
             return Err(Refusal::Used);
         }
         record.state = State::Used;
-        pair.declined.retain(|(who, _)| who != me);
-        pair.declined.push((me.into(), now + PAUSE));
-        self.commit(vec![put(LINKS, &mark(link), &record), pair.change()])
-            .await
+        between.declined.retain(|(who, _)| who != me);
+        between.declined.push((me.into(), now + PAUSE));
+        self.commit(vec![
+            put(LINKS, &mark(link), &record),
+            between.change(&pair(me, &record.from)),
+        ])
+        .await
     }
 
     /// Everyone by name.
     pub async fn list(&self, me: &str) -> Result<Vec<Friend>, Refusal> {
         let mut friends = Vec::new();
-        for pair in self.pairs_of(me).await? {
+        for (_, pair) in self.pairs_of(me).await? {
             let (Some(other), Some(since_ms)) = (pair.other(me), pair.since_ms) else {
                 continue;
             };
@@ -356,9 +384,9 @@ impl Friends {
     }
 
     pub async fn remove(&self, me: &str, other: &str) -> Result<(), Refusal> {
-        let mut pair = self.between(me, other).await?;
-        pair.since_ms = None;
-        self.commit(vec![pair.change()]).await
+        let mut between = self.between(me, other).await?;
+        between.since_ms = None;
+        self.commit(vec![between.change(&pair(me, other))]).await
     }
 
     /// Ends the friendship. Neither of the two can use a link of the other one any more.
@@ -368,25 +396,25 @@ impl Friends {
         }
         // Without this, anyone could fill the server with people who don't exist.
         self.face(other).await?.ok_or(Refusal::Unknown)?;
-        let mut pair = self.between(me, other).await?;
-        pair.since_ms = None;
-        if !pair.blocked_by.iter().any(|who| who == me) {
-            pair.blocked_by.push(me.into());
+        let mut between = self.between(me, other).await?;
+        between.since_ms = None;
+        if !between.blocked_by.iter().any(|who| who == me) {
+            between.blocked_by.push(me.into());
         }
-        self.commit(vec![pair.change()]).await
+        self.commit(vec![between.change(&pair(me, other))]).await
     }
 
     /// Does not bring the friendship back, and does not end a block by the other one.
     pub async fn unblock(&self, me: &str, other: &str) -> Result<(), Refusal> {
-        let mut pair = self.between(me, other).await?;
-        pair.blocked_by.retain(|who| who != me);
-        self.commit(vec![pair.change()]).await
+        let mut between = self.between(me, other).await?;
+        between.blocked_by.retain(|who| who != me);
+        self.commit(vec![between.change(&pair(me, other))]).await
     }
 
     /// Whom `me` blocked, with their names. Being blocked by someone is never shown.
     pub async fn blocked(&self, me: &str) -> Result<Vec<(String, Face)>, Refusal> {
         let mut blocked = Vec::new();
-        for pair in self.pairs_of(me).await? {
+        for (_, pair) in self.pairs_of(me).await? {
             let mine = pair.blocked_by.iter().any(|who| who == me);
             if let Some(other) = pair.other(me).filter(|_| mine) {
                 let face = self.face(other).await?;
@@ -397,16 +425,17 @@ impl Friends {
         Ok(blocked)
     }
 
-    /// Deletes everything about someone who leaves, also on the side of their friends.
+    /// Deletes everything about someone who leaves, also on the side of their friends. Only a block
+    /// or a refusal by someone else stays, or leaving and coming back would get around it.
     pub async fn clear(&self, me: &str) -> Result<(), Refusal> {
-        let pairs = self.pairs_of(me).await?;
-        let pairs = pairs.iter().map(|p| pair(&p.people[0], &p.people[1]));
-        let mut gone: Vec<_> = pairs.map(|id| format!("{PAIRS}{id}")).collect();
+        let pairs = self.pairs_of(me).await?.into_iter();
+        let mut changes: Vec<_> = pairs
+            .map(|(id, pair)| pair.without(me).change(&id))
+            .collect();
         let links = self.links_of(me).await?.into_iter();
-        gone.extend(links.map(|(id, _)| format!("{LINKS}{id}")));
-        gone.push(format!("{FACES}{}", mark(me)));
-        self.commit(gone.into_iter().map(Change::Remove).collect())
-            .await?;
+        changes.extend(links.map(|(id, _)| Change::Remove(format!("{LINKS}{id}"))));
+        changes.push(Change::Remove(format!("{FACES}{}", mark(me))));
+        self.commit(changes).await?;
         Ok(self.engine.erase().await?)
     }
 
@@ -420,11 +449,11 @@ impl Friends {
             .map(|(id, _)| Change::Remove(format!("{LINKS}{id}")))
             .collect();
         let pairs: Vec<(String, PairRecord)> = all(&*self.engine, PAIRS).await?;
-        for (_, mut pair) in pairs {
+        for (id, mut pair) in pairs {
             let before = pair.declined.len();
             pair.declined.retain(|(_, until)| now < *until);
             if pair.declined.len() != before {
-                changes.push(pair.change());
+                changes.push(pair.change(&id));
             }
         }
         self.commit(changes).await
