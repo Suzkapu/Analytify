@@ -27,6 +27,10 @@ pub enum Problem {
     Unreadable,
     /// There is no room left for more music.
     Full,
+    /// This server does not offer it.
+    SwitchedOff,
+    /// Something about friends is not possible, with a short name for the reason.
+    Friends(&'static str),
     Source(SourceError),
     Storage(StoreError),
 }
@@ -117,6 +121,7 @@ pub struct House {
     /// Rounds on their way. Closing the gate of one stops it from saving anything.
     pub(crate) rounds: RefCell<BTreeMap<String, Rc<Gate>>>,
     room: Room,
+    pub(crate) friends_on: bool,
 }
 
 const PEOPLE: &str = "server/account/";
@@ -154,14 +159,14 @@ fn waiting(former: &str) -> Account {
     }
 }
 
-fn chance() -> [u8; 32] {
+pub(crate) fn chance() -> [u8; 32] {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes).expect("secrets need a safe source of chance");
     bytes
 }
 
 /// Does not tell anything about the account, so it may stand anywhere.
-fn generation() -> String {
+pub(crate) fn generation() -> String {
     let mut text = Secret::new(chance()).text;
     text.truncate(32);
     text
@@ -179,6 +184,7 @@ impl House {
             clock,
             rounds: RefCell::default(),
             room: ROOM,
+            friends_on: false,
         }
     }
 
@@ -186,12 +192,23 @@ impl House {
         Self { room, ..self }
     }
 
-    async fn get<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>, StoreError> {
+    /// Lets people become friends. Without this the server refuses every request about it.
+    pub fn with_friends(self, friends_on: bool) -> Self {
+        Self { friends_on, ..self }
+    }
+
+    pub(crate) async fn get<T: DeserializeOwned>(
+        &self,
+        key: &str,
+    ) -> Result<Option<T>, StoreError> {
         let text = self.engine.read(vec![key.into()]).await?.remove(0);
         text.map(|text| read_as(key, &text)).transpose()
     }
 
-    async fn all<T: DeserializeOwned>(&self, prefix: &str) -> Result<Vec<(String, T)>, StoreError> {
+    pub(crate) async fn all<T: DeserializeOwned>(
+        &self,
+        prefix: &str,
+    ) -> Result<Vec<(String, T)>, StoreError> {
         let pairs = self.engine.scan(prefix.into()).await?.into_iter();
         pairs
             .map(|(key, text)| read_as(&key, &text).map(|value| (key, value)))
@@ -294,7 +311,8 @@ impl House {
         let devices = self.all::<Device>(DEVICES).await?;
         let other = devices.iter().any(|(_, d)| d.account == person.id);
         let empty = self.own_library(&person).await?.marks().await?.is_empty();
-        if !other && empty && person.collecting.is_none() {
+        let alone = self.friend_id(&person.id).await?.is_none();
+        if !other && empty && alone && person.collecting.is_none() {
             let gone = vec![Change::Remove(person_key(&person.id))];
             self.engine.commit(gone).await?;
         }
@@ -418,7 +436,7 @@ impl House {
         Ok(self.engine.erase().await?)
     }
 
-    /// Deletes all music of this person and stops collecting. Their devices keep what they have.
+    /// Deletes all music and friends of this person and stops collecting. Their devices keep what they have.
     pub async fn delete(&self, key: &str) -> Result<(), Problem> {
         let person = self.by_key(key).await?;
         let former = person.former.as_deref();
@@ -431,7 +449,9 @@ impl House {
             ..person.clone()
         };
         self.stop(next, emptied.into_iter().collect()).await?;
-        Ok(self.own_library(&person).await?.clear().await?)
+        // The music first, so that nothing wrong with friends can keep it here.
+        self.own_library(&person).await?.clear().await?;
+        self.leave_friends(&person.id).await
     }
 
     /// Takes the export of the previous Analytify. Doing it twice adds nothing the second time.
@@ -476,9 +496,10 @@ impl House {
         inspect(&*self.engine).await
     }
 
-    /// Forgets devices that nobody uses any more.
-    pub async fn tidy(&self) -> Result<(), StoreError> {
+    /// Forgets devices that nobody uses any more and invitations that ran out.
+    pub async fn tidy(&self) -> Result<(), Problem> {
         let now = (self.clock)().utc_ms;
+        self.tidy_friends(now).await?;
         let devices = self.all::<Device>(DEVICES).await?.into_iter();
         let old = devices.filter(|(_, device)| now - device.seen_ms > FORGOTTEN);
         let old: HashSet<_> = old.map(|(key, _)| key).collect();
@@ -487,6 +508,6 @@ impl House {
         }
         let old = old.into_iter().map(Change::Remove);
         self.engine.commit(old.collect()).await?;
-        self.engine.erase().await
+        Ok(self.engine.erase().await?)
     }
 }

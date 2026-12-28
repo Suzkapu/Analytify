@@ -20,9 +20,15 @@ fn open() -> Result<Office, String> {
 fn open_file(file: String) -> Result<Office, String> {
     let spotify = Spotify::new(setting("ANALYTIFY_SPOTIFY").as_deref());
     let spotify = spotify.ok_or("ANALYTIFY_SPOTIFY is only for a stand-in on 127.0.0.1")?;
+    let friends = match setting("ANALYTIFY_FRIENDS").as_deref() {
+        None => false,
+        Some("on") => true,
+        Some(_) => return Err("ANALYTIFY_FRIENDS can only be on or empty".into()),
+    };
     let office = Office::open(move || {
         let engine = Rc::new(FileEngine::open(file)?);
-        Ok(House::new(engine, Rc::new(spotify), Rc::new(here)))
+        let house = House::new(engine, Rc::new(spotify), Rc::new(here));
+        Ok(house.with_friends(friends))
     });
     office.map_err(|error| format!("the data can't be opened, {}", reason(&error)))
 }

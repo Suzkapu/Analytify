@@ -1,4 +1,4 @@
-use crate::{House, Office, Problem};
+use crate::{House, Office, Problem, Wish};
 use analytify_core::SourceError;
 use analytify_storage::StoreError;
 use axum::{
@@ -31,6 +31,7 @@ fn routes(office: Office) -> Router {
         .route("/parts/{generation}/{part}", post(exchange))
         .route("/collecting", put(start).delete(stop))
         .route("/data", delete(erase))
+        .route("/friends", get(circle).post(befriend))
         .layer(DefaultBodyLimit::max(LARGEST))
         .layer(middleware::from_fn(only_json));
     Router::new()
@@ -68,6 +69,8 @@ impl IntoResponse for Problem {
             Self::SignedOut => (StatusCode::UNAUTHORIZED, "signed-out"),
             Self::StartedOver => (StatusCode::CONFLICT, "started-over"),
             Self::Full => (StatusCode::INSUFFICIENT_STORAGE, "full"),
+            Self::SwitchedOff => (StatusCode::NOT_FOUND, "switched-off"),
+            Self::Friends(name) => (StatusCode::CONFLICT, name),
             Self::Unreadable => (StatusCode::BAD_REQUEST, "unreadable"),
             Self::Source(SourceError::Reconnect) => (StatusCode::FORBIDDEN, "reconnect"),
             Self::Source(SourceError::Denied) => (StatusCode::FORBIDDEN, "denied"),
@@ -163,4 +166,21 @@ async fn stop(State(office): State<Office>, headers: HeaderMap) -> Answer {
 async fn erase(State(office): State<Office>, headers: HeaderMap) -> Answer {
     let work = |house: Rc<House>, key: String| async move { house.delete(&key).await };
     ask(&office, &headers, work).await.map(done)
+}
+
+async fn circle(State(office): State<Office>, headers: HeaderMap) -> Answer {
+    let work = |house: Rc<House>, key: String| async move { house.circle(&key).await };
+    ask(&office, &headers, work).await.map(Json)
+}
+
+async fn befriend(
+    State(office): State<Office>,
+    headers: HeaderMap,
+    body: Result<Json<Wish>, JsonRejection>,
+) -> Answer {
+    let Json(wish) = body.map_err(|_| Problem::Unreadable)?;
+    let answer = ask(&office, &headers, |house, key| async move {
+        house.befriend(&key, wish).await
+    });
+    answer.await.map(Json)
 }
