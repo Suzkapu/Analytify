@@ -40,7 +40,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dioxus = { version = "0.7.9", default-features = false, features = ["macro", "html", "signals", "hooks", "router", "document", "mounted"] }
 dirs = "7"
 getrandom = "0.3"
-gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
+gloo-net = { version = "0.8", default-features = false, features = ["http", "json"] }
 jni = "0.22"
 js-sys = "0.3"
 ndk-context = "0.1"
