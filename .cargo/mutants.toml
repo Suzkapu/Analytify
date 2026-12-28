@@ -16,18 +16,13 @@ exclude_re = [
     "client/src/server.rs.* (web|native)::<impl Server for Website>",
 ]
 exclude_globs = [
-    # Whoever is signed in, sync and what stays on the device are checked. These files are not yet:
-    # no test sees what they get wrong, or they only exist in an app with a window.
-    "apps/client/src/app.rs",
+    # These only exist in a browser or in an app with a window. The rest of this app is checked.
     "apps/client/src/frame.rs",
     "apps/client/src/installed.rs",
     "apps/client/src/main.rs",
     "apps/client/src/native.rs",
-    "apps/client/src/pages.rs",
     "apps/client/src/place.rs",
     "apps/client/src/provider/none.rs",
-    "apps/client/src/saving.rs",
-    "apps/client/src/shell.rs",
     # Only opens the window. The rest of this app is checked.
     "apps/song-league/src/main.rs",
     "crates/platform/**",

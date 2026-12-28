@@ -2,6 +2,12 @@
 
 What changed for people who use Analytify, newest first. All versions so far are previews. The files are under [Releases](https://github.com/Suzkapu/Analytify/releases).
 
+## 28 December 2026
+
+- On a phone, Back on the legal page of the settings leads to the settings, also if a link opened that page.
+- Details that you open again with Forward in the browser close as usual. Before, the next Back seemed to do nothing.
+- History shows the days of the week as soon as the first play arrives, without leaving the page.
+
 ## 27 December 2026
 
 - In the apps, both switches for sync and automatic collection work again right after you say no to Spotify's question. Before, they stayed at “Checking…” until you left the page.

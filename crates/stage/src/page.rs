@@ -18,6 +18,7 @@ use std::{
     future::Future,
     pin::pin,
     rc::Rc,
+    sync::Arc,
     task::{Context, Waker},
 };
 
@@ -75,6 +76,49 @@ fn theatre() -> Element {
     }
 }
 
+/// The addresses of a page as in a browser. The one of Dioxus never tells the page when somebody
+/// else changes the address.
+struct Addresses {
+    visited: MemoryHistory,
+    changed: RefCell<Arc<dyn Fn() + Send + Sync>>,
+}
+
+impl Addresses {
+    fn starting(path: &str) -> Self {
+        Self {
+            visited: MemoryHistory::with_initial_path(path),
+            changed: RefCell::new(Arc::new(|| {})),
+        }
+    }
+}
+
+impl History for Addresses {
+    fn current_route(&self) -> String {
+        self.visited.current_route()
+    }
+    fn can_go_back(&self) -> bool {
+        self.visited.can_go_back()
+    }
+    fn go_back(&self) {
+        self.visited.go_back();
+    }
+    fn can_go_forward(&self) -> bool {
+        self.visited.can_go_forward()
+    }
+    fn go_forward(&self) {
+        self.visited.go_forward();
+    }
+    fn push(&self, route: String) {
+        self.visited.push(route);
+    }
+    fn replace(&self, path: String) {
+        self.visited.replace(path);
+    }
+    fn updater(&self, callback: Arc<dyn Fn() + Send + Sync>) {
+        self.changed.replace(callback);
+    }
+}
+
 /// How a screen starts.
 pub struct Stage {
     set: Set,
@@ -125,7 +169,7 @@ pub fn open_app(app: fn() -> Element, path: &str) -> Page {
 /// button that is switched off or that is not there.
 pub struct Page {
     dom: VirtualDom,
-    history: Rc<MemoryHistory>,
+    history: Rc<Addresses>,
     set: Set,
     shown: Node,
     arrived: HashSet<ElementId>,
@@ -150,7 +194,7 @@ fn name(node: &Node) -> String {
 impl Page {
     fn open(mut dom: VirtualDom, path: &str, set: Set) -> Self {
         prepare();
-        let history = Rc::new(MemoryHistory::with_initial_path(path));
+        let history = Rc::new(Addresses::starting(path));
         dom.provide_root_context(history.clone() as Rc<dyn History>);
         dom.rebuild_in_place();
         let mut page = Self {
@@ -349,6 +393,30 @@ impl Page {
     /// Where the page is now.
     pub fn address(&self) -> String {
         self.history.current_route()
+    }
+
+    /// Whether there is an earlier page to go back to.
+    pub fn can_go_back(&self) -> bool {
+        self.history.can_go_back()
+    }
+
+    /// The person presses Back in the browser or on the phone. The page only hears of it afterwards.
+    pub fn browser_back(&mut self) {
+        assert!(self.can_go_back(), "nothing to go back to");
+        self.history.go_back();
+        self.moved();
+    }
+
+    /// The person returns to the page that they left with Back.
+    pub fn browser_forward(&mut self) {
+        assert!(self.history.can_go_forward(), "nothing to go forward to");
+        self.history.go_forward();
+        self.moved();
+    }
+
+    fn moved(&mut self) {
+        let changed = self.history.changed.borrow().clone();
+        self.meanwhile(|| changed());
     }
 
     /// What the screen reported with [`note`] since the last look.

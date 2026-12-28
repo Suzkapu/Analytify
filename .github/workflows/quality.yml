@@ -66,9 +66,13 @@ jobs:
           # Pages with tests that use them like a person. Add a page here once it has such tests.
           - { package: analytify-auth, part: 0/1 }
           - { package: analytify-compare, part: 0/1 }
+          - { package: analytify-history, part: 0/1 }
           - { package: analytify-league, part: 0/1 }
           - { package: analytify-playlists, part: 0/1 }
+          - { package: analytify-settings, part: 0/1 }
           - { package: analytify-social, part: 0/1 }
+          - { package: analytify-song-league, part: 0/1 }
+          - { package: analytify-stats, part: 0/1 }
           # Signing in, sync and what stays on the device.
           - { package: analytify-client, part: 0/3 }
           - { package: analytify-client, part: 1/3 }

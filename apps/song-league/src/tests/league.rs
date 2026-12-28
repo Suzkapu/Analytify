@@ -20,7 +20,7 @@ fn song(title: &str) -> Value {
 }
 
 /// Lena picked a song a day ago and Mira has it on her list.
-fn answer() -> Value {
+pub fn answer() -> Value {
     json!({
         "name": "Song League", "zone": "UTC+2", "today": "2026-05-14",
         "members": [
@@ -108,6 +108,17 @@ fn whoever_can_not_pick_yet_reads_what_is_missing() {
         assert_eq!(page.all(".notice a")[0].get("href"), "/account");
         assert_eq!(page.one("button.primary").get("disabled"), "true");
     }
+}
+
+#[test]
+fn two_people_are_enough_to_begin() {
+    let mut two = answer();
+    two["members"].as_array_mut().unwrap().truncate(2);
+    two["lists"].as_array_mut().unwrap().truncate(1);
+    server(vec![(LEAGUE, Ok(two))]);
+    let page = open("/");
+    assert!(page.all(".notice").is_empty());
+    assert_eq!(page.one("button.primary").get("disabled"), "false");
 }
 
 #[test]

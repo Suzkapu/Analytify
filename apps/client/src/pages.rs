@@ -204,10 +204,8 @@ fn use_open_item(path: &'static str, open: &str) -> (Option<String>, EventHandle
             open_page(format!("{path}?open={id}"));
         }
         None if !was_open => {}
-        None if opened_here() => {
-            opened_here.set(false);
-            go_back();
-        }
+        // Also after Back and Forward in the browser: the list still comes right before.
+        None if opened_here() => go_back(),
         None => replace_page(path),
     });
     (selected, onselect)

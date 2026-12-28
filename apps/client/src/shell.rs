@@ -69,7 +69,9 @@ pub fn Shell() -> Element {
     };
     let in_settings = path.starts_with("/settings");
     let bare = path.split('?').next().unwrap_or_default();
-    let in_topic = bare == "/settings/legal" && path.len() > bare.len();
+    // Without a topic the address still ends with an empty one.
+    let topic = path.strip_prefix("/settings/legal?topic=");
+    let in_topic = topic.is_some_and(|topic| !topic.is_empty());
     let deeper = path.starts_with("/settings/") || current.is_some_and(|f| bare != f.path());
     let parent = match current {
         Some(feature) => feature.path(),
@@ -250,5 +252,27 @@ mod tests {
         assert_eq!(feature_of("/stats?open=track-1"), Some(Feature::Stats));
         assert_eq!(feature_of("/statsx"), None);
         assert_eq!(feature_of("/settings/appearance"), None);
+    }
+
+    #[test]
+    fn every_page_has_its_place_in_the_field_of_dots() {
+        let tabs = [Feature::Playlists, Feature::Stats, Feature::Friends];
+        for (path, place) in [
+            ("/", (0, 0)),
+            ("/setup", (0, 1)),
+            ("/legal?topic=terms", (0, 1)),
+            // The features follow in the order of the tabs.
+            ("/playlists", (1, 0)),
+            ("/playlists/night", (1, 1)),
+            ("/stats", (2, 0)),
+            // Open details stay on the same page.
+            ("/stats?open=track-1", (2, 0)),
+            ("/friends#lena", (3, 0)),
+            // The settings come last.
+            ("/settings", (4, 0)),
+            ("/settings/appearance?topic=glass", (4, 1)),
+        ] {
+            assert_eq!(place_of(path, &tabs), place, "{path}");
+        }
     }
 }
