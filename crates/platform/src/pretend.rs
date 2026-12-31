@@ -1,9 +1,10 @@
 //! What a test says in place of everyone outside the app. Without a word from a test there is no
 //! connection.
 
-use crate::Handover;
+use crate::{Handover, StorageBlocked};
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeMap,
     future::poll_fn,
     task::{Poll, Waker},
     time::Duration,
@@ -37,6 +38,7 @@ thread_local! {
     static OFFLINE: Cell<bool> = const { Cell::new(false) };
     static SHARING: Cell<Handover> = const { Cell::new(Handover::Failed) };
     static SHARED: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
+    static HOME: RefCell<Option<HomeScreen>> = const { RefCell::new(None) };
     static TITLE: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
@@ -144,10 +146,80 @@ pub fn title() -> String {
     TITLE.with_borrow(String::clone)
 }
 
+/// The home screen of a phone.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct HomeScreen {
+    /// Whether the widget stands there.
+    pub placed: bool,
+    /// Whether it refuses the widget when the app offers it.
+    pub refuses: bool,
+    /// Whether the person has not answered yet when the app offers it.
+    pub hesitates: bool,
+    /// What the widget shows.
+    pub content: Option<String>,
+    pub pictures: BTreeMap<String, Vec<u8>>,
+}
+
+/// From now on the device has this home screen. Until then there is none, as on a computer.
+pub fn use_home_screen(screen: HomeScreen) {
+    HOME.set(Some(screen));
+}
+
+pub fn home_screen() -> HomeScreen {
+    HOME.with_borrow(|home| home.clone().expect("a device with a home screen"))
+}
+
+fn at_home<T>(work: impl FnOnce(&mut HomeScreen) -> T) -> Option<T> {
+    HOME.with_borrow_mut(|home| home.as_mut().map(work))
+}
+
+pub fn can_add_widget() -> bool {
+    at_home(|_| ()).is_some()
+}
+
+pub fn add_widget() -> bool {
+    let added = at_home(|home| {
+        home.placed |= !home.refuses && !home.hesitates;
+        !home.refuses
+    });
+    added.unwrap_or(false)
+}
+
+pub fn has_widget() -> bool {
+    at_home(|home| home.placed).unwrap_or(false)
+}
+
+pub fn widget_pictures() -> Vec<String> {
+    at_home(|home| home.pictures.keys().cloned().collect()).unwrap_or_default()
+}
+
+pub fn fill_widget(
+    content: &str,
+    pictures: &[(String, Vec<u8>)],
+    keep: &[String],
+) -> Result<(), StorageBlocked> {
+    if is_full() {
+        return Err(StorageBlocked);
+    }
+    let filled = at_home(|home| {
+        home.pictures.extend(pictures.iter().cloned());
+        home.pictures.retain(|name, _| keep.contains(name));
+        home.content = Some(content.into());
+    });
+    filled.ok_or(StorageBlocked)
+}
+
+pub fn empty_widget() {
+    at_home(|home| {
+        home.content = None;
+        home.pictures.clear();
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{StorageBlocked, Store, WayBack, path_and_query, read, write};
+    use crate::{Store, WayBack, path_and_query, read, write};
     use std::{pin::pin, task::Context};
 
     fn look<T>(work: &mut std::pin::Pin<&mut impl Future<Output = T>>) -> Poll<T> {
@@ -262,5 +334,29 @@ mod tests {
         let way = WayBack;
         assert_eq!(look(&mut pin!(way.visit("there", "x"))), Poll::Ready(None));
         assert_eq!(read(Store::Tab, "browser.visited").unwrap(), "there");
+    }
+
+    #[test]
+    fn only_a_device_with_a_home_screen_has_a_widget() {
+        assert!(!can_add_widget() && !add_widget() && !has_widget());
+        assert_eq!(fill_widget("one", &[], &[]), Err(StorageBlocked));
+        assert!(widget_pictures().is_empty());
+        use_home_screen(HomeScreen {
+            refuses: true,
+            ..Default::default()
+        });
+        assert!(can_add_widget() && !add_widget() && !has_widget());
+        use_home_screen(HomeScreen::default());
+        assert!(add_widget() && has_widget());
+        let picture = |name: &str| (name.to_string(), vec![1]);
+        let keep = ["b".to_string()];
+        fill_widget("one", &[picture("a"), picture("b")], &keep).unwrap();
+        assert_eq!(widget_pictures(), keep);
+        assert_eq!(home_screen().content.as_deref(), Some("one"));
+        refuse_saving(true);
+        assert_eq!(fill_widget("two", &[], &[]), Err(StorageBlocked));
+        empty_widget();
+        assert_eq!(home_screen().content, None);
+        assert!(widget_pictures().is_empty());
     }
 }

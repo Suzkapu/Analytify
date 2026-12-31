@@ -74,6 +74,15 @@ fn write_new(folder: &std::path::Path, name: &str, text: &str) -> std::io::Resul
     }
 }
 
+/// A computer has no home screen for it.
+pub fn can_add_widget() -> bool {
+    false
+}
+pub fn add_widget() -> bool {
+    false
+}
+pub fn redraw_widget() {}
+
 pub fn path_and_query() -> (String, String) {
     ("/".into(), String::new())
 }

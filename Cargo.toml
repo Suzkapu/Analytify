@@ -31,6 +31,7 @@ analytify-playlists = { path = "crates/features/playlists" }
 analytify-settings = { path = "crates/features/settings" }
 analytify-social = { path = "crates/features/social" }
 analytify-stats = { path = "crates/features/stats" }
+analytify-widget = { path = "crates/features/widget" }
 
 # External crates. Every new entry needs approval, see docs/reference/tech-stack.md.
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }

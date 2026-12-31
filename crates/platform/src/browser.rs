@@ -171,6 +171,24 @@ pub fn replace_path(path: &str) {
 /// A website is left by closing its tab.
 pub fn leave_app() {}
 
+/// A website can't have a widget.
+pub fn can_add_widget() -> bool {
+    false
+}
+pub fn add_widget() -> bool {
+    false
+}
+pub fn has_widget() -> bool {
+    false
+}
+pub fn widget_pictures() -> Vec<String> {
+    Vec::new()
+}
+pub fn fill_widget(_: &str, _: &[(String, Vec<u8>)], _: &[String]) -> Result<(), StorageBlocked> {
+    Err(StorageBlocked)
+}
+pub fn empty_widget() {}
+
 /// Comes back from another website in the same tab.
 pub struct WayBack {
     path: &'static str,

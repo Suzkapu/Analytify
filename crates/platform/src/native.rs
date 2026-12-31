@@ -28,7 +28,13 @@ pub mod graphics;
 #[path = "returns.rs"]
 mod returns;
 
-pub use system::{WayBack, copy_text, folder, leave_app, path_and_query, save_file, share_link};
+#[path = "widget.rs"]
+mod widget;
+
+pub use system::{
+    WayBack, add_widget, can_add_widget, copy_text, folder, leave_app, path_and_query, save_file,
+    share_link,
+};
 
 /// Links that leave the app lead to the website.
 const WEBSITE: &str = "https://analytify.dynv6.net";
@@ -194,3 +200,40 @@ pub fn is_online() -> bool {
 }
 pub fn on_connection_change(_: impl FnMut(bool) + 'static) {}
 pub fn on_return(_: impl FnMut() + 'static) {}
+
+fn widget() -> Option<widget::Folder> {
+    // Only Android has a home screen for it.
+    let folder = system::folder().filter(|_| cfg!(target_os = "android"))?;
+    Some(widget::Folder::new(&folder))
+}
+
+/// Whether someone put the widget on the home screen. `Widget.kt` notes that in a file, because the
+/// app is often closed at that moment.
+pub fn has_widget() -> bool {
+    let folder = system::folder().filter(|_| cfg!(target_os = "android"));
+    folder.is_some_and(|folder| folder.join("widget-placed").exists())
+}
+
+/// The names of the pictures that the widget has already.
+pub fn widget_pictures() -> Vec<String> {
+    widget().map_or(Vec::new(), |folder| folder.pictures())
+}
+
+/// Shows this on the home screen from now on, also while the app is closed.
+pub fn fill_widget(
+    content: &str,
+    pictures: &[(String, Vec<u8>)],
+    keep: &[String],
+) -> Result<(), StorageBlocked> {
+    let folder = widget().ok_or(StorageBlocked)?;
+    let filled = folder.fill(content, pictures, keep);
+    system::redraw_widget();
+    filled.map_err(|_| StorageBlocked)
+}
+
+pub fn empty_widget() {
+    if let Some(folder) = widget() {
+        let _ = folder.empty();
+        system::redraw_widget();
+    }
+}

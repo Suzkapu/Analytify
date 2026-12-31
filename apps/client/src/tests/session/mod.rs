@@ -6,4 +6,5 @@ mod copies;
 mod online;
 mod saved;
 mod sign_in;
+mod widget;
 mod world;
