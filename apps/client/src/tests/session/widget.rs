@@ -192,6 +192,18 @@ fn without_an_answer_the_last_songs_stay() {
     assert_eq!(shown(), "from yesterday");
 }
 
+/// Someone who just started with Spotify has no top songs. An empty card would look broken, so the
+/// home screen keeps asking to open the app.
+#[test]
+fn a_new_listener_gets_no_empty_card() {
+    let world = World::new();
+    with_widget();
+    top(&world, &[]);
+    let _page = signed_in();
+    assert!(world.asked().iter().any(|q| q.contains("top/artists")));
+    assert_eq!(home_screen().content, None);
+}
+
 #[test]
 fn songs_show_even_if_artists_and_plays_are_missing() {
     let world = World::new();

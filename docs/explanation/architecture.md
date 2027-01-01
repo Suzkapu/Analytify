@@ -21,6 +21,7 @@ The website and all apps are one project. They share everything except the small
 | Interface | `crates/ui` | Shared components, themes, accessibility, loading and error states. | Core, Device |
 | Stage | `crates/stage` | Opens pages in tests and uses them like a person. Never ships. | Core, Device, Interface, only for tests |
 | Feature | `crates/features/*` | One page or a few that belong together. Features don't know each other. | Core, Device, Interface |
+| Feature | `crates/widget` | The widget for the home screen, see [below](#how-the-home-screen-widget-is-drawn). It is no page of the app. | Core, Device, Interface |
 | App | `apps/client` | Puts everything together and switches between pages and sources. | everything except the server |
 | App | `apps/song-league` | The Song League without Spotify, see [below](#the-song-league-is-an-app-of-its-own). | everything except the server and Spotify |
 | Server | `apps/server` | Keeps music for sync and collects while the app is closed, see [how to run it](../how-to/sync-server.md). | Core, Data, Source |
@@ -37,7 +38,7 @@ The previous app broke because the same rule lived in several places: in Angular
 
 ## How the home screen widget is drawn
 
-A widget lives on the home screen, where no Rust of ours runs. `crates/features/widget` therefore decides ahead what every size shows, as a tree of parts such as a heading, a row or a cover. `apps/client/src/widget.rs` fills it from the current source, and `crates/platform` writes it with its pictures to the app's private folder. `Widget.kt` picks the design closest to the size and draws each part with the layout of the same name. A test compares both sides, so a part without a layout fails. A widget for another system would read the same file.
+A widget lives on the home screen, where no Rust of ours runs. `crates/widget` therefore decides ahead what every size shows, as a tree of parts such as a heading, a row or a cover. `apps/client/src/widget.rs` fills it from the current source, and `crates/platform` writes it with its pictures to the app's private folder. `Widget.kt` picks the design closest to the size and draws each part with the layout of the same name. A test compares both sides, so a part without a layout fails. A widget for another system would read the same file.
 
 ## How data is kept
 

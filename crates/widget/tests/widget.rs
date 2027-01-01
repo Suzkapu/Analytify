@@ -410,3 +410,137 @@ fn the_first_place_is_readable_in_every_colour() {
         }
     }
 }
+
+/// The same music, and every picture has a number of its own.
+fn with_pictures() -> Music {
+    let painted = |track: &Track, seed| {
+        let mut track = track.clone();
+        let mut album = (*track.album).clone();
+        album.art.seed = seed;
+        track.album = Rc::new(album);
+        Rc::new(track)
+    };
+    let mut music = full();
+    for (song, seed) in music.songs.iter_mut().zip(1..) {
+        *song = painted(song, seed);
+    }
+    for (artist, seed) in music.artists.iter_mut().zip(11..) {
+        Rc::make_mut(artist).art.seed = seed;
+    }
+    for (play, seed) in music.plays.iter_mut().zip(21..) {
+        play.track = painted(&play.track, seed);
+    }
+    music
+}
+
+/// Everything a design says, one part in a line. The numbers at the end are its pictures.
+fn outline(widget: &Widget, design: &Design) -> Vec<String> {
+    let line = |part: &Part| {
+        let rank = part.rank.map(|rank| format!("{rank}."));
+        let texts = [&part.title, &part.detail, &part.label];
+        let texts = texts.into_iter().flatten().cloned();
+        let seeds = part.pictures.iter().map(|&at| widget.pictures[at].seed);
+        let mut words = vec![format!("{:?}", part.kind)];
+        words.extend(rank);
+        words.push(texts.collect::<Vec<_>>().join(" / "));
+        words.extend(seeds.map(|seed| seed.to_string()));
+        words.retain(|word| !word.is_empty());
+        words.join(" ")
+    };
+    all(&design.parts).into_iter().map(line).collect()
+}
+
+#[test]
+fn every_part_has_its_own_text_and_picture() {
+    let widget = draw(&with_pictures());
+    let looks = |width, height| outline(&widget, at(&widget, width, height));
+    assert_eq!(
+        looks(300, 40),
+        [
+            "LineWide Hafenkran / Lina Nord / #1 · 4 weeks 1",
+            "Shelf Regenbogen, Lina Nord 2",
+            "Shelf Kettenkarussell, Lina Nord 3",
+        ]
+    );
+    assert_eq!(
+        looks(260, 165),
+        [
+            "Columns",
+            "Column",
+            "Poster 1. Hafenkran / Lina Nord 1",
+            "Column",
+            "RowText 2. Regenbogen / Lina Nord 2",
+            "RowText 3. Kettenkarussell / Lina Nord 3",
+            "RowText 4. Zimtstern / Lina Nord 4",
+        ]
+    );
+    assert_eq!(
+        looks(190, 250),
+        ["Mosaic 1 2 3 4 5 6", "RowText 1. Hafenkran / Lina Nord 1"]
+    );
+    assert_eq!(
+        looks(330, 250),
+        [
+            "Columns",
+            "Column",
+            "Heading Top songs / 4 weeks",
+            "Row 1. Hafenkran / Lina Nord 1",
+            "Row 2. Regenbogen / Lina Nord 2",
+            "Row 3. Kettenkarussell / Lina Nord 3",
+            "Row 4. Zimtstern / Lina Nord 4",
+            "Row 5. Leuchtboje / Lina Nord 5",
+            "Column",
+            "Heading Top artists",
+            "ArtistRow 1. Lina Nord 11",
+            "ArtistRow 2. Ole Quast 12",
+            "ArtistRow 3. Ria Bö 13",
+            "ArtistRow 4. Tamo 14",
+            "ArtistRow 5. Fenn 15",
+        ]
+    );
+    assert_eq!(
+        looks(330, 475)[7..],
+        [
+            "Artists",
+            "Artist Lina Nord 11",
+            "Artist Ole Quast 12",
+            "Artist Ria Bö 13",
+            "Artist Tamo 14",
+            "Artist Fenn 15",
+            "Subheading Last played",
+            "Recent Zuletzt / Ole Quast / 09:05 21",
+            "Recent Davor / Tamo / 13 May 22",
+        ]
+    );
+}
+
+#[test]
+fn missing_plays_or_artists_make_room_in_the_largest_one() {
+    let rows = |music: &Music| {
+        let widget = draw(music);
+        let kinds = kinds(at(&widget, 349, 480));
+        kinds.into_iter().filter(|k| *k == Kind::Row).count()
+    };
+    assert_eq!(rows(&full()), 4);
+    let plays = vec![];
+    assert_eq!(rows(&Music { plays, ..full() }), 6);
+    let artists = vec![];
+    assert_eq!(rows(&Music { artists, ..full() }), 6);
+}
+
+/// A name that changed with an update would load every cover again, and two covers with the same
+/// name would replace each other.
+#[test]
+fn a_cover_keeps_its_name() {
+    let mut music = with_pictures();
+    for (song, end) in music.songs.iter_mut().zip(["a", "b"]) {
+        let album = Rc::make_mut(&mut Rc::make_mut(song).album);
+        album.art.image = Some(format!("https://i.example/{end}"));
+    }
+    let widget = draw(&music);
+    let covers = widget.pictures.iter().filter(|p| p.url.is_some());
+    let covers: Vec<_> = covers.map(|p| p.file.as_str()).collect();
+    assert_eq!(covers.len(), 2);
+    assert_eq!(covers[0], "cover-03487f84b509201d");
+    assert_ne!(covers[0], covers[1]);
+}

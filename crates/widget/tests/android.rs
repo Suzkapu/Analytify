@@ -6,7 +6,7 @@ use std::{collections::BTreeSet, fs, path::PathBuf};
 
 fn read(file: &str) -> String {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let file = folder.join("../../../apps/client/android").join(file);
+    let file = folder.join("../../apps/client/android").join(file);
     fs::read_to_string(&file).unwrap_or_else(|_| panic!("{}", file.display()))
 }
 
@@ -110,12 +110,16 @@ fn the_package_contains_the_widget() {
 #[test]
 fn the_list_of_widgets_shows_a_real_picture() {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let picture = folder.join("../../../apps/client/android/widget/res/drawable/widget_preview.png");
+    let picture = folder.join("../../apps/client/android/widget/res/drawable/widget_preview.png");
     let picture = fs::read(picture).unwrap();
     let number = |at: usize| u32::from_be_bytes(picture[at..at + 4].try_into().unwrap());
     assert!(picture.starts_with(b"\x89PNG"));
     let (width, height) = (number(16), number(20));
     assert!(width >= 500 && height >= 300, "{width}x{height}");
-    assert!((5_000..60_000).contains(&picture.len()), "{}", picture.len());
+    assert!(
+        (5_000..60_000).contains(&picture.len()),
+        "{}",
+        picture.len()
+    );
     assert!(read("widget/res/xml/widget.xml").contains("@drawable/widget_preview"));
 }

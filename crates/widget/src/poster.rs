@@ -48,7 +48,7 @@ fn wave(x: f32, [from, pull, at, middle, end]: [f32; 5]) -> f32 {
 /// always gives the same picture.
 pub fn poster(seed: u32) -> Vec<u8> {
     let hue = seed % 360;
-    let other = (hue + 40 + seed / 360 % 150) % 360;
+    let other = hue + 40 + seed / 360 % 150;
     let turn = (seed / 7 % 360) as f32;
     let size = (24 + seed / 11 % 22) as f32;
     let shift = (20 + seed / 13 % 60) as f32;
@@ -178,5 +178,11 @@ mod tests {
         assert_eq!(pixel(&file, at(62), at(50)), ring);
         assert_eq!(pixel(&file, at(56), at(50)), back);
         assert_eq!(pixel(&file, at(50), at(2)), pixel(&file, at(2), at(50)));
+        // Both halves are the same, down to the smooth edges.
+        for near in 0..SIZE / 2 {
+            let far = SIZE - 1 - near;
+            assert_eq!(pixel(&file, near, 120), pixel(&file, far, 120), "{near}");
+            assert_eq!(pixel(&file, 120, near), pixel(&file, 120, far), "{near}");
+        }
     }
 }

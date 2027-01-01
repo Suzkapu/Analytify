@@ -100,22 +100,34 @@ async fn file(picture: &mut Picture) -> (String, Vec<u8>) {
 }
 
 #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
-async fn load(url: String) -> Option<Vec<u8>> {
-    let client = reqwest::Client::builder().https_only(true);
-    let client = client.timeout(Duration::from_secs(20)).build().ok()?;
-    let answer = client.get(url).send().await.ok()?;
-    let answer = answer.error_for_status().ok()?;
-    let length = answer.content_length().unwrap_or_default();
-    if length > LARGEST as u64 {
-        return None;
+use native::load;
+#[cfg(target_arch = "wasm32")]
+use web::load;
+
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod native {
+    use super::LARGEST;
+    use std::time::Duration;
+
+    pub async fn load(url: String) -> Option<Vec<u8>> {
+        let client = reqwest::Client::builder().https_only(true);
+        let client = client.timeout(Duration::from_secs(20)).build().ok()?;
+        let answer = client.get(url).send().await.ok()?;
+        let answer = answer.error_for_status().ok()?;
+        let length = answer.content_length().unwrap_or_default();
+        if length > LARGEST as u64 {
+            return None;
+        }
+        Some(answer.bytes().await.ok()?.to_vec())
     }
-    Some(answer.bytes().await.ok()?.to_vec())
 }
 
 /// A website has no widget.
 #[cfg(target_arch = "wasm32")]
-async fn load(_: String) -> Option<Vec<u8>> {
-    None
+mod web {
+    pub async fn load(_: String) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 /// Without a device a test says what the internet answers.

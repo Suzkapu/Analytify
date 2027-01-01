@@ -27,7 +27,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Android draws a widget without the app and can only start a class like this one. What it shows and
-// how that changes with the size is decided in Rust, in crates/features/widget. The app leaves the
+// how that changes with the size is decided in Rust, in crates/widget. The app leaves the
 // result in a folder, and this class only draws it.
 class Widget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
