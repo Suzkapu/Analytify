@@ -197,11 +197,10 @@ home_screen_has_a_widget() {
   done
   picture widget-settings
   adb shell input tap $(find_text 'text="Add to home screen"')
-  sleep 3
+  # The button of Android has the same words as ours, in capital letters.
+  find_text 'text="ADD TO HOME SCREEN"'
   picture widget-question
-  # The question of Android has a button with the same words as ours.
-  find_text 'text="Cancel"'
-  adb shell input tap $(find_text 'text="Add to home screen"')
+  adb shell input tap $(find_text 'text="ADD TO HOME SCREEN"')
   sleep 8 # The app fills the widget after a short pause.
   adb shell input keyevent HOME
   sleep 2
