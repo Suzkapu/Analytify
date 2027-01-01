@@ -94,6 +94,19 @@ fn genres_are_circles_with_their_shares() {
     assert!(!has(strip, Kind::Shelf));
 }
 
+/// Many artists come without a genre. That is no one's top genre.
+#[test]
+fn a_missing_genre_is_never_the_first() {
+    let mut music = full();
+    for artist in music.artists[0].now.entries.iter_mut().skip(3) {
+        Rc::make_mut(artist).genres = Some(vec![]);
+    }
+    let widget = draw(&music);
+    let rows = shown(&widget, "Genres-FourWeeks", (276, 280));
+    assert_eq!(rows[1], "Hero 1. Techno / 29 %");
+    assert_eq!(rows[3..], ["Row 2. Pop / 14 %", "Row 3. Unknown / 57 %"]);
+}
+
 #[test]
 fn genres_stay_away_without_every_answer_or_the_right_to_show_them() {
     let mut music = full();

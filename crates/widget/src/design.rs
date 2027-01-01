@@ -134,7 +134,11 @@ impl Builder<'_> {
     fn shares(&self, period: Period) -> Vec<GenreShare> {
         let found = self.music.artists.iter().find(|of| of.now.period == period);
         match found.map(|artists| genre_shares(&artists.now)) {
-            Some(GenreShares::Complete(shares)) if self.music.genres => shares,
+            Some(GenreShares::Complete(mut shares)) if self.music.genres => {
+                // Artists without one are no one's top genre, however many there are.
+                shares.sort_by_key(|share| share.name.is_none());
+                shares
+            }
             _ => Vec::new(),
         }
     }

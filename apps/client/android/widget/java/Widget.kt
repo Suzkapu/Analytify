@@ -180,49 +180,69 @@ private class Drawing(private val context: Context) {
 
     // `more` rows fit than in the smallest place for this design.
     private fun frame(design: JSONObject, more: Int): RemoteViews {
+        val parts = design.getJSONArray("parts").objects()
+        val columns = parts.find { it.getString("kind") == "columns" }?.let(::parts)?.map(::parts)
+        val slim = design.getString("frame") == "slim"
         val views = RemoteViews(
             context.packageName,
-            when (design.getString("frame")) {
-                "slim" -> R.layout.widget_slim
+            when {
+                columns != null && columns[0].any(::isList) -> R.layout.widget_card_columns
+                columns != null -> R.layout.widget_card_split
+                parts.any(::isList) && slim -> R.layout.widget_slim_list
+                parts.any(::isList) -> R.layout.widget_card_list
+                slim -> R.layout.widget_slim
                 else -> R.layout.widget_card
             },
         )
-        // Android can apply this to a widget that is already there.
-        views.removeAllViews(R.id.widget_parts)
         color(views, R.id.widget_surface, "setColorFilter", "surface")
         color(views, R.id.widget_rim, "setColorFilter", "rim")
-        fill(views, design, more)
         opensApp(context, views)
+        if (columns == null) {
+            fill(views, parts, more, R.id.widget_parts, R.id.widget_list, R.id.widget_still)
+            return views
+        }
+        val heading = parts.filter { it.getString("kind") != "columns" }
+        if (heading.isNotEmpty()) add(views, R.id.widget_parts, heading)
+        fill(views, columns[0], more, R.id.widget_left, R.id.widget_list_left, R.id.widget_still_left)
+        fill(views, columns[1], more, R.id.widget_right, R.id.widget_list, R.id.widget_still)
         return views
     }
 
-    private fun fill(views: RemoteViews, holder: JSONObject, more: Int) {
-        for (part in holder.optJSONArray("parts")?.objects().orEmpty()) {
-            views.addView(R.id.widget_parts, if (part.getString("kind") == "list") list(part, more) else part(part, more))
-        }
+    private fun parts(holder: JSONObject) = holder.optJSONArray("parts")?.objects().orEmpty()
+
+    private fun isList(part: JSONObject) = part.getString("kind") == "list"
+
+    private fun add(views: RemoteViews, id: Int, parts: List<JSONObject>) {
+        // Android can apply this to a widget that is already there.
+        views.removeAllViews(id)
+        for (part in parts) views.addView(id, part(part))
     }
 
-    // Older systems can't scroll one without a service that runs all the time. They get what fits.
-    private fun list(list: JSONObject, more: Int): RemoteViews {
-        val parts = list.getJSONArray("parts").objects()
+    // What stands over a list, the list itself and what stands below it. The list has its place in the
+    // layout of the frame: inside an added part it stays empty on home screens that draw in the
+    // background.
+    private fun fill(views: RemoteViews, parts: List<JSONObject>, more: Int, over: Int, list: Int, still: Int) {
+        val at = parts.indexOfFirst(::isList)
+        if (at < 0) return add(views, over, parts)
+        if (at > 0) add(views, over, parts.take(at))
+        if (at < parts.size - 1) add(views, R.id.widget_below, parts.drop(at + 1))
+        val rows = parts(parts[at])
+        // Older systems can't scroll one without a service that runs all the time. They get what fits.
         if (Build.VERSION.SDK_INT < 31) {
-            val views = RemoteViews(context.packageName, R.layout.widget_list_still)
-            views.removeAllViews(R.id.widget_parts)
-            for (part in parts.take(list.getInt("fits") + more)) views.addView(R.id.widget_parts, part(part, 0))
-            return views
+            views.setViewVisibility(list, View.GONE)
+            views.setViewVisibility(still, View.VISIBLE)
+            return add(views, still, rows.take(parts[at].getInt("fits") + more))
         }
-        val views = RemoteViews(context.packageName, R.layout.widget_list)
         val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1)
-        parts.forEachIndexed { at, part -> items.addItem(at.toLong(), part(part, 0, listed = true)) }
-        views.setRemoteAdapter(R.id.widget_list, items.build())
+        rows.forEachIndexed { place, row -> items.addItem(place.toLong(), part(row, listed = true)) }
+        views.setRemoteAdapter(list, items.build())
         // Each row adds its own address, and only to this class of ours.
         val link = Intent(context, WidgetLink::class.java)
         val open = PendingIntent.getActivity(context, 1, link, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        views.setPendingIntentTemplate(R.id.widget_list, open)
-        return views
+        views.setPendingIntentTemplate(list, open)
     }
 
-    private fun part(part: JSONObject, more: Int, listed: Boolean = false): RemoteViews {
+    private fun part(part: JSONObject, listed: Boolean = false): RemoteViews {
         val kind = part.getString("kind")
         val views = RemoteViews(
             context.packageName,
@@ -241,16 +261,12 @@ private class Drawing(private val context: Context) {
                 "hero" -> R.layout.widget_hero
                 "row" -> R.layout.widget_row
                 "row_text" -> R.layout.widget_row_text
-                "list" -> R.layout.widget_list
                 "tiles" -> R.layout.widget_tiles
                 "tile" -> R.layout.widget_tile
                 "day" -> R.layout.widget_day
-                "columns" -> R.layout.widget_columns
-                "column" -> R.layout.widget_column
                 else -> throw IllegalArgumentException(kind)
             },
         )
-        views.removeAllViews(R.id.widget_parts)
         text(views, part, "title", R.id.widget_title, "text")
         text(views, part, "detail", R.id.widget_detail, "quiet")
         text(views, part, "label", R.id.widget_label, if (kind in listOf("line", "line_wide")) "accent" else "quiet")
@@ -275,7 +291,7 @@ private class Drawing(private val context: Context) {
         if (kind in listOf("cover", "stacked", "shelf")) {
             views.setContentDescription(R.id.widget_picture, part.optString("title"))
         }
-        fill(views, part, more)
+        if (part.has("parts")) add(views, R.id.widget_parts, parts(part))
         return views
     }
 
