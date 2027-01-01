@@ -76,6 +76,17 @@ fn a_package_split_into_parts_misses_none_of_them() {
     assert!(packages["analytify-storage"].len() > 1);
 }
 
+/// A broken rule can make every test draw the widget. Drawn without optimisation, that reached the
+/// time limit on a slow computer and kept the website from being published.
+#[test]
+fn tests_draw_the_widget_quickly() {
+    let text = fs::read_to_string(workflows().join("../../Cargo.toml")).unwrap();
+    let (_, profile) = text
+        .split_once("[profile.dev.package.analytify-widget]\n")
+        .expect("a profile for the widget");
+    assert!(profile.starts_with("opt-level = 2\n"));
+}
+
 #[test]
 fn the_website_waits_for_every_check() {
     let text = fs::read_to_string(workflows().join("deploy.yml")).unwrap();
