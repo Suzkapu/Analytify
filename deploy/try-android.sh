@@ -197,9 +197,10 @@ home_screen_has_a_widget() {
   done
   picture widget-settings
   adb shell input tap $(find_text 'text="Add to home screen"')
+  sleep 3
+  picture widget-question
   # The question of Android has a button with the same words as ours.
   find_text 'text="Cancel"'
-  picture widget-question
   adb shell input tap $(find_text 'text="Add to home screen"')
   sleep 8 # The app fills the widget after a short pause.
   adb shell input keyevent HOME
@@ -225,10 +226,13 @@ report() {
   picture last
   echo "Texts on the screen:"
   adb shell cat /data/local/tmp/screen.xml | grep -oE '(text|content-desc)="[^"]+"' | head -40 || true
+  adb shell dumpsys activity activities | grep ResumedActivity || true
+  adb logcat -d | grep -iE "AppWidget|AddItemActivity" | tail -30 | cut -c1-300 || true
   adb logcat -b events -d | grep wm_relaunch | tail -5 || true
   adb logcat -d | grep -E "$app|FATAL|panicked|chromium|E AndroidRuntime| $(adb shell pidof "$app" || echo none) " | tail -80 | cut -c1-300
 }
-trap report ERR
+# Also when something inside a function fails, which a trap for errors does not notice.
+trap '[ $? = 0 ] || report' EXIT
 open_address() {
   adb shell am start -W -a android.intent.action.VIEW -d "'$1'"
 }
@@ -335,7 +339,6 @@ for _ in $(seq 10); do
 done
 if adb shell pidof "$app"; then
   echo "Android did not end the app." >&2
-  report
   exit 1
 fi
 answer_sign_in "after Android ended the app"
@@ -442,6 +445,5 @@ picture reopened
 crashes=$(adb logcat -d | bash deploy/app-crashes.sh "$app")
 if [ -n "$crashes" ]; then
   echo "The app crashed: $crashes" >&2
-  report
   exit 1
 fi
