@@ -349,6 +349,20 @@ fn the_settings_choose_what_it_shows() {
     assert_eq!(lists(&asked, "top/"), 0, "{asked:?}");
 }
 
+#[test]
+fn plays_that_nobody_wants_to_see_stay_away() {
+    let world = World::new();
+    with_widget();
+    let mut page = signed_in();
+    assert!(views().contains(&"Plays".into()));
+    open_settings(&mut page, "Appearance");
+    world.asked();
+    page.press("Last played");
+    assert!(!views().contains(&"Plays".into()));
+    assert!(!shown().contains("11:00"));
+    assert_eq!(lists(&world.asked(), "recently-played"), 0);
+}
+
 /// The list that the widget starts with fails, so the one from before stays instead of another list.
 fn keeps_yesterday(off: &[&str], question: &str) {
     let world = World::new();

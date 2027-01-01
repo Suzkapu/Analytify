@@ -89,11 +89,8 @@ async fn music(
     };
     for &period in periods {
         // The newest saved day that is at least a week old.
-        let days = match can.saved_rankings {
-            true => source.ranking_dates(period),
-            false => Vec::new(),
-        };
-        let before = days.into_iter().rfind(|day| *day <= today.plus(-7));
+        let mut days = source.ranking_dates(period).into_iter();
+        let before = days.rfind(|day| can.saved_rankings && *day <= today.plus(-7));
         if wants(WidgetList::Songs) {
             let get = |day| source.top_songs(period, day);
             music.songs.extend(listed(get, today, before).await);

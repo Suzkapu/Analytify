@@ -156,14 +156,8 @@ impl Builder<'_> {
     /// The plays of each of the last days, as the history counts them. A day that was not recorded as
     /// a whole has no number. Empty if there are not two days to compare.
     fn days(&self) -> Vec<Part> {
-        let Some((log, since)) = self
-            .music
-            .log
-            .as_ref()
-            .and_then(|log| Some((log, log.since()?)))
-        else {
-            return Vec::new();
-        };
+        let log = self.music.log.as_ref().expect("only shown with plays");
+        let since = log.since().expect("the first play has a day");
         let gaps: Vec<_> = log.gap_days().collect();
         let count = |day: Date| {
             let known = day > since && !gaps.contains(&day);
