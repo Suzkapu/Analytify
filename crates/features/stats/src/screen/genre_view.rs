@@ -1,6 +1,7 @@
 use super::StatsState;
-use crate::{GenreShare, GenreShares, genre_shares, genres::earlier_shares};
-use analytify_core::{Date, Period, matches};
+use analytify_core::{
+    Date, GenreShare, GenreShares, Period, earlier_shares, genre_shares, matches,
+};
 use analytify_ui::{Cover, Icon, LoadState, Notice, Symbol, use_load, use_ui};
 use dioxus::prelude::*;
 

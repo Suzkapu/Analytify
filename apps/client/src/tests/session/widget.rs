@@ -116,8 +116,8 @@ fn invented_music_says_that_it_is_invented() {
     with_widget();
     write(Store::Tab, "sample", "1").unwrap();
     let _page = start("/stats");
-    assert!(shown().contains("Sample"), "{}", shown());
-    assert!(!shown().contains("4 weeks"));
+    assert!(shown().contains("Sample · 4 weeks"), "{}", shown());
+    assert!(!shown().contains("\"4 weeks\""));
 }
 
 #[test]
@@ -198,7 +198,10 @@ fn without_an_answer_the_last_songs_stay() {
 fn a_new_listener_gets_no_empty_card() {
     let world = World::new();
     with_widget();
-    top(&world, &[]);
+    let nothing = json!({"items": [], "next": null, "total": 0}).to_string();
+    for question in ["GET /v1/me/top/", "GET /v1/me/player/recently-played"] {
+        world.answers(question, Some((200, nothing.clone())));
+    }
     let _page = signed_in();
     assert!(world.asked().iter().any(|q| q.contains("top/artists")));
     assert_eq!(home_screen().content, None);
@@ -264,4 +267,138 @@ fn the_music_waits_for_the_widget() {
     page.press("Add to home screen");
     assert!(!home_screen().placed);
     assert!(shown().contains("Hafenkran"));
+}
+
+/// The names of everything that a touch can show.
+fn views() -> Vec<String> {
+    let content: Value = serde_json::from_str(&shown()).unwrap();
+    let views = content["views"].as_array().unwrap().iter();
+    views
+        .map(|view| view["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn lists(asked: &[String], name: &str) -> usize {
+    asked.iter().filter(|q| q.contains(name)).count()
+}
+
+#[test]
+fn every_period_is_there_before_anyone_touches_it() {
+    let world = World::new();
+    with_widget();
+    let _page = signed_in();
+    let found = views();
+    for list in ["Songs", "Artists"] {
+        for period in ["FourWeeks", "SixMonths", "OneYear"] {
+            assert!(found.contains(&format!("{list}-{period}")), "{found:?}");
+        }
+    }
+    assert!(found.contains(&"Plays".into()));
+    // The quick first picture must not cost a second question.
+    assert_eq!(lists(&world.asked(), "top/artists"), 3);
+}
+
+#[test]
+fn a_period_without_an_answer_is_left_out() {
+    let world = World::new();
+    with_widget();
+    world.refuses("GET /v1/me/top/tracks?time_range=long_term", 500);
+    let _page = signed_in();
+    let found = views();
+    assert!(found.contains(&"Songs-SixMonths".into()));
+    assert!(!found.contains(&"Songs-OneYear".into()));
+}
+
+/// The first covers can take a while. The list that the widget starts with does not wait for the rest.
+#[test]
+fn the_first_list_does_not_wait_for_the_other_periods() {
+    let world = World::new();
+    with_widget();
+    let year = with_cover("s9", "Nordwand", "https://i.example/year");
+    let list = json!({"items": [year], "next": null, "total": 1});
+    world.answers(
+        "GET /v1/me/top/tracks?time_range=long_term",
+        Some((200, list.to_string())),
+    );
+    world.answers("PICTURE", Some((200, "jpeg".into())));
+    world.slow_covers.set(true);
+    let mut page = signed_in();
+    assert!(shown().contains("Hafenkran") && !shown().contains("Nordwand"));
+    page.meanwhile(pretend::let_go);
+    assert!(shown().contains("Nordwand"));
+}
+
+#[test]
+fn the_settings_choose_what_it_shows() {
+    let world = World::new();
+    with_widget();
+    let mut page = signed_in();
+    open_settings(&mut page, "Appearance");
+    page.press("6 months");
+    assert_eq!(views()[0], "Songs-SixMonths");
+    page.press("Top songs");
+    assert_eq!(views()[0], "Artists-SixMonths");
+    assert!(!views().iter().any(|name| name.starts_with("Songs")));
+    page.press("Top artists");
+    page.press("Top genres");
+    assert_eq!(views(), ["Plays"]);
+    world.asked();
+    // What nobody wants to see is not asked for either.
+    come_back(&mut page);
+    let asked = world.asked();
+    assert_eq!(lists(&asked, "top/"), 0, "{asked:?}");
+}
+
+/// The list that the widget starts with fails, so the one from before stays instead of another list.
+fn keeps_yesterday(off: &[&str], question: &str) {
+    let world = World::new();
+    use_home_screen(HomeScreen::default());
+    world.refuses(question, 500);
+    let mut page = signed_in();
+    open_settings(&mut page, "Appearance");
+    for name in off {
+        page.press(name);
+    }
+    use_home_screen(HomeScreen {
+        placed: true,
+        content: Some("from yesterday".into()),
+        ..Default::default()
+    });
+    come_back(&mut page);
+    assert!(shown() == "from yesterday", "{question}");
+}
+
+#[test]
+fn artists_without_an_answer_change_nothing() {
+    keeps_yesterday(&["Top songs"], "GET /v1/me/top/artists");
+}
+
+#[test]
+fn plays_without_an_answer_change_nothing() {
+    let off = ["Top songs", "Top artists", "Top genres"];
+    keeps_yesterday(&off, "GET /v1/me/player/recently-played");
+}
+
+/// The other periods are there, but the widget would start with the wrong one.
+#[test]
+fn a_missing_first_period_changes_nothing() {
+    keeps_yesterday(&[], "GET /v1/me/top/tracks?time_range=short_term");
+}
+
+#[test]
+fn arrows_compare_with_the_week_before() {
+    let _world = World::new();
+    with_widget();
+    write(Store::Tab, "sample", "1").unwrap();
+    let _page = start("/stats");
+    assert!(shown().contains('↑') && shown().contains('↓'));
+}
+
+/// On the first day there is nothing to compare with.
+#[test]
+fn without_a_saved_day_nothing_has_moved() {
+    let _world = World::new();
+    with_widget();
+    let _page = signed_in();
+    assert!(!shown().contains('↑') && !shown().contains('↓'));
 }

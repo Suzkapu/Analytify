@@ -221,8 +221,13 @@ Use the [category list](screens.md#settings) for all settings. The [View shortcu
 
 The Android app has a widget for the home screen. Someone adds it in **Settings → Appearance** or from the list of widgets on the phone.
 
-- it can be as small as one cell and has no upper limit. Each size has a look of its own: one cover, a line with the first song, a cover with its name, a ranking, a wall of covers, and at the largest sizes also artists and recently played songs
-- it shows the last 4 weeks in the colours and the language of the app, and follows a larger font of the phone with fewer entries instead of cut ones
+- it can be as small as one cell and has no upper limit. Each size has a look of its own: one cover, a line with the first song, a cover with its name, a wall of covers, a ranking, two lists beside each other, and at the largest sizes short versions of the other lists
+- it shows top songs, top artists, top genres and what was played last. The settings choose which of them, and the period it starts with. One list always stays
+- every size says what it shows, at the smallest with the logo and a word
+- a list fills the height and scrolls. Below Android 12 it shows as many entries as fit
+- arrows say who climbed or fell since the newest saved day that is at least a week old. Genres are rings with their shares. Plays come with a bar for each of the last seven days, with the same numbers as in the history
+- a touch on a heading shows the next list, one on the period the next period. Each widget remembers its own choice until the settings change. A song or artist opens in Spotify, everything else in the app
+- it uses the colours and the language of the app, and follows a larger font of the phone with fewer entries instead of cut ones
 - it changes when the app is open. Without a widget on the home screen nothing is written for it
 - signing out empties it, because anyone who sees the home screen sees the songs
 - an iPhone widget can only come inside an iPhone app. It can read the same description of sizes and parts

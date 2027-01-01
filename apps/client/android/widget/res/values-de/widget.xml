@@ -1,4 +1,6 @@
 <resources>
-    <string name="widget_description">Deine Top-Songs, mit mehr Platz auch Artists und zuletzt gehörte Songs</string>
-    <string name="widget_empty">Öffne Analytify, um hier deine Top-Songs zu sehen</string>
+    <string name="widget_description">Deine Top-Songs, Artists und Genres und was du zuletzt gehört hast</string>
+    <string name="widget_empty">Öffne Analytify, um hier deine Musik zu sehen</string>
+    <string name="widget_turn">Tippen für die nächste Liste</string>
+    <string name="widget_span">Tippen für den nächsten Zeitraum</string>
 </resources>

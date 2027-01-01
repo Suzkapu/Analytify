@@ -3,7 +3,8 @@
      resources and would not find the ones named here. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <!-- Exported, because the home screen sends the updates. Nothing it can send reaches the data. -->
+        <!-- Exported, because the home screen sends the updates. Another app could only turn the
+             page of a widget. Nothing reaches the data. -->
         <receiver
             android:name="dev.dioxus.main.Widget"
             android:exported="true"
@@ -15,5 +16,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget" />
         </receiver>
+        <activity
+            android:name="dev.dioxus.main.WidgetLink"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
     </application>
 </manifest>

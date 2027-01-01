@@ -1,4 +1,4 @@
-use crate::{Background, Icon, Language, Palette};
+use crate::{Background, HomeWidget, Icon, Language, Palette};
 use analytify_core::Capabilities;
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -224,6 +224,8 @@ pub struct Preferences {
     pub favourite_league: Option<String>,
     /// Manual order of the playlist library, as playlist IDs.
     pub playlist_order: Vec<String>,
+    #[serde(deserialize_with = "known_or_default")]
+    pub widget: HomeWidget,
 }
 
 pub const SHORTCUTS: usize = 4;
@@ -258,6 +260,7 @@ impl Default for Preferences {
             silent_events: Vec::new(),
             favourite_league: None,
             playlist_order: Vec::new(),
+            widget: HomeWidget::default(),
         }
     }
 }

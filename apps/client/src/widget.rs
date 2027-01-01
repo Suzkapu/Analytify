@@ -2,11 +2,11 @@
 //! in advance.
 
 use crate::session::{Phase, Session};
-use analytify_core::{Period, Source};
+use analytify_core::{Date, Pending, Period, Ranking, Source};
 use analytify_platform::{self as platform, Store};
 use analytify_settings::WIDGET_WANTED;
-use analytify_ui::{Language, Preferences, use_ui};
-use analytify_widget::{Music, Picture, poster, widget};
+use analytify_ui::{Language, Preferences, WidgetList, use_ui};
+use analytify_widget::{Listed, Music, Picture, poster, widget};
 use dioxus::prelude::*;
 use std::time::Duration;
 
@@ -53,22 +53,85 @@ async fn fill(
     l: Language,
     is_current: impl Fn() -> bool,
 ) {
-    let (period, today) = (Period::FourWeeks, source.today());
-    // Without songs the widget keeps the last ones.
-    let Ok(songs) = source.top_songs(period, today).await else {
-        return;
-    };
-    let artists = source.top_artists(period, today).await;
-    let plays = source.plays().await;
-    let music = Music {
-        songs: songs.entries,
-        artists: artists.map_or(Vec::new(), |artists| artists.entries),
-        plays: plays.map_or(Vec::new(), |log| log.plays),
-        period,
+    let start = prefs.widget.period;
+    // The first time every cover has to be loaded, so the list that it starts with comes alone.
+    if platform::widget_pictures().is_empty()
+        && let Some(music) = music(source, sample, prefs, &[start]).await
+    {
+        put(&music, prefs, l, &is_current).await;
+    }
+    let rest = Period::ALL.into_iter().filter(|period| *period != start);
+    let all: Vec<_> = [start].into_iter().chain(rest).collect();
+    if let Some(music) = music(source, sample, prefs, &all).await {
+        put(&music, prefs, l, &is_current).await;
+    }
+}
+
+/// Everything that the widget can show. `None` if the list that it starts with did not arrive. The
+/// widget then keeps what it has.
+async fn music(
+    source: &Source,
+    sample: bool,
+    prefs: &Preferences,
+    periods: &[Period],
+) -> Option<Music> {
+    let lists = prefs.widget.lists();
+    let can = source.capabilities();
+    let today = source.today();
+    let wants = |list| lists.contains(&list);
+    let mut music = Music {
+        songs: Vec::new(),
+        artists: Vec::new(),
+        log: None,
         today,
+        genres: can.genres,
         sample,
     };
-    let Some(mut widget) = widget(&music, prefs, l) else {
+    for &period in periods {
+        // The newest saved day that is at least a week old.
+        let days = match can.saved_rankings {
+            true => source.ranking_dates(period),
+            false => Vec::new(),
+        };
+        let before = days.into_iter().rfind(|day| *day <= today.plus(-7));
+        if wants(WidgetList::Songs) {
+            let get = |day| source.top_songs(period, day);
+            music.songs.extend(listed(get, today, before).await);
+        }
+        if wants(WidgetList::Artists) || wants(WidgetList::Genres) {
+            let get = |day| source.top_artists(period, day);
+            music.artists.extend(listed(get, today, before).await);
+        }
+    }
+    if wants(WidgetList::Plays) {
+        music.log = source.plays().await.ok();
+    }
+    let start = periods.first();
+    let arrived = match lists.first()? {
+        WidgetList::Songs => music.songs.first().map(|of| of.now.period) == start.copied(),
+        WidgetList::Artists | WidgetList::Genres => {
+            music.artists.first().map(|of| of.now.period) == start.copied()
+        }
+        WidgetList::Plays => music.log.is_some(),
+    };
+    arrived.then_some(music)
+}
+
+async fn listed<T>(
+    get: impl Fn(Date) -> Pending<Ranking<T>>,
+    today: Date,
+    before: Option<Date>,
+) -> Option<Listed<T>> {
+    let now = get(today).await.ok()?;
+    let earlier = match before {
+        Some(day) => get(day).await.ok(),
+        None => None,
+    };
+    Some(Listed { now, earlier })
+}
+
+async fn put(music: &Music, prefs: &Preferences, l: Language, is_current: &impl Fn() -> bool) {
+    let Some(mut widget) = widget(music, prefs, l) else {
         return;
     };
     let known = platform::widget_pictures();

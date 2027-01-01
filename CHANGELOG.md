@@ -4,6 +4,8 @@ What changed for people who use Analytify, newest first. All versions so far are
 
 ## 1 January 2027
 
+- The widget for the Android home screen has more in it. Lists fill the whole height and can be scrolled, every size says what it shows, and there are charts for your genres and for how much you played each day. Arrows show who climbed or fell.
+- The widget reacts to touches. Its heading leads to the next list and the period to the next one, and a song or artist opens in Spotify. In the settings under Appearance you choose what it shows.
 - The Android app has a widget for the home screen. It shows your top songs of the last 4 weeks, and the larger you make it, the more it shows: from a single cover to a ranking with artists and recently played songs. Add it in the settings under Appearance. It updates when you open Analytify and is emptied when you sign out.
 
 ## 28 December 2026

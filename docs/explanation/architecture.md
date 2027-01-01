@@ -38,7 +38,7 @@ The previous app broke because the same rule lived in several places: in Angular
 
 ## How the home screen widget is drawn
 
-A widget lives on the home screen, where no Rust of ours runs. `crates/widget` therefore decides ahead what every size shows, as a tree of parts such as a heading, a row or a cover. `apps/client/src/widget.rs` fills it from the current source, and `crates/platform` writes it with its pictures to the app's private folder. `Widget.kt` picks the design closest to the size and draws each part with the layout of the same name. A test compares both sides, so a part without a layout fails. A widget for another system would read the same file.
+A widget lives on the home screen, where no Rust of ours runs. `crates/widget` therefore decides ahead what every size shows, as a tree of parts such as a heading, a row or a cover. `apps/client/src/widget.rs` fills it from the current source, and `crates/platform` writes it with its pictures to the app's private folder. The file holds one view for each list and period. A touch on a heading switches between them without the app. `Widget.kt` draws each part with the layout of the same name. From Android 12 on it sends every size of a view, and the home screen picks one. The size that a home screen reports can be far from the real one, so nothing is left out by it. Older systems get the closest design. A test compares both sides, so a part without a layout fails. A widget for another system would read the same file.
 
 ## How data is kept
 
