@@ -72,3 +72,7 @@ panic = "abort"
 
 [profile.dev.package."*"]
 debug = false
+
+# It draws pictures pixel by pixel. Without this, a test that draws many takes minutes on a slow computer.
+[profile.dev.package.analytify-widget]
+opt-level = 2
