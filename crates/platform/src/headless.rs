@@ -109,6 +109,9 @@ pub fn on_return(tell: impl FnMut() + 'static) {
     pretend::listen(tell);
 }
 pub fn leave_app() {}
+pub use pretend::{
+    add_widget, can_add_widget, empty_widget, fill_widget, has_widget, widget_pictures,
+};
 
 pub struct WayBack;
 

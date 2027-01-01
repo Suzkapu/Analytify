@@ -8,6 +8,8 @@ extend-exclude = [
     "crates/sample/src/source.rs",
     "crates/sample/src/catalogue.rs",
     "apps/client/icons/analytify.desktop",
+    # German texts of the widget
+    "apps/client/android/widget/res/values-de/",
     # Texts of others, copied word for word
     "apps/client/public/licences.txt",
     # Reads the German screens

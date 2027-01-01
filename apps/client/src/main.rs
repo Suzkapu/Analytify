@@ -25,6 +25,7 @@ mod session;
 mod shell;
 #[cfg(test)]
 mod tests;
+mod widget;
 
 fn main() {
     #[cfg(feature = "native")]

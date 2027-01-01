@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/*", "tools/*", "crates/core", "crates/storage", "crates/sync", "crates/collect", "crates/legacy", "crates/members", "crates/ui", "crates/platform", "crates/rounds", "crates/sample", "crates/scrobbler", "crates/spotify", "crates/stage", "crates/features/*"]
+members = ["apps/*", "tools/*", "crates/core", "crates/storage", "crates/sync", "crates/collect", "crates/legacy", "crates/members", "crates/ui", "crates/platform", "crates/rounds", "crates/sample", "crates/scrobbler", "crates/spotify", "crates/stage", "crates/widget", "crates/features/*"]
 resolver = "3"
 
 [workspace.package]
@@ -31,6 +31,7 @@ analytify-playlists = { path = "crates/features/playlists" }
 analytify-settings = { path = "crates/features/settings" }
 analytify-social = { path = "crates/features/social" }
 analytify-stats = { path = "crates/features/stats" }
+analytify-widget = { path = "crates/widget" }
 
 # External crates. Every new entry needs approval, see docs/reference/tech-stack.md.
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }

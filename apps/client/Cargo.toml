@@ -25,6 +25,7 @@ analytify-playlists.workspace = true
 analytify-settings.workspace = true
 analytify-social.workspace = true
 analytify-stats.workspace = true
+analytify-widget.workspace = true
 dioxus = { workspace = true, features = ["launch"] }
 serde.workspace = true
 serde_json.workspace = true

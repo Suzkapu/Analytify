@@ -73,6 +73,8 @@ jobs:
           - { package: analytify-social, part: 0/1 }
           - { package: analytify-song-league, part: 0/1 }
           - { package: analytify-stats, part: 0/1 }
+          # The widget on the home screen.
+          - { package: analytify-widget, part: 0/1 }
           # What all pages are made of.
           - { package: analytify-ui, part: 0/3 }
           - { package: analytify-ui, part: 1/3 }

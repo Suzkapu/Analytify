@@ -51,6 +51,7 @@ After a change to the libraries, run `cargo run --package analytify-notices`. It
 | Buttons, dialogs, colours, wordmark, languages | `crates/ui` |
 | Storage, sharing, clipboard, way back from the browser, separate for web, desktop and Android | `crates/platform` |
 | Window, back button, app icon and Android manifest | `apps/client/src/native.rs`, `apps/client/icons`, `apps/client/android` |
+| Home screen widget: sizes and contents, filling it, drawing it on Android | `crates/widget`, `apps/client/src/widget.rs`, `apps/client/android/widget` |
 | Requests to Spotify and its sign-in | `crates/spotify` |
 | Plays from a scrobbler | `crates/scrobbler` |
 | Members, invitation links and sessions of the Song League, rules for friends | `crates/members` |

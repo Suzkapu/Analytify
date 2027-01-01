@@ -76,4 +76,5 @@ never crates/platform/src/desktop.rs Only in installed apps, Checks runs its tes
 never crates/platform/src/graphics.rs Only in the Linux app, Checks runs its tests with the feature native
 never crates/platform/src/native.rs Only in installed apps, Checks runs its tests with the feature native
 never crates/platform/src/returns.rs Only in installed apps, Checks runs its tests with the feature native
+never crates/platform/src/widget.rs Only in installed apps, Checks runs its tests with the feature native
 never crates/storage/src/browser.rs Only in a browser, Chrome runs the same tests as for the other engines

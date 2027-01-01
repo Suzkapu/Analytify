@@ -1,5 +1,8 @@
 # cargo-mutants breaks one rule at a time and expects a test to notice.
 # Pages count as well. They were left out once, and nobody saw that no test used them.
+# A broken rule can make every test do more work, such as drawing a widget nobody asked for. Those
+# tests still fail, but need more than the 20 seconds that cargo-mutants allows on its own.
+minimum_test_timeout = 120
 exclude_re = [
     # Starts other programs. The check "No new line without a test" does nothing else, and without
     # their numbers it names every file as untested.
@@ -16,9 +19,13 @@ exclude_re = [
     # The website's half only exists in a browser, the other one is a script for the window of an app.
     # Chrome opens and closes dialogs with it.
     "ui/src/parts/layers.rs.* (use_close_request|use_return_to_opener)",
+    # Whether a point exactly on an edge belongs to the one side or the other. Nobody can see that.
+    "widget/src/poster.rs.*replace (< with <=|> with >=)",
     # Only exists on Android.
     "ui/src/parts/file.rs.* android::",
     "client/src/server.rs.* (web|native)::<impl Server for Website>",
+    # Loads covers in the installed apps. The tests use a pretend internet.
+    "client/src/widget.rs.* (web|native)::load",
 ]
 exclude_globs = [
     # These only exist in a browser or in an app with a window. The rest of this app is checked.

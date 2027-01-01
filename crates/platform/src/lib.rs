@@ -22,10 +22,11 @@ pub use device::graphics;
 #[cfg(target_arch = "wasm32")]
 pub use device::{CloseRequest, Focus, focused, on_close_request};
 pub use device::{
-    WayBack, clear_all, copy_text, detach, device_language, is_online, keep_app, leave_app,
-    local_moment, millis, now, on_connection_change, on_dark_change, on_return, origin,
-    path_and_query, pause, prefers_dark, random_bytes, read, remove, replace_path, save_file,
-    set_bar_color, set_title, share_link, write,
+    WayBack, add_widget, can_add_widget, clear_all, copy_text, detach, device_language,
+    empty_widget, fill_widget, has_widget, is_online, keep_app, leave_app, local_moment, millis,
+    now, on_connection_change, on_dark_change, on_return, origin, path_and_query, pause,
+    prefers_dark, random_bytes, read, remove, replace_path, save_file, set_bar_color, set_title,
+    share_link, widget_pictures, write,
 };
 
 /// What happened to a link the user wanted to pass on.
