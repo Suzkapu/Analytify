@@ -6,6 +6,7 @@ mod arriving;
 mod copy;
 mod counted;
 mod date;
+mod genres;
 mod music;
 mod ranking;
 mod recall;
@@ -15,6 +16,7 @@ mod source;
 pub use copy::{COPY_STEP, CopyProblem, NewPlaylist, Obstacle, PlaylistCopy};
 pub use counted::{counted_artists, counted_songs};
 pub use date::{Date, Moment};
+pub use genres::{GenreShare, GenreShares, earlier_shares, genre_shares};
 pub use music::{
     Album, Art, Artist, ArtistRef, Coverage, CoverageResult, Owner, Play, PlayLog, PlayTime,
     Playlist, PlaylistSong, Service, Track, UNVERIFIED, is_verified, isrc, matches,

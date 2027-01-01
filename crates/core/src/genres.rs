@@ -1,4 +1,4 @@
-use analytify_core::{Artist, Ranked, Ranking};
+use crate::{Artist, Ranked, Ranking};
 use std::{cmp::Reverse, collections::BTreeMap, rc::Rc};
 
 /// Share of one genre among the top artists. `name: None` collects artists without any genre.
@@ -107,7 +107,7 @@ fn round_to_hundred(shares: &mut [GenreShare]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use analytify_core::{Art, Date, Period};
+    use crate::{Art, Basis, Completeness, Date, Moment, Period, SourceId};
 
     fn ranking(artists: &[(&str, Option<&[&str]>)]) -> Ranking<Artist> {
         let artist = |(id, genres): &(&str, Option<&[&str]>)| Artist {
@@ -119,10 +119,10 @@ mod tests {
         };
         Ranking {
             period: Period::FourWeeks,
-            captured: analytify_core::Moment::new(Date::new(2026, 5, 14), 12, 0),
-            source: analytify_core::SourceId::Sample,
-            completeness: analytify_core::Completeness::Complete,
-            basis: analytify_core::Basis::Reported,
+            captured: Moment::new(Date::new(2026, 5, 14), 12, 0),
+            source: SourceId::Sample,
+            completeness: Completeness::Complete,
+            basis: Basis::Reported,
             entries: artists.iter().map(|a| Rc::new(artist(a))).collect(),
         }
     }

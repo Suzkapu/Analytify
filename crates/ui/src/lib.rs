@@ -4,6 +4,7 @@
 
 mod context;
 mod events;
+mod home_widget;
 mod language;
 mod parts;
 mod preferences;
@@ -14,6 +15,7 @@ pub use context::{
     CopyDraft, CopyReturn, Loaded, Status, Toast, Ui, provide_ui, use_lang, use_load, use_ui,
 };
 pub use events::{Event, events};
+pub use home_widget::{HomeWidget, WidgetList};
 pub use language::Language;
 pub use parts::*;
 pub use preferences::{

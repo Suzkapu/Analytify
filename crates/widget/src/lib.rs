@@ -4,7 +4,9 @@
 //! small part that draws the description. On Android that is `apps/client/android/widget`.
 
 mod design;
+mod parts;
 mod poster;
 
-pub use design::{Design, Frame, Kind, Music, Part, Picture, Widget, fitting, widget};
+pub use design::{Listed, Music, widget};
+pub use parts::{Chart, Design, Frame, Kind, Part, Picture, View, Widget, fitting};
 pub use poster::poster;

@@ -1,8 +1,10 @@
 package dev.dioxus.main
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -16,6 +18,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
@@ -31,14 +34,28 @@ import org.json.JSONObject
 // result in a folder, and this class only draws it.
 class Widget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
-        // The app sends no action when there is something new.
-        if (intent.action == null) redraw(context) else super.onReceive(context, intent)
+        when (intent.action) {
+            // The app sends no action when there is something new.
+            null -> redraw(context)
+            TURN -> {
+                val (id, view) = listOf(intent.data?.host, intent.data?.lastPathSegment)
+                chosen(context).edit().putString(id, view).commit()
+                redraw(context)
+            }
+            else -> super.onReceive(context, intent)
+        }
     }
 
     override fun onUpdate(context: Context, widgets: AppWidgetManager, ids: IntArray) = redraw(context)
 
     override fun onAppWidgetOptionsChanged(context: Context, widgets: AppWidgetManager, id: Int, size: Bundle) =
         redraw(context)
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val edit = chosen(context).edit()
+        for (id in ids) edit.remove(id.toString())
+        edit.apply()
+    }
 
     override fun onDisabled(context: Context) {
         placed(context).delete()
@@ -57,7 +74,7 @@ class Widget : AppWidgetProvider() {
         }
         for (id in ids) {
             val views = try {
-                drawing?.views(size(context, widgets, id))
+                drawing?.views(id, size(context, widgets, id))
             } catch (_: Exception) {
                 null
             }
@@ -85,17 +102,44 @@ class Widget : AppWidgetProvider() {
     private fun placed(context: Context) = File(context.filesDir, "widget-placed")
 }
 
+// Opens a song, an artist or the app. The rows of a list may not do that on their own, Android wants
+// one class of ours for all of them.
+class WidgetLink : Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val link = intent.data
+        val page = Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(if (link?.scheme == "https" && link.host == "open.spotify.com") page else app(this))
+        } catch (_: ActivityNotFoundException) {
+            // A phone without Spotify and without a browser.
+            startActivity(app(this))
+        }
+        finish()
+    }
+}
+
+// What someone chose by touching a widget, by its number.
+private fun chosen(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
+
+private fun app(context: Context) = Intent(context, MainActivity::class.java)
+    .setAction(Intent.ACTION_MAIN)
+    .addCategory(Intent.CATEGORY_LAUNCHER)
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
 private fun opensApp(context: Context, views: RemoteViews) {
-    val app = Intent(context, MainActivity::class.java)
-        .setAction(Intent.ACTION_MAIN)
-        .addCategory(Intent.CATEGORY_LAUNCHER)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val open = PendingIntent.getActivity(context, 0, app, PendingIntent.FLAG_IMMUTABLE)
+    val open = PendingIntent.getActivity(context, 0, app(context), PendingIntent.FLAG_IMMUTABLE)
     views.setOnClickPendingIntent(android.R.id.background, open)
 }
 
-// More sizes at once are refused by Android.
-private const val MOST = 16
+private const val TURN = "turn"
+
+// The height of a row, as in its layout.
+private const val ROW = 42
+
+// The pixels of a picture in a row. Android refuses a widget whose pictures need more than one and a
+// half screens, and there are many of these.
+private const val SMALL = 128
 
 private class Drawing(private val context: Context) {
     private val folder = File(context.filesDir, "widget")
@@ -109,93 +153,168 @@ private class Drawing(private val context: Context) {
     // Larger text needs more room, so it gets the design of a smaller place.
     private val scale = maxOf(1f, context.resources.configuration.fontScale)
 
-    fun views(place: SizeF): RemoteViews {
-        // Those that fit come first, and among them the one closest to the size of the place.
-        val designs = content.getJSONArray("designs").objects()
-            .map { SizeF(it.getInt("width") * scale, it.getInt("height") * scale) to it }
-            .sortedWith(
-                compareBy({ (size, _) -> size.width > place.width || size.height > place.height }, { (size, _) ->
-                    val (wide, high) = Pair(place.width - size.width, place.height - size.height)
-                    wide * wide + high * high
-                }),
-            )
-        // From Android 12 on the home screen itself chooses among up to 16, also while someone resizes.
-        // The smallest one has to be there, because it fits everywhere.
-        if (Build.VERSION.SDK_INT >= 31) {
-            val some = designs.take(MOST - 1) + designs.minBy { (size, _) -> size.width * size.height }
-            return RemoteViews(some.associate { (size, design) -> size to frame(design) })
-        }
-        return frame(designs.first().second)
+    private lateinit var views: List<JSONObject>
+    private var id = 0
+
+    fun views(id: Int, place: SizeF): RemoteViews {
+        this.id = id
+        // A view can be gone, for example because its list was switched off in the settings.
+        views = content.getJSONArray("views").objects()
+        val name = chosen(context).getString("$id", null)?.removePrefix(start())
+        val designs = (views.find { it.getString("name") == name } ?: views.first()).getJSONArray("designs").objects()
+            .associateBy { SizeF(it.getInt("width") * scale, it.getInt("height") * scale) }
+        // From Android 12 on the home screen itself chooses among all of them, up to 16. What it reports
+        // as the size can be far from the real one, so nothing is left out here.
+        if (Build.VERSION.SDK_INT >= 31) return RemoteViews(designs.mapValues { (_, design) -> frame(design, 0) })
+        val (size, design) = designs.entries
+            .filter { (size, _) -> size.width <= place.width && size.height <= place.height }
+            .minByOrNull { (size, _) ->
+                val (wide, high) = Pair(place.width - size.width, place.height - size.height)
+                wide * wide + high * high
+            } ?: designs.entries.first()
+        return frame(design, ((place.height - size.height) / (ROW * scale)).toInt())
     }
 
-    private fun frame(design: JSONObject): RemoteViews {
+    // Another choice in the settings counts more than an earlier touch.
+    private fun start() = views.first().getString("name") + " "
+
+    // `more` rows fit than in the smallest place for this design.
+    private fun frame(design: JSONObject, more: Int): RemoteViews {
+        val parts = design.getJSONArray("parts").objects()
+        val columns = parts.find { it.getString("kind") == "columns" }?.let(::parts)?.map(::parts)
+        val slim = design.getString("frame") == "slim"
         val views = RemoteViews(
             context.packageName,
-            when (design.getString("frame")) {
-                "bare" -> R.layout.widget_bare
-                "slim" -> R.layout.widget_slim
+            when {
+                columns != null && columns[0].any(::isList) -> R.layout.widget_card_columns
+                columns != null -> R.layout.widget_card_split
+                parts.any(::isList) && slim -> R.layout.widget_slim_list
+                parts.any(::isList) -> R.layout.widget_card_list
+                slim -> R.layout.widget_slim
                 else -> R.layout.widget_card
             },
         )
-        // Android can apply this to a widget that is already there.
-        views.removeAllViews(R.id.widget_parts)
         color(views, R.id.widget_surface, "setColorFilter", "surface")
         color(views, R.id.widget_rim, "setColorFilter", "rim")
-        fill(views, design)
         opensApp(context, views)
+        if (columns == null) {
+            fill(views, parts, more, R.id.widget_parts, R.id.widget_list, R.id.widget_still)
+            return views
+        }
+        val heading = parts.filter { it.getString("kind") != "columns" }
+        if (heading.isNotEmpty()) add(views, R.id.widget_parts, heading)
+        fill(views, columns[0], more, R.id.widget_left, R.id.widget_list_left, R.id.widget_still_left)
+        fill(views, columns[1], more, R.id.widget_right, R.id.widget_list, R.id.widget_still)
         return views
     }
 
-    private fun fill(views: RemoteViews, holder: JSONObject) {
-        for (part in holder.optJSONArray("parts")?.objects().orEmpty()) {
-            views.addView(R.id.widget_parts, part(part))
-        }
+    private fun parts(holder: JSONObject) = holder.optJSONArray("parts")?.objects().orEmpty()
+
+    private fun isList(part: JSONObject) = part.getString("kind") == "list"
+
+    private fun add(views: RemoteViews, id: Int, parts: List<JSONObject>) {
+        // Android can apply this to a widget that is already there.
+        views.removeAllViews(id)
+        for (part in parts) views.addView(id, part(part))
     }
 
-    private fun part(part: JSONObject): RemoteViews {
+    // What stands over a list, the list itself and what stands below it. The list has its place in the
+    // layout of the frame: inside an added part it stays empty on home screens that draw in the
+    // background.
+    private fun fill(views: RemoteViews, parts: List<JSONObject>, more: Int, over: Int, list: Int, still: Int) {
+        val at = parts.indexOfFirst(::isList)
+        if (at < 0) return add(views, over, parts)
+        if (at > 0) add(views, over, parts.take(at))
+        if (at < parts.size - 1) add(views, R.id.widget_below, parts.drop(at + 1))
+        val rows = parts(parts[at])
+        // Older systems can't scroll one without a service that runs all the time. They get what fits.
+        if (Build.VERSION.SDK_INT < 31) {
+            views.setViewVisibility(list, View.GONE)
+            views.setViewVisibility(still, View.VISIBLE)
+            return add(views, still, rows.take(parts[at].getInt("fits") + more))
+        }
+        val items = RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1)
+        rows.forEachIndexed { place, row -> items.addItem(place.toLong(), part(row, listed = true)) }
+        views.setRemoteAdapter(list, items.build())
+        // Each row adds its own address, and only to this class of ours.
+        val link = Intent(context, WidgetLink::class.java)
+        val open = PendingIntent.getActivity(context, 1, link, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        views.setPendingIntentTemplate(list, open)
+    }
+
+    private fun part(part: JSONObject, listed: Boolean = false): RemoteViews {
         val kind = part.getString("kind")
         val views = RemoteViews(
             context.packageName,
             when (kind) {
                 "cover" -> R.layout.widget_cover
                 "stacked" -> R.layout.widget_stacked
+                "caption" -> R.layout.widget_caption
                 "line" -> R.layout.widget_line
                 "line_wide" -> R.layout.widget_line_wide
                 "shelf" -> R.layout.widget_shelf
                 "poster" -> R.layout.widget_poster
+                "poster_top" -> R.layout.widget_poster_top
                 "mosaic" -> R.layout.widget_mosaic
                 "heading" -> R.layout.widget_heading
                 "subheading" -> R.layout.widget_subheading
                 "hero" -> R.layout.widget_hero
                 "row" -> R.layout.widget_row
                 "row_text" -> R.layout.widget_row_text
-                "recent" -> R.layout.widget_recent
-                "artists" -> R.layout.widget_artists
-                "artist" -> R.layout.widget_artist
-                "artist_row" -> R.layout.widget_artist_row
-                "columns" -> R.layout.widget_columns
-                "column" -> R.layout.widget_column
+                "tiles" -> R.layout.widget_tiles
+                "tile" -> R.layout.widget_tile
+                "day" -> R.layout.widget_day
                 else -> throw IllegalArgumentException(kind)
             },
         )
-        views.removeAllViews(R.id.widget_parts)
         text(views, part, "title", R.id.widget_title, "text")
         text(views, part, "detail", R.id.widget_detail, "quiet")
-        text(views, part, "label", R.id.widget_label, if (kind == "recent") "quiet" else "accent")
+        text(views, part, "label", R.id.widget_label, if (kind in listOf("line", "line_wide")) "accent" else "quiet")
         text(views, part, "rank", R.id.widget_rank, if (kind == "hero") "bright" else "accent")
         color(views, R.id.widget_logo, "setColorFilter", "accent")
         if (kind == "heading") {
-            views.setViewVisibility(R.id.widget_logo, if (part.has("detail")) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_logo, if (part.optBoolean("logo")) View.VISIBLE else View.GONE)
         }
-        if (kind == "line") views.setInt(R.id.widget_title, "setMaxLines", if (scale > 1.1f) 1 else 2)
+        turns(views, part, "turn", R.id.widget_title, "title", R.string.widget_turn)
+        turns(views, part, "span", R.id.widget_detail, "detail", R.string.widget_span)
+        opens(views, part, kind, listed)
         color(views, R.id.widget_tint, "setColorFilter", "tint")
-        picture(kind, part)?.let { views.setImageViewBitmap(R.id.widget_picture, it) }
+        val chart = part.optJSONObject("chart")
+        (chart?.let(::chart) ?: picture(kind, part))?.let { views.setImageViewBitmap(R.id.widget_picture, it) }
+        // A list reuses its rows, so a cover has to take the colour of a graphic away again.
+        if (chart != null) {
+            color(views, R.id.widget_picture, "setColorFilter", if (kind == "hero") "bright" else "accent")
+        } else {
+            views.setInt(R.id.widget_picture, "setColorFilter", Color.TRANSPARENT)
+        }
         // Only a picture without a visible title says what it shows.
         if (kind in listOf("cover", "stacked", "shelf")) {
             views.setContentDescription(R.id.widget_picture, part.optString("title"))
         }
-        fill(views, part)
+        if (part.has("parts")) add(views, R.id.widget_parts, parts(part))
         return views
+    }
+
+    // A touch on a heading shows the next list or period, without the app.
+    private fun turns(views: RemoteViews, part: JSONObject, way: String, id: Int, name: String, hint: Int) {
+        if (!part.has(way)) return
+        val text = part.getString(name)
+        views.setTextViewText(id, "$text ›")
+        views.setContentDescription(id, "$text, ${context.getString(hint)}")
+        val to = Uri.Builder().scheme("widget").authority("${this.id}").appendPath(start() + part.getString(way)).build()
+        val turn = Intent(context, Widget::class.java).setAction(TURN).setData(to)
+        views.setOnClickPendingIntent(id, PendingIntent.getBroadcast(context, 0, turn, PendingIntent.FLAG_IMMUTABLE))
+    }
+
+    private fun opens(views: RemoteViews, part: JSONObject, kind: String, listed: Boolean) {
+        val link = if (part.has("link")) Uri.parse(part.getString("link")) else null
+        if (listed) {
+            val id = if (kind == "stacked") R.id.widget_picture else R.id.widget_open
+            return views.setOnClickFillInIntent(id, Intent().setData(link))
+        }
+        if (link == null) return
+        val open = Intent(context, WidgetLink::class.java).setData(link)
+        views.setOnClickPendingIntent(R.id.widget_open, PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
     }
 
     private fun text(views: RemoteViews, part: JSONObject, name: String, id: Int, role: String) {
@@ -217,12 +336,41 @@ private class Drawing(private val context: Context) {
         val names = (0 until places.length()).map { files.getString(places.getInt(it)) }
         return when (kind) {
             "mosaic" -> drawn.getOrPut(names.toString()) { mosaic(names) }
-            "poster" -> cover(names[0], 400, 0.06f)
-            "cover" -> cover(names[0], 240, 0.14f)
-            "artist", "artist_row" -> cover(names[0], 160, 0.5f)
-            else -> cover(names[0], 160, 0.16f)
+            "poster", "poster_top" -> cover(names[0], 400, if (part.optBoolean("round")) 0.5f else 0.06f)
+            "cover" -> cover(names[0], 240, if (part.optBoolean("round")) 0.5f else 0.14f)
+            else -> cover(names[0], SMALL, if (part.optBoolean("round")) 0.5f else 0.16f)
         }
     }
+
+    // White, because the colour follows light and dark on its own.
+    private fun chart(chart: JSONObject): Bitmap = drawn.getOrPut(chart.toString()) {
+        val size = if (chart.has("donut")) 240 else SMALL
+        square(size) { canvas ->
+            canvas.scale(size / 240f, size / 240f)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            if (chart.has("bar")) {
+                // Even an empty day leaves a line to stand on.
+                val high = maxOf(10f, 240f * chart.getDouble("bar").toFloat())
+                canvas.drawRoundRect(RectF(60f, 240f - high, 180f, 240f), 24f, 24f, paint)
+                return@square
+            }
+            val parts = chart.optJSONArray("donut")?.let { all -> (0 until all.length()).map { all.getDouble(it) } }
+                ?: listOf(chart.getDouble("ring"))
+            val ring = RectF(24f, 24f, 216f, 216f)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 44f
+            paint.alpha = 45
+            canvas.drawArc(ring, 0f, 360f, false, paint)
+            var from = -90f
+            parts.forEachIndexed { at, part ->
+                val wide = 360f * part.toFloat()
+                paint.alpha = listOf(255, 190, 140, 105, 80)[minOf(at, 4)]
+                // A small gap between two parts.
+                canvas.drawArc(ring, from, maxOf(1f, wide - if (parts.size > 1) 3f else 0f), false, paint)
+                from += wide
+            }
+        }
+    }!!
 
     // A square with round corners.
     private fun cover(name: String, size: Int, corner: Float): Bitmap? = drawn.getOrPut("$name $size $corner") {

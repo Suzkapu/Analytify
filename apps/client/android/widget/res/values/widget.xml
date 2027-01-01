@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="widget_description">Your top songs, with more room also artists and recently played songs</string>
-    <string name="widget_empty">Open Analytify to see your top songs here</string>
+    <string name="widget_description">Your top songs, artists and genres, and what you played last</string>
+    <string name="widget_empty">Open Analytify to see your music here</string>
+    <string name="widget_turn">touch for the next list</string>
+    <string name="widget_span">touch for the next period</string>
     <dimen name="widget_corner">24dp</dimen>
 
     <style name="WidgetTitle">
