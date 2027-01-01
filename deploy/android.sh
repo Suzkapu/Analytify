@@ -10,6 +10,9 @@ bash deploy/when-refused.sh dx build --android --release --package analytify-cli
 
 project=$(find target/dx/analytify-client/release/android -maxdepth 2 -name gradlew -printf '%h\n' | head -1)
 cp -r apps/client/android/res/. "$project/app/src/main/res/"
+# The widget only joins the package that is published, see the manifest there.
+mkdir -p "$project/app/src/release"
+cp -r apps/client/android/widget/. "$project/app/src/release/"
 sed -i "s/versionCode = 1$/versionCode = ${VERSION##*.}/" "$project/app/build.gradle.kts"
 grep -E 'version(Code|Name)' "$project/app/build.gradle.kts"
 (cd "$project" && chmod +x gradlew && bash "$OLDPWD/deploy/when-refused.sh" ./gradlew --no-daemon assembleRelease)

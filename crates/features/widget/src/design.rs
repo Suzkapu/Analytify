@@ -200,11 +200,12 @@ impl Widget {
     }
 }
 
-/// The design that a system takes for a place: the largest one that fits. If none does, the smallest.
+/// The design that Android takes for a place: of those that fit the one closest to its size. If none
+/// does, the smallest.
 pub fn fitting(designs: &[Design], width: u32, height: u32) -> &Design {
     let fits = |d: &&Design| d.width <= width && d.height <= height;
-    let area = |d: &&Design| d.width * d.height;
-    let found = designs.iter().filter(fits).max_by_key(area);
+    let distance = |d: &&Design| (width - d.width).pow(2) + (height - d.height).pow(2);
+    let found = designs.iter().filter(fits).min_by_key(distance);
     found.unwrap_or(&designs[0])
 }
 

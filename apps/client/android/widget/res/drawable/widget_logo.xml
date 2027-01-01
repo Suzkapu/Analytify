@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/assets/brand/symbol.svg without room around it -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="16000" android:viewportHeight="16000">
+  <group android:translateX="0" android:translateY="16000" android:scaleY="-1">
+    <path android:fillColor="#1ED760" android:pathData="@string/symbol_line" />
+    <path android:fillColor="#1ED760" android:pathData="@string/symbol_rest" />
+  </group>
+</vector>
