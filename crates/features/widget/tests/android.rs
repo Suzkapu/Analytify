@@ -50,6 +50,7 @@ fn every_layout_has_places_for_what_it_gets() {
             Kind::Recent => &["picture", "title", "detail", "label"],
             Kind::Artists | Kind::Columns | Kind::Column => &["parts"],
             Kind::Artist => &["picture", "title"],
+            Kind::ArtistRow => &["picture", "title", "rank"],
         }
     };
     for kind in Kind::ALL {
@@ -103,4 +104,18 @@ fn the_package_contains_the_widget() {
     // The app calls the class by this name.
     assert!(manifest.contains("dev.dioxus.main.Widget\""));
     assert!(read("../../../crates/platform/src/android.rs").contains("\"dev.dioxus.main.Widget\""));
+}
+
+/// The list of widgets shows this picture. An empty or tiny one would look like a broken widget.
+#[test]
+fn the_list_of_widgets_shows_a_real_picture() {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let picture = folder.join("../../../apps/client/android/widget/res/drawable/widget_preview.png");
+    let picture = fs::read(picture).unwrap();
+    let number = |at: usize| u32::from_be_bytes(picture[at..at + 4].try_into().unwrap());
+    assert!(picture.starts_with(b"\x89PNG"));
+    let (width, height) = (number(16), number(20));
+    assert!(width >= 500 && height >= 300, "{width}x{height}");
+    assert!((5_000..60_000).contains(&picture.len()), "{}", picture.len());
+    assert!(read("widget/res/xml/widget.xml").contains("@drawable/widget_preview"));
 }

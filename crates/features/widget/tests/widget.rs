@@ -106,11 +106,17 @@ fn every_size_has_a_look_of_its_own() {
         (2, 2),
         (3, 2),
         (4, 2),
+        (5, 2),
         (2, 3),
         (3, 3),
         (4, 3),
         (5, 3),
+        (2, 4),
+        (3, 4),
         (4, 4),
+        (2, 5),
+        (3, 5),
+        (4, 5),
         (5, 5),
     ];
     for cells in sizes {
@@ -141,7 +147,7 @@ fn nothing_is_ever_wider_or_higher_than_its_place() {
 /// The least height of what stands below each other, with some room around.
 fn needs(parts: &[Part]) -> u32 {
     let least = |part: &Part| match part.kind {
-        Kind::Row | Kind::Recent | Kind::Stacked => 34,
+        Kind::Row | Kind::ArtistRow | Kind::Recent | Kind::Stacked => 34,
         Kind::RowText => 30,
         Kind::Hero => 62,
         Kind::Heading | Kind::Subheading => 18,
@@ -181,11 +187,6 @@ fn more_room_never_shows_fewer_songs() {
 fn a_place_below_every_size_still_shows_the_cover() {
     let widget = draw(&full());
     assert_eq!(at(&widget, 1, 1).frame, Frame::Bare);
-}
-
-#[test]
-fn android_takes_no_more_than_sixteen_sizes() {
-    assert!(draw(&full()).designs.len() <= 16);
 }
 
 #[test]
@@ -368,7 +369,8 @@ fn it_wears_the_colours_of_the_app() {
     assert_eq!(fixed["dark"], fixed["light"]);
     assert_eq!(fixed["dark"]["surface"], theme.surface.css());
     assert_eq!(fixed["dark"]["accent"], theme.accent.css());
-    assert_eq!(fixed["dark"]["tint"], theme.tint.css());
+    assert_eq!(fixed["dark"]["tint"], theme.choice.css());
+    assert_eq!(fixed["dark"]["bright"], theme.bright.css());
     prefs.follow_system = true;
     prefs.day_background = Background::Light;
     let both = colors(&prefs);
@@ -388,4 +390,23 @@ fn the_text_for_android_leaves_out_what_is_empty() {
     assert_eq!(bare["parts"][0]["pictures"][0], 0);
     let file = json["pictures"][0].as_str().unwrap();
     assert!(!file.is_empty());
+}
+
+/// The first place stands on its own colour, so its texts need contrast there too.
+#[test]
+fn the_first_place_is_readable_in_every_colour() {
+    for palette in Palette::ALL {
+        for background in Background::ALL {
+            let theme = Theme::new(palette, background);
+            let colors = [
+                (theme.text, theme.choice),
+                (theme.quiet, theme.choice),
+                (theme.bright, theme.choice),
+            ];
+            for (text, surface) in colors {
+                let contrast = text.contrast(surface);
+                assert!(contrast >= 4.5, "{palette:?} {background:?}: {contrast}");
+            }
+        }
+    }
 }

@@ -2,6 +2,10 @@
 
 What changed for people who use Analytify, newest first. All versions so far are previews. The files are under [Releases](https://github.com/Suzkapu/Analytify/releases).
 
+## 1 January 2027
+
+- The Android app has a widget for the home screen. It shows your top songs of the last 4 weeks, and the larger you make it, the more it shows: from a single cover to a ranking with artists and recently played songs. Add it in the settings under Appearance. It updates when you open Analytify and is emptied when you sign out.
+
 ## 28 December 2026
 
 - The buttons of the bottom bar have their own place in the settings, called Navigation. They are no longer at the end of Appearance or in the menu.

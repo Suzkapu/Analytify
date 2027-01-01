@@ -57,16 +57,29 @@ class Widget : AppWidgetProvider() {
         }
         for (id in ids) {
             val views = try {
-                drawing?.views(widgets.getAppWidgetOptions(id))
+                drawing?.views(size(context, widgets, id))
             } catch (_: Exception) {
                 null
             }
-            widgets.updateAppWidget(id, views ?: empty(context))
+            widgets.updateAppWidget(id, views ?: empty(context, size(context, widgets, id)))
         }
     }
 
-    private fun empty(context: Context) =
-        RemoteViews(context.packageName, R.layout.widget_empty).also { opensApp(context, it) }
+    private fun empty(context: Context, place: SizeF): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_empty)
+        // One column has no room for a sentence. A screen reader still gets it from the logo.
+        views.setViewVisibility(R.id.widget_title, if (place.width < 100) View.GONE else View.VISIBLE)
+        opensApp(context, views)
+        return views
+    }
+
+    private fun size(context: Context, widgets: AppWidgetManager, id: Int): SizeF {
+        val place = widgets.getAppWidgetOptions(id)
+        val upright = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val width = if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+        val height = if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+        return SizeF(place.getInt(width).toFloat(), place.getInt(height).toFloat())
+    }
 
     // Tells the app that its lists are wanted here.
     private fun placed(context: Context) = File(context.filesDir, "widget-placed")
@@ -81,6 +94,9 @@ private fun opensApp(context: Context, views: RemoteViews) {
     views.setOnClickPendingIntent(android.R.id.background, open)
 }
 
+// More sizes at once are refused by Android.
+private const val MOST = 16
+
 private class Drawing(private val context: Context) {
     private val folder = File(context.filesDir, "widget")
     private val content = JSONObject(File(folder, "widget.json").readText())
@@ -93,24 +109,23 @@ private class Drawing(private val context: Context) {
     // Larger text needs more room, so it gets the design of a smaller place.
     private val scale = maxOf(1f, context.resources.configuration.fontScale)
 
-    fun views(place: Bundle): RemoteViews {
-        val designs = content.getJSONArray("designs").objects().associateBy {
-            SizeF(it.getInt("width") * scale, it.getInt("height") * scale)
+    fun views(place: SizeF): RemoteViews {
+        // Those that fit come first, and among them the one closest to the size of the place.
+        val designs = content.getJSONArray("designs").objects()
+            .map { SizeF(it.getInt("width") * scale, it.getInt("height") * scale) to it }
+            .sortedWith(
+                compareBy({ (size, _) -> size.width > place.width || size.height > place.height }, { (size, _) ->
+                    val (wide, high) = Pair(place.width - size.width, place.height - size.height)
+                    wide * wide + high * high
+                }),
+            )
+        // From Android 12 on the home screen itself chooses among up to 16, also while someone resizes.
+        // The smallest one has to be there, because it fits everywhere.
+        if (Build.VERSION.SDK_INT >= 31) {
+            val some = designs.take(MOST - 1) + designs.minBy { (size, _) -> size.width * size.height }
+            return RemoteViews(some.associate { (size, design) -> size to frame(design) })
         }
-        // From Android 12 on the home screen itself takes the best one, also while someone resizes.
-        if (Build.VERSION.SDK_INT >= 31) return RemoteViews(designs.mapValues { frame(it.value) })
-        val upright = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-        val width = place.getInt(
-            if (upright) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
-        )
-        val height = place.getInt(
-            if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-        )
-        val best = designs.filterKeys { it.width <= width && it.height <= height }.minByOrNull { (size, _) ->
-            val (wide, high) = Pair(width - size.width, height - size.height)
-            wide * wide + high * high
-        }
-        return frame(best?.value ?: designs.values.first())
+        return frame(designs.first().second)
     }
 
     private fun frame(design: JSONObject): RemoteViews {
@@ -157,6 +172,7 @@ private class Drawing(private val context: Context) {
                 "recent" -> R.layout.widget_recent
                 "artists" -> R.layout.widget_artists
                 "artist" -> R.layout.widget_artist
+                "artist_row" -> R.layout.widget_artist_row
                 "columns" -> R.layout.widget_columns
                 "column" -> R.layout.widget_column
                 else -> throw IllegalArgumentException(kind)
@@ -166,8 +182,12 @@ private class Drawing(private val context: Context) {
         text(views, part, "title", R.id.widget_title, "text")
         text(views, part, "detail", R.id.widget_detail, "quiet")
         text(views, part, "label", R.id.widget_label, if (kind == "recent") "quiet" else "accent")
-        text(views, part, "rank", R.id.widget_rank, "accent")
+        text(views, part, "rank", R.id.widget_rank, if (kind == "hero") "bright" else "accent")
         color(views, R.id.widget_logo, "setColorFilter", "accent")
+        if (kind == "heading") {
+            views.setViewVisibility(R.id.widget_logo, if (part.has("detail")) View.VISIBLE else View.GONE)
+        }
+        if (kind == "line") views.setInt(R.id.widget_title, "setMaxLines", if (scale > 1.1f) 1 else 2)
         color(views, R.id.widget_tint, "setColorFilter", "tint")
         picture(kind, part)?.let { views.setImageViewBitmap(R.id.widget_picture, it) }
         // Only a picture without a visible title says what it shows.
@@ -180,6 +200,7 @@ private class Drawing(private val context: Context) {
 
     private fun text(views: RemoteViews, part: JSONObject, name: String, id: Int, role: String) {
         if (!part.has(name)) return views.setViewVisibility(id, View.GONE)
+        views.setViewVisibility(id, View.VISIBLE)
         views.setTextViewText(id, part.getString(name))
         color(views, id, "setTextColor", role)
     }
@@ -198,7 +219,7 @@ private class Drawing(private val context: Context) {
             "mosaic" -> drawn.getOrPut(names.toString()) { mosaic(names) }
             "poster" -> cover(names[0], 400, 0.06f)
             "cover" -> cover(names[0], 240, 0.14f)
-            "artist" -> cover(names[0], 160, 0.5f)
+            "artist", "artist_row" -> cover(names[0], 160, 0.5f)
             else -> cover(names[0], 160, 0.16f)
         }
     }

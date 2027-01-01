@@ -44,6 +44,7 @@ pub enum Kind {
     Poster,
     /// The first picture twice as large as five others around it.
     Mosaic,
+    /// Carries the logo if it has a detail.
     Heading,
     Subheading,
     /// The first place, on a coloured surface.
@@ -55,13 +56,15 @@ pub enum Kind {
     /// Artists beside each other.
     Artists,
     Artist,
+    /// An artist below others.
+    ArtistRow,
     /// Columns beside each other.
     Columns,
     Column,
 }
 
 impl Kind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Cover,
         Self::Stacked,
         Self::Line,
@@ -77,6 +80,7 @@ impl Kind {
         Self::Recent,
         Self::Artists,
         Self::Artist,
+        Self::ArtistRow,
         Self::Columns,
         Self::Column,
     ];
@@ -162,7 +166,9 @@ struct Colors {
     text: String,
     quiet: String,
     accent: String,
+    /// Below the first place, and the accent that is readable there.
     tint: String,
+    bright: String,
 }
 
 impl Colors {
@@ -174,7 +180,8 @@ impl Colors {
             text: theme.text.css(),
             quiet: theme.quiet.css(),
             accent: theme.accent.css(),
-            tint: theme.tint.css(),
+            tint: theme.choice.css(),
+            bright: theme.bright.css(),
         }
     }
 }
@@ -288,7 +295,7 @@ impl Builder<'_> {
         let artists = self.music.artists.iter().take(count).enumerate();
         artists
             .map(|(index, artist)| Part {
-                rank: (kind == Kind::Row).then_some(index + 1),
+                rank: (kind == Kind::ArtistRow).then_some(index + 1),
                 pictures: self.picture(&artist.art),
                 ..Part::titled(kind, &artist.name)
             })
@@ -366,6 +373,15 @@ impl Builder<'_> {
         plays
     }
 
+    /// Whatever is missing leaves its room to more songs.
+    fn everything(&mut self, artists: usize) -> Vec<Part> {
+        let whole = !self.music.artists.is_empty() && !self.music.plays.is_empty();
+        let mut parts = self.ranking(if whole { 5 } else { 7 });
+        parts.extend(self.artists_beside(artists));
+        parts.extend(self.last_played(2));
+        parts
+    }
+
     /// The heading, the first place and the songs up to this one.
     fn ranking(&mut self, to: usize) -> Vec<Part> {
         let mut parts = vec![self.heading()];
@@ -378,14 +394,14 @@ impl Builder<'_> {
         let mut songs = vec![self.heading()];
         songs.extend(self.songs(Kind::Row, 1, 5));
         let title = self.l.t("Top-Artists", "Top artists");
-        let mut artists = vec![Part::titled(Kind::Subheading, title)];
-        artists.extend(self.artists(Kind::Row, 5));
+        let mut artists = vec![Part::titled(Kind::Heading, title)];
+        artists.extend(self.artists(Kind::ArtistRow, 5));
         columns(songs, artists)
     }
 
-    fn poster_beside_songs(&mut self) -> Vec<Part> {
+    fn poster_beside_songs(&mut self, kind: Kind) -> Vec<Part> {
         let poster = self.songs(Kind::Poster, 1, 1);
-        let songs = self.songs(Kind::Row, 2, 4);
+        let songs = self.songs(kind, 2, 4);
         if songs.is_empty() {
             return poster;
         }
@@ -427,32 +443,30 @@ pub fn widget(music: &Music, prefs: &Preferences, l: Language) -> Option<Widget>
     shelf.parts = b.covers(Kind::Shelf, 2, 3);
     add(300, 40, Frame::Card, vec![shelf]);
     add(110, 150, Frame::Card, b.songs(Kind::Poster, 1, 1));
-    let mut poster = b.songs(Kind::Poster, 1, 1);
-    poster.extend(b.songs(Kind::RowText, 2, 3));
-    add(110, 250, Frame::Card, poster);
+    for (height, last) in [(250, 3), (350, 5), (450, 7)] {
+        let mut poster = b.songs(Kind::Poster, 1, 1);
+        poster.extend(b.songs(Kind::RowText, 2, last));
+        add(110, height, Frame::Card, poster);
+    }
     let mut top = vec![b.heading()];
     top.extend(b.songs(Kind::Row, 1, 3));
     add(190, 165, Frame::Card, top);
-    add(260, 165, Frame::Card, b.poster_beside_songs());
-    let mut mosaic = vec![b.mosaic()];
-    mosaic.extend(b.songs(Kind::RowText, 1, 1));
-    add(190, 250, Frame::Card, mosaic);
-    let mut mosaic = vec![b.mosaic()];
-    mosaic.extend(b.songs(Kind::RowText, 1, 4));
-    add(190, 370, Frame::Card, mosaic);
+    add(260, 165, Frame::Card, b.poster_beside_songs(Kind::RowText));
+    add(330, 165, Frame::Card, b.poster_beside_songs(Kind::Row));
+    for (height, last) in [(250, 1), (370, 4), (460, 7)] {
+        let mut mosaic = vec![b.mosaic()];
+        mosaic.extend(b.songs(Kind::RowText, 1, last));
+        add(190, height, Frame::Card, mosaic);
+    }
     add(260, 250, Frame::Card, b.ranking(4));
     if !music.artists.is_empty() {
         add(330, 250, Frame::Card, b.songs_and_artists());
     }
-    // Whatever is missing leaves its room to more songs.
     let mut big = b.ranking(if music.artists.is_empty() { 7 } else { 5 });
     big.extend(b.artists_beside(4));
     add(260, 375, Frame::Card, big);
-    let whole = !music.artists.is_empty() && !music.plays.is_empty();
-    let mut everything = b.ranking(if whole { 5 } else { 7 });
-    everything.extend(b.artists_beside(5));
-    everything.extend(b.last_played(2));
-    add(330, 475, Frame::Card, everything);
+    add(260, 475, Frame::Card, b.everything(4));
+    add(330, 475, Frame::Card, b.everything(5));
 
     Some(Widget {
         light: Colors::new(prefs, false),

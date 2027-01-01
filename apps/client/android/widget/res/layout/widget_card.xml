@@ -3,17 +3,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <ImageView
-        android:id="@+id/widget_surface"
+        android:id="@+id/widget_rim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
         android:src="@drawable/widget_surface" />
     <ImageView
-        android:id="@+id/widget_rim"
+        android:id="@+id/widget_surface"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_margin="1dp"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_rim" />
+        android:src="@drawable/widget_surface" />
     <LinearLayout
         android:id="@+id/widget_parts"
         android:layout_width="match_parent"

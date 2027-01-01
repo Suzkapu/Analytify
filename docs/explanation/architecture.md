@@ -35,6 +35,10 @@ The previous app broke because the same rule lived in several places: in Angular
 
 `RecentSource` in `crates/core` repeats what the source answered last. A screen shows that at once, while the source is asked only for what is new. Liked songs are read up to the first known one. A playlist is read again only if its `snapshot_id` changed, and only from its end if songs were added there. After a week a list is read as a whole again. `apps/client/src/cache.rs` keeps these answers on the device under `analytify-answers` or in `answers.log`. A new answer replaces the old one, so no history grows there. Signing out deletes everything.
 
+## How the home screen widget is drawn
+
+A widget lives on the home screen, where no Rust of ours runs. `crates/features/widget` therefore decides ahead what every size shows, as a tree of parts such as a heading, a row or a cover. `apps/client/src/widget.rs` fills it from the current source, and `crates/platform` writes it with its pictures to the app's private folder. `Widget.kt` picks the design closest to the size and draws each part with the layout of the same name. A test compares both sides, so a part without a layout fails. A widget for another system would read the same file.
+
 ## How data is kept
 
 A source such as Spotify only knows the current rankings and the last 50 plays. `KeptSource` in `crates/collect` wraps a source, saves what its rules allow and answers for earlier days. `KeptSource::start` asks the source whose data it is. Without a permanent ID nothing is saved. Screens use it like any other source. The app starts it in `apps/client/src/saving.rs`. Without permission to save, no file or database is created there. Settings gets export, import and deletion as functions and does not know how records are kept.

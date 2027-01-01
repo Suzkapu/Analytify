@@ -9,18 +9,20 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="8dp">
+        android:padding="6dp">
         <ImageView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:contentDescription="@string/app_name"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@string/widget_empty"
             android:src="@drawable/widget_logo" />
         <TextView
+            android:id="@+id/widget_title"
             style="@style/WidgetTitle"
             android:gravity="center"
             android:layout_marginTop="4dp"
             android:maxLines="3"
             android:text="@string/widget_empty"
-            android:textColor="#fafafa" />
+            android:textColor="#fafafa"
+            android:textSize="12sp" />
     </LinearLayout>
 </FrameLayout>

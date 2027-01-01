@@ -177,6 +177,50 @@ place_of() {
   adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F "$1" | grep -oE '\[[0-9-]+,[0-9-]+\]\[[0-9-]+,[0-9-]+\]' \
     | tail -1 | tr -c '0-9\n-' ' ' | awk '{ print int(($2 + $4) / 2); found = 1 } END { if (!found) print 0 }' || true
 }
+# How far a widget of ours reaches: left, top, right, bottom.
+widget_edges() {
+  adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true
+  adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F 'resource-id="android:id/background"' \
+    | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 | tr -c '0-9\n' ' ' || true
+}
+# The app asks Android for the widget, the home screen draws it, and it shows more once it is larger.
+home_screen_has_a_widget() {
+  local left top right bottom
+  adb shell input tap $(find_text "More")
+  adb shell input tap $(find_text 'text="Settings"')
+  adb shell input tap $(find_text 'text="Appearance"')
+  for _ in $(seq 8); do
+    top=$(place_of 'text="Add to home screen"')
+    if [ "$top" -gt 300 ] && [ "$top" -lt 2000 ]; then break; fi
+    adb shell input swipe 540 1500 540 900 800
+    sleep 1
+  done
+  picture widget-settings
+  adb shell input tap $(find_text 'text="Add to home screen"')
+  # The question of Android has a button with the same words as ours.
+  find_text 'text="Cancel"'
+  picture widget-question
+  adb shell input tap $(find_text 'text="Add to home screen"')
+  sleep 8 # The app fills the widget after a short pause.
+  adb shell input keyevent HOME
+  sleep 2
+  if [ -z "$(widget_edges)" ]; then adb shell input swipe 900 1000 100 1000 200; fi
+  find_text 'text="Aurora, Slowly"'
+  picture widget
+  read -r left top right bottom <<< "$(widget_edges)"
+  adb shell input swipe $(((left + right) / 2)) $(((top + bottom) / 2)) $(((left + right) / 2)) $(((top + bottom) / 2)) 1000
+  sleep 1
+  picture widget-held
+  adb shell input swipe $(((left + right) / 2)) "$bottom" $(((left + right) / 2)) $((bottom + 700)) 1500
+  sleep 2
+  picture widget-larger
+  find_text 'text="Top artists"'
+  adb shell input keyevent HOME
+  # A touch opens the app.
+  adb shell input tap $(find_text 'text="Aurora, Slowly"')
+  sleep 2
+  adb shell dumpsys activity activities | grep ResumedActivity | grep -q "$app"
+}
 report() {
   picture last
   echo "Texts on the screen:"
@@ -338,6 +382,11 @@ for bars in threebutton gestural; do
 done
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
 sleep 4
+find_text "Aurora, Slowly"
+
+home_screen_has_a_widget
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/dev.dioxus.main.MainActivity"
 find_text "Aurora, Slowly"
 
 # The search is another kind of field. It only offers to clear a text that has arrived in the app.
