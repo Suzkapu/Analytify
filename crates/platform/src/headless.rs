@@ -38,8 +38,8 @@ pub fn save_file(name: &str, text: &str) -> FileSaved {
         Err(StorageBlocked) => FileSaved::Failed,
     }
 }
-pub async fn share_link(_: &str, _: &str) -> Handover {
-    Handover::Failed
+pub async fn share_link(title: &str, link: &str) -> Handover {
+    pretend::share(title, link)
 }
 pub fn now() -> Moment {
     Moment::new(Date::new(2026, 5, 14), 12, 0)
@@ -89,7 +89,9 @@ pub fn path_and_query() -> (String, String) {
     (path.into(), query.into())
 }
 pub fn replace_path(_: &str) {}
-pub fn set_title(_: &str) {}
+pub fn set_title(title: &str) {
+    pretend::name_tab(title);
+}
 pub fn set_bar_color(_: &str) {}
 pub fn device_language() -> String {
     "en".into()
@@ -100,13 +102,16 @@ pub fn prefers_dark() -> bool {
 pub fn on_dark_change(_: impl FnMut(bool) + 'static) {}
 pub fn keep_app() {}
 pub fn is_online() -> bool {
-    true
+    pretend::is_connected()
 }
 pub fn on_connection_change(_: impl FnMut(bool) + 'static) {}
 pub fn on_return(tell: impl FnMut() + 'static) {
     pretend::listen(tell);
 }
 pub fn leave_app() {}
+pub use pretend::{
+    add_widget, can_add_widget, empty_widget, fill_widget, has_widget, widget_pictures,
+};
 
 pub struct WayBack;
 

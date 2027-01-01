@@ -53,7 +53,8 @@ impl Chance {
         let mut n = self.0;
         n = (n ^ (n >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         n = (n ^ (n >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        ((n ^ (n >> 31)) >> 40) as f32 / (1u64 << 24) as f32
+        // Its last step only changes digits that are cut off here.
+        (n >> 40) as f32 / (1u64 << 24) as f32
     }
 }
 
@@ -86,9 +87,10 @@ impl Layer {
         for cell in 0..columns * ROWS {
             let (column, row) = (cell / ROWS, cell % ROWS);
             // Steps of the golden ratio spread the sizes, so large dots don't meet in one place.
-            let share = (first + cell as f32 * 0.618_034).fract();
-            // Only the column before and this one are near enough to matter.
-            let near = &dots[cell.saturating_sub(2 * ROWS)..];
+            let share = (cell as f32).mul_add(0.618_034, first).fract();
+            // Only the cells next to this one are near enough to matter. The first of them is one
+            // column back and one row up.
+            let near = &dots[cell.saturating_sub(ROWS + 1)..];
             let (dot, _) = (0..TRIES)
                 .map(|_| {
                     let dot = Dot {
@@ -197,6 +199,22 @@ mod tests {
     /// Enough starts to find a rule that only holds by luck.
     const STARTS: std::ops::Range<u64> = 0..200;
 
+    /// The first numbers of SplitMix64 for this seed, as its author published them.
+    #[test]
+    fn chance_is_a_known_and_tested_way_to_shuffle() {
+        let mut chance = Chance(1_234_567);
+        let known = [
+            6_457_827_717_110_365_317_u64,
+            3_203_168_211_198_807_973,
+            9_817_491_932_198_370_423,
+            4_593_380_528_125_082_431,
+        ];
+        for number in known {
+            let share = number as f64 / 2_f64.powi(64);
+            assert!((f64::from(chance.next()) - share).abs() < 1e-7);
+        }
+    }
+
     #[test]
     fn every_start_has_its_own_field_and_its_own_ways() {
         for layer in &LAYERS {
@@ -206,6 +224,54 @@ mod tests {
             assert!(moved > one.len() * 9 / 10, "{}: {moved}", layer.name);
             assert_eq!(layer.way(1), layer.way(1));
             assert_ne!(layer.way(1), layer.way(2));
+        }
+    }
+
+    /// Worked out from the same rules by a second program, so that no rule changes by accident.
+    #[test]
+    fn a_start_always_looks_the_same() {
+        let close = |a: f32, b: f32| (a - b).abs() < 0.002;
+        let dots = LAYERS[1].dots(7);
+        assert_eq!(dots.len(), 85);
+        let known = [
+            (0, [0.320, 0.124, 4.413]),
+            (1, [0.101, 0.282, 3.458]),
+            (30, [2.328, 0.193, 3.265]),
+            // Here the dot one column back and one row up makes the difference.
+            (13, [0.668, 0.671, 4.499]),
+            (84, [5.630, 0.960, 4.200]),
+        ];
+        for (at, [x, y, size]) in known {
+            let dot = &dots[at];
+            let same = close(dot.x, x) && close(dot.y, y) && close(dot.size, size);
+            assert!(same, "{at}: {dot:?}");
+        }
+        let known = [
+            [0.523, -0.764],
+            [-0.002, 0.875],
+            [-0.701, -0.547],
+            [0.860, 0.096],
+            [-1.054, 0.430],
+        ];
+        let way = LAYERS[1].way(7);
+        let mut stops = way.iter().flatten().zip(known.iter().flatten());
+        assert!(stops.all(|(a, b)| close(*a, *b)), "{way:?}");
+    }
+
+    #[test]
+    fn a_distance_counts_cells_in_both_directions() {
+        let dot = |x, y| Dot { x, y, size: 1.0 };
+        let cell = (1.0 / COLUMNS, 1.0 / ROWS as f32);
+        let from = dot(0.5, 0.5);
+        let apart =
+            |right: f32, down: f32| apart(&from, &dot(0.5 + right * cell.0, 0.5 + down * cell.1));
+        for (right, down, expected) in [
+            (0.0, 0.0, 0.0),
+            (1.0, 0.0, 1.0),
+            (0.0, -2.0, 2.0),
+            (3.0, 4.0, 5.0),
+        ] {
+            assert!((apart(right, down) - expected).abs() < 1e-4);
         }
     }
 

@@ -73,6 +73,8 @@ pub fn layer_of(folder: &str) -> Option<Layer> {
         "crates/spotify" | "crates/scrobbler" | "crates/sample" => Layer::Source,
         "crates/ui" => Layer::Interface,
         "crates/stage" => Layer::Stage,
+        // A page for the home screen of the phone. The app has no address for it.
+        "crates/widget" => Layer::Feature,
         "apps/client" | "apps/song-league" => Layer::App,
         "apps/server" | "apps/song-league-server" => Layer::Server,
         _ => return None,

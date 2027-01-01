@@ -59,6 +59,7 @@ dependencies = [
  "analytify-storage",
  "analytify-sync",
  "analytify-ui",
+ "analytify-widget",
  "dioxus",
  "gloo-net 0.8.0",
  "reqwest",
@@ -352,8 +353,20 @@ version = "0.0.1"
 dependencies = [
  "analytify-core",
  "analytify-platform",
+ "analytify-stage",
  "dioxus",
  "qrcodegen",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "analytify-widget"
+version = "0.0.1"
+dependencies = [
+ "analytify-core",
+ "analytify-stage",
+ "analytify-ui",
  "serde",
  "serde_json",
 ]

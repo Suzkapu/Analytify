@@ -217,6 +217,16 @@ Use the [category list](screens.md#settings) for all settings. The [View shortcu
 - keep invitations, requests and decisions available in the app even with push off. Open the related item from a notification and explain if it expired
 - show whether notifications on this device are on, off, denied, unsupported or need repair. Link to device settings if permission was denied
 
+## Home screen widget
+
+The Android app has a widget for the home screen. Someone adds it in **Settings → Appearance** or from the list of widgets on the phone.
+
+- it can be as small as one cell and has no upper limit. Each size has a look of its own: one cover, a line with the first song, a cover with its name, a ranking, a wall of covers, and at the largest sizes also artists and recently played songs
+- it shows the last 4 weeks in the colours and the language of the app, and follows a larger font of the phone with fewer entries instead of cut ones
+- it changes when the app is open. Without a widget on the home screen nothing is written for it
+- signing out empties it, because anyone who sees the home screen sees the songs
+- an iPhone widget can only come inside an iPhone app. It can read the same description of sizes and parts
+
 ## Legal & Privacy
 
 - keep terms and privacy accessible before login and from settings

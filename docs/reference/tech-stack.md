@@ -29,7 +29,7 @@ The maintainer approved this list on 27 December 2026. Every further library sti
 | `webbrowser`, `arboard` | Opening the system browser and the clipboard on Linux |
 | `jni`, `ndk-context` | Clipboard, share menu and back button on Android |
 
-`MainActivity.kt` is a small Kotlin class. Android can only start such a class, everything else is Rust.
+`MainActivity.kt` and `Widget.kt` are small Kotlin classes. Android can only start such classes, everything else is Rust. `Widget.kt` only draws the home screen widget. What it shows at which size is decided in `crates/widget`.
 
 The charts are drawn with RSX and CSS and need no library.
 

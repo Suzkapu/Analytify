@@ -1,8 +1,10 @@
 //! The stage has to refuse what a person could not do, or a test would pass on a broken screen.
 
-use analytify_core::{Capabilities, Date, Moment, MusicSource, Pending, Period, SourceError};
+use analytify_core::{
+    Capabilities, Date, Moment, MusicSource, Obstacle, Pending, Period, SourceError,
+};
 use analytify_stage::{
-    Page, Shelf, Stage, artist, everything, note, open_app, play, playlist, ranking, song,
+    Key, Page, Shelf, Stage, artist, everything, note, open_app, play, playlist, ranking, song,
 };
 use analytify_ui::{Confirm, LoadState, SaveCopy, SearchField, use_load, use_ui};
 use dioxus::{history::History, prelude::*};
@@ -19,7 +21,10 @@ fn controls() -> Element {
         button { "aria-label": "Second", onclick: move |_| note("second"), "Twin" }
         button { "Deaf" }
         SearchField { label: "Search", value: text(), oninput: move |t| text.set(t) }
-        form { onsubmit: move |_| note(format!("sent {text}")),
+        form { onsubmit: move |event| {
+                event.prevent_default();
+                note(format!("sent {text}"));
+            },
             button { r#type: "submit", disabled: text.read().is_empty(), "Send" }
         }
         button { onclick: move |_| asking.set(true), "Ask" }
@@ -434,4 +439,174 @@ fn wait<T>(answer: Pending<T>) -> Result<T, SourceError> {
         std::task::Poll::Ready(value) => value,
         std::task::Poll::Pending => panic!("a shelf that is not slow answers at once"),
     }
+}
+
+/// Everything that happens on a page without anybody pressing something.
+fn happenings() -> Element {
+    rsx! {
+        a { onclick: |event| {
+            let plain = event.modifiers().is_empty();
+            note(format!("{plain} {:?}", event.trigger_button()))
+        }, href: "https://music.example", "Way" }
+        section {
+            "aria-label": "Part",
+            onanimationend: |event| note(event.animation_name()),
+            onvisible: |event| note(format!("seen {:?}", event.is_intersecting().ok())),
+            onfocus: |_| note("focus"),
+            onkeydown: |event| note(event.key().to_string()),
+            onmounted: |event| async move {
+                let place = event.get_client_rect().await.ok();
+                note(format!("{:?}", place.map(|p| [p.min_x(), p.min_y(), p.width(), p.height()])));
+            },
+        }
+        img { onerror: |_| note("broken") }
+    }
+}
+
+#[test]
+fn a_page_hears_what_nobody_presses() {
+    let mut page = Stage::new(happenings, &Shelf::default()).open();
+    assert_eq!(page.notes(), ["None"]);
+    page.press("Way");
+    page.press_with_control("Way");
+    page.press_with_the_wheel("Way");
+    let main = "true Some(Primary)";
+    let expected = [main, "false Some(Primary)", "true Some(Auxiliary)"];
+    assert_eq!(page.notes(), expected);
+    page.animation_ends("section", "fade");
+    page.comes_into_view("section");
+    page.leaves_the_view("section");
+    page.tab_to("section");
+    assert_eq!(page.focused(), "Part");
+    page.press_key("section", Key::Escape);
+    page.picture_breaks("img");
+    assert_eq!(
+        page.notes(),
+        [
+            "fade",
+            "seen Some(true)",
+            "seen Some(false)",
+            "focus",
+            "Escape",
+            "broken"
+        ]
+    );
+}
+
+#[test]
+fn an_element_has_a_place_if_the_test_says_so() {
+    let page = Stage::new(happenings, &Shelf::default()).placed([1.0, 2.0, 30.0, 4.0]);
+    assert_eq!(page.open().notes(), ["Some([1.0, 2.0, 30.0, 4.0])"]);
+}
+
+#[test]
+fn nothing_happens_where_nobody_listens() {
+    let refuses = |act: fn(&mut Page)| {
+        let mut page = Stage::new(happenings, &Shelf::default()).open();
+        page.notes();
+        let refused = catch_unwind(AssertUnwindSafe(|| act(&mut page))).is_err();
+        assert!(page.notes().is_empty(), "it happened all the same");
+        refused
+    };
+    assert!(refuses(|page| page.animation_ends("img", "fade")));
+    assert!(refuses(|page| page.comes_into_view("img")));
+    assert!(refuses(|page| page.tab_to("img")));
+    assert!(refuses(|page| page.press_key("img", Key::Escape)));
+    assert!(refuses(|page| page.picture_breaks("section")));
+    assert!(refuses(|page| page.picture_breaks("video")));
+}
+
+#[test]
+fn a_copy_can_be_held_back_and_interrupted() {
+    let shelf = Shelf::default().holds_back("b", Obstacle::Podcast);
+    let (a, b) = (song("a", &[]), song("b", &[]));
+    assert_eq!(
+        (shelf.obstacle(&a), shelf.obstacle(&b)),
+        (None, Some(Obstacle::Podcast))
+    );
+    let made = wait(shelf.create_playlist("Mine")).unwrap();
+    assert_eq!(made.url.as_deref(), Some("https://music.example/Mine"));
+    assert_eq!(
+        wait(shelf.add_to_playlist(&made.id, std::slice::from_ref(&a))),
+        Ok(())
+    );
+    shelf.fails(SourceError::Failed);
+    let failed = Err(SourceError::Failed);
+    assert_eq!(wait(shelf.add_to_playlist(&made.id, &[a])), failed);
+    shelf.fails(None);
+    // What failed did not arrive.
+    assert_eq!(wait(shelf.playlist_length(&made.id)), Ok(1));
+    let other = wait(shelf.create_playlist("Other")).unwrap();
+    assert_eq!(wait(shelf.playlist_length(&other.id)), Ok(0));
+}
+
+#[test]
+fn an_element_that_was_replaced_has_another_number() {
+    fn screen() -> Element {
+        let mut version = use_signal(|| 0);
+        let mut text = use_signal(|| 0);
+        rsx! {
+            for version in [version()] {
+                p { key: "{version}", title: "{text}" }
+            }
+            b { "Fixed" }
+            button { onclick: move |_| text += 1, "Change" }
+            button { onclick: move |_| version += 1, "Replace" }
+        }
+    }
+    let mut page = Stage::new(screen, &Shelf::default()).open();
+    let first = page.one("p").number();
+    assert!(first.is_some());
+    assert_eq!(page.one("b").number(), None);
+    page.press("Change");
+    assert_eq!(
+        (page.one("p").get("title"), page.one("p").number()),
+        ("1", first)
+    );
+    page.press("Replace");
+    assert_ne!(page.one("p").number(), first);
+}
+
+#[test]
+fn a_page_that_the_browser_would_load_anew_fails_the_test() {
+    fn screen() -> Element {
+        rsx! {
+            a { href: "/next", onclick: |_| (), "Careless" }
+            a { href: "/next", onclick: |event| event.prevent_default(), "Careful" }
+            a { href: "https://music.example", onclick: |_| (), "Away" }
+            button { onclick: |_| (), "Button" }
+            form { onsubmit: |_| (), button { r#type: "submit", "Send" } }
+        }
+    }
+    let fails = |act: fn(&mut Page)| {
+        let mut page = Stage::new(screen, &Shelf::default()).open();
+        catch_unwind(AssertUnwindSafe(|| act(&mut page))).is_err()
+    };
+    assert!(fails(|page| page.press("Careless")));
+    assert!(fails(|page| page.submit("Send")));
+    assert!(!fails(|page| page.press("Careful")));
+    assert!(!fails(|page| page.press("Away")));
+    // The other way round, the browser has to open the new tab.
+    assert!(!fails(|page| page.press_with_control("Careless")));
+    assert!(fails(|page| page.press_with_control("Careful")));
+    assert!(fails(|page| page.press_with_the_wheel("Button")));
+}
+
+#[test]
+fn slow_answers_can_arrive_one_after_another() {
+    let shelf = Shelf::default().with(playlist("One"), &[]);
+    shelf.is_slow(true);
+    let look = |answer: &mut Pending<usize>| {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        answer.as_mut().poll(&mut context).is_ready()
+    };
+    let copy = shelf.create_playlist("Mine");
+    let mut first = shelf.playlist_length("0");
+    assert!(!look(&mut first));
+    shelf.lets_through();
+    let mut second = shelf.playlist_length("0");
+    assert!(look(&mut first) && !look(&mut second));
+    assert_eq!(wait(copy).unwrap().id, "0");
+    shelf.is_slow(false);
+    assert!(look(&mut second));
 }

@@ -246,6 +246,88 @@ pub fn leave_app() {
     });
 }
 
+/// The class that draws the widget, see `apps/client/android/widget`.
+const WIDGET: &str = "dev.dioxus.main.Widget";
+
+/// Hands `work` the part of Android that looks after widgets, and the name of ours.
+fn with_widgets<T>(
+    work: impl FnOnce(&mut Env, &JObject, &JObject) -> jni::errors::Result<T>,
+) -> Option<T> {
+    with_screen(|env, screen| {
+        let widgets = env
+            .call_static_method(
+                jni_str!("android/appwidget/AppWidgetManager"),
+                jni_str!("getInstance"),
+                jni_sig!("(Landroid/content/Context;)Landroid/appwidget/AppWidgetManager;"),
+                &[JValue::Object(screen)],
+            )?
+            .l()?;
+        let class = env.new_string(WIDGET)?;
+        let name = env.new_object(
+            jni_str!("android/content/ComponentName"),
+            jni_sig!("(Landroid/content/Context;Ljava/lang/String;)V"),
+            &[JValue::Object(screen), JValue::Object(&class)],
+        )?;
+        work(env, &widgets, &name)
+    })
+}
+
+/// Not every home screen lets an app offer its widget.
+pub fn can_add_widget() -> bool {
+    let can = with_widgets(|env, widgets, _| {
+        let can = env.call_method(
+            widgets,
+            jni_str!("isRequestPinAppWidgetSupported"),
+            jni_sig!("()Z"),
+            &[],
+        )?;
+        can.z()
+    });
+    can.unwrap_or(false)
+}
+
+/// Android asks where the widget should go. Says whether it did ask.
+pub fn add_widget() -> bool {
+    let asked = with_widgets(|env, widgets, name| {
+        let (none, nothing) = (JObject::null(), JObject::null());
+        let asked = env.call_method(
+            widgets,
+            jni_str!("requestPinAppWidget"),
+            jni_sig!(
+                "(Landroid/content/ComponentName;Landroid/os/Bundle;Landroid/app/PendingIntent;)Z"
+            ),
+            &[
+                JValue::Object(name),
+                JValue::Object(&none),
+                JValue::Object(&nothing),
+            ],
+        )?;
+        asked.z()
+    });
+    asked.unwrap_or(false)
+}
+
+/// Tells the widget that there is something new in its folder.
+pub fn redraw_widget() {
+    with_screen(|env, screen| {
+        let intent = env.new_object(jni_str!("android/content/Intent"), jni_sig!("()V"), &[])?;
+        let class = env.new_string(WIDGET)?;
+        env.call_method(
+            &intent,
+            jni_str!("setClassName"),
+            jni_sig!("(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;"),
+            &[JValue::Object(screen), JValue::Object(&class)],
+        )?;
+        env.call_method(
+            screen,
+            jni_str!("sendBroadcast"),
+            jni_sig!("(Landroid/content/Intent;)V"),
+            &[JValue::Object(&intent)],
+        )?;
+        Ok(())
+    });
+}
+
 /// The address another app opened Analytify with, for example the browser after the sign-in.
 /// Each one is handed out once.
 fn opened_with() -> Option<String> {

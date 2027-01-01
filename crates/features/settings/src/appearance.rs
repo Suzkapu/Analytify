@@ -1,4 +1,4 @@
-use crate::screen::Section;
+use crate::{screen::Section, widget::WidgetSettings};
 use analytify_ui::{
     Background, CompareStart, Density, Dropdown, Feature, Glass, Language, Layout, Palette, PerRow,
     Segmented, Switch, highlight_label, per_row_label, use_ui,
@@ -136,6 +136,7 @@ pub fn AppearanceSettings() -> Element {
             AppearancePanel {}
         }
         GlassSettings {}
+        WidgetSettings {}
         Section { title: l.t("Sprache", "Language"), scope: device,
             Segmented {
                 label: l.t("Sprache", "Language"),

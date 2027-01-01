@@ -112,6 +112,12 @@ impl Node {
         self.events.iter().any(|e| e == event)
     }
 
+    /// Stays the same for as long as a page keeps this element. A new number means that it was
+    /// replaced by another one, and whatever a person typed there is gone.
+    pub fn number(&self) -> Option<usize> {
+        self.id.map(|id| id.0)
+    }
+
     /// How many of these elements report an event.
     pub fn listeners(&self, selector: &str, event: &str) -> usize {
         let reports = |node: &&&Node| node.hears(event);

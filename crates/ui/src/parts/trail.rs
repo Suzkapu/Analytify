@@ -34,15 +34,16 @@ impl Pages {
             return None;
         };
         let left = self.0[from].clone();
+        if left == page {
+            return None;
+        }
         let earlier = self.0[..from].iter().rposition(|p| p == page);
         let step = match step {
-            None if left == page => return None,
             None if from > 0 && earlier == Some(from - 1) => Step::Back,
             None => Step::Open,
             Some(step) => step,
         };
         match step {
-            Step::Open | Step::Replace if left == page => return None,
             Step::Open => self.0.push(page.into()),
             Step::Replace => self.0[from] = page.into(),
             Step::Back => {
@@ -213,9 +214,19 @@ mod tests {
     }
 
     #[test]
+    fn the_browser_can_lead_on_from_the_first_page() {
+        let mut pages = Pages::default();
+        pages.arrive("/stats", None);
+        assert_eq!(pages.arrive("/playlists", None), moved(0, 1, false));
+        assert_eq!(pages.previous(), Some("/stats"));
+    }
+
+    #[test]
     fn staying_on_a_page_changes_nothing() {
         let mut pages = Pages::default();
         pages.arrive("/stats", None);
+        assert_eq!(pages.arrive("/stats", Some(Step::Open)), None);
+        assert_eq!(pages.previous(), None);
         assert_eq!(pages.arrive("/stats", None), None);
         assert_eq!(pages.arrive("/stats", Some(Step::Back)), None);
         assert_eq!(pages.previous(), None);

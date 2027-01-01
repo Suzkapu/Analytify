@@ -13,7 +13,10 @@ use analytify_platform::{
 use analytify_stage::{Page, open_app};
 use analytify_storage::contract::now as wait;
 use serde_json::{Value, json};
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 pub const CLIENT: &str = "0123456789abcdef0123456789abcdef";
 /// Without a device every number is the same, so this is what each sign-in has to bring back.
@@ -29,6 +32,8 @@ pub struct World {
     sent: RefCell<Vec<String>>,
     /// Answers in place of the usual ones, by the start of what is asked.
     instead: RefCell<Vec<(String, Reply)>>,
+    /// Whether covers stay on their way until `let_go`.
+    pub slow_covers: Cell<bool>,
 }
 
 fn link(kind: &str, id: &str) -> Value {
@@ -93,6 +98,7 @@ impl World {
             asked: RefCell::default(),
             sent: RefCell::default(),
             instead: RefCell::default(),
+            slow_covers: Cell::default(),
         });
         let here = world.clone();
         pretend::answer_with(move |request| here.answer(request));
@@ -128,9 +134,30 @@ impl World {
         both.map(|(_, sent)| sent.clone()).collect()
     }
 
+    /// What a test wants to be answered here.
+    fn instead(&self, asked: &str) -> Option<Reply> {
+        let instead = self.instead.borrow();
+        let found = instead
+            .iter()
+            .find(|(start, _)| format!("{asked}$").starts_with(start));
+        found.map(|(_, reply)| reply.clone())
+    }
+
     fn answer(&self, request: &Request) -> Reply {
         if let Some(path) = request.url.strip_prefix(WEBSITE) {
             return self.ask_office(request, path);
+        }
+        if request.url.starts_with("https://i.example/") {
+            // Covers are public, so nobody has to show who they are.
+            assert_eq!(request.key, None);
+            let asked = format!("PICTURE {}", request.url);
+            let reply = self.instead(&asked).expect("a cover for this test");
+            self.asked.borrow_mut().push(asked);
+            self.sent.borrow_mut().push(String::new());
+            if self.slow_covers.get() {
+                pretend::hold("i.example");
+            }
+            return reply;
         }
         let token = request.url == "https://accounts.spotify.com/api/token";
         let asked = if token {
@@ -143,12 +170,8 @@ impl World {
         };
         self.asked.borrow_mut().push(asked.clone());
         self.sent.borrow_mut().push(request.body.clone());
-        let instead = self.instead.borrow();
-        if let Some((_, reply)) = instead
-            .iter()
-            .find(|(start, _)| format!("{asked}$").starts_with(start))
-        {
-            return reply.clone();
+        if let Some(reply) = self.instead(&asked) {
+            return reply;
         }
         if token {
             return self::token("user-top-read");

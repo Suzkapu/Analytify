@@ -1,0 +1,38 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="widget_description">Your top songs, with more room also artists and recently played songs</string>
+    <string name="widget_empty">Open Analytify to see your top songs here</string>
+    <dimen name="widget_corner">24dp</dimen>
+
+    <style name="WidgetTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="WidgetDetail" parent="WidgetTitle">
+        <item name="android:layout_marginTop">1dp</item>
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+    <style name="WidgetRank" parent="WidgetTitle">
+        <item name="android:layout_width">18dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetTexts">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="WidgetPicture">
+        <item name="android:layout_width">34dp</item>
+        <item name="android:layout_height">34dp</item>
+        <item name="android:layout_marginEnd">9dp</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+</resources>

@@ -6,6 +6,7 @@ use crate::{
     provider,
     session::{Phase, Session, SpotifyAnswer},
     shell::place_of,
+    widget::use_widget,
 };
 use analytify_core::Source;
 use analytify_platform::{self as platform, Store};
@@ -122,6 +123,7 @@ fn Features() -> Element {
 pub fn WithSession() -> Element {
     let trail = Trail::provide();
     let session = Session::provide();
+    use_widget(session);
     #[cfg(feature = "mobile")]
     crate::native::use_back_button();
     let ui = use_ui();
