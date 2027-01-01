@@ -1,5 +1,8 @@
 # cargo-mutants breaks one rule at a time and expects a test to notice.
 # Pages count as well. They were left out once, and nobody saw that no test used them.
+# A broken rule can make every test do more work, such as drawing a widget nobody asked for. Those
+# tests still fail, but need more than the 20 seconds that cargo-mutants allows on its own.
+minimum_test_timeout = 120
 exclude_re = [
     # Starts other programs. The check "No new line without a test" does nothing else, and without
     # their numbers it names every file as untested.
