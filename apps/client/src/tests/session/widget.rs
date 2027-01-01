@@ -349,6 +349,17 @@ fn the_settings_choose_what_it_shows() {
     assert_eq!(lists(&asked, "top/"), 0, "{asked:?}");
 }
 
+/// Genres come from the artists, but one can be wanted without the other.
+#[test]
+fn artists_come_without_genres() {
+    let _world = World::new();
+    with_widget();
+    let mut page = signed_in();
+    open_settings(&mut page, "Appearance");
+    page.press("Top genres");
+    assert!(views().contains(&"Artists-FourWeeks".into()));
+}
+
 #[test]
 fn plays_that_nobody_wants_to_see_stay_away() {
     let world = World::new();

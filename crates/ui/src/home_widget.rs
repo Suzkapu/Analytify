@@ -120,6 +120,25 @@ mod tests {
     }
 
     #[test]
+    fn songs_only_step_in_for_nothing_at_all() {
+        for kept in WidgetList::ALL {
+            let mut choice = HomeWidget::default();
+            for list in WidgetList::ALL {
+                choice.show(list, list == kept);
+            }
+            assert_eq!(choice.lists(), [kept]);
+        }
+    }
+
+    #[test]
+    fn every_list_has_a_name() {
+        let names = WidgetList::ALL.map(|list| list.name(Language::En));
+        let wanted = ["Top songs", "Top artists", "Top genres", "Last played"];
+        assert_eq!(names, wanted);
+        assert_eq!(WidgetList::Plays.name(Language::De), "Zuletzt gehört");
+    }
+
+    #[test]
     fn one_list_always_stays() {
         let mut choice = HomeWidget::default();
         for list in WidgetList::ALL {

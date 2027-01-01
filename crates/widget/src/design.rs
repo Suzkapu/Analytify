@@ -213,7 +213,6 @@ impl Builder<'_> {
                     .join(", "),
             ),
             pictures: row.pictures,
-            chart: row.chart,
             round: row.round,
             ..Part::new(kind)
         })

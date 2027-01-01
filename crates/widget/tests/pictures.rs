@@ -102,6 +102,7 @@ fn the_text_for_android_leaves_out_what_is_empty() {
     let chart = &json["views"][6]["designs"][0]["parts"][0]["chart"];
     assert_eq!(chart["donut"].as_array().unwrap().len(), 3);
     assert!(text.contains(r#""chart":{"bar":"#) && text.contains(r#""chart":{"ring":"#));
+    assert!(text.contains(r#""round":true"#) && text.contains(r#""logo":true"#));
     assert!(!json["pictures"][0].as_str().unwrap().is_empty());
 }
 

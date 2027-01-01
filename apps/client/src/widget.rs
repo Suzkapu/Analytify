@@ -88,9 +88,10 @@ async fn music(
         sample,
     };
     for &period in periods {
-        // The newest saved day that is at least a week old.
-        let mut days = source.ranking_dates(period).into_iter();
-        let before = days.rfind(|day| can.saved_rankings && *day <= today.plus(-7));
+        let before = can
+            .saved_rankings
+            .then(|| a_week_before(&source.ranking_dates(period), today))
+            .flatten();
         if wants(WidgetList::Songs) {
             let get = |day| source.top_songs(period, day);
             music.songs.extend(listed(get, today, before).await);
@@ -112,6 +113,12 @@ async fn music(
         WidgetList::Plays => music.log.is_some(),
     };
     arrived.then_some(music)
+}
+
+/// The newest saved day that is at least a week old. The days come oldest first.
+fn a_week_before(days: &[Date], today: Date) -> Option<Date> {
+    let old = days.iter().rfind(|day| **day <= today.plus(-7));
+    old.copied()
 }
 
 async fn listed<T>(
@@ -202,4 +209,19 @@ async fn load(url: String) -> Option<Vec<u8>> {
     };
     let (status, text) = ask(request).await?;
     (status == 200).then(|| text.into_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::a_week_before;
+    use analytify_core::Date;
+
+    #[test]
+    fn a_comparison_reaches_back_a_whole_week() {
+        let may = |day| Date::new(2026, 5, day);
+        let saved = [1, 6, 7, 8, 14].map(may);
+        assert_eq!(a_week_before(&saved, may(14)), Some(may(7)));
+        assert_eq!(a_week_before(&saved[3..], may(14)), None);
+        assert_eq!(a_week_before(&[], may(14)), None);
+    }
 }

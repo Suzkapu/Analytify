@@ -192,6 +192,57 @@ fn arrows_say_who_climbed_and_fell() {
 }
 
 #[test]
+fn artists_climb_and_genres_have_places_too() {
+    let mut music = full();
+    let mut before = artists(6);
+    before.swap(0, 1);
+    before.swap(2, 5);
+    music.artists[0].earlier = Some(ranking(today().plus(-7), before));
+    let widget = draw(&music);
+    let rows = shown(&widget, "Artists-FourWeeks", (276, 280));
+    assert_eq!(rows[1], "Hero 1. Lina Nord / ↑ 1 11");
+    assert_eq!(rows[3], "Row 2. Ole Quast / ↓ 1 12");
+    assert_eq!(rows[4], "Row 3. Ria Bö / ↑ 3 13");
+    assert_eq!(rows[8], "Row 7. Jon / New 17");
+    let rows = shown(&widget, "Genres-FourWeeks", (276, 280));
+    assert_eq!(rows[3], "Row 2. Pop / 29 %");
+}
+
+/// Android looks for the text that can be touched and gives up if there is none.
+#[test]
+fn what_can_be_touched_has_a_text() {
+    let widget = draw(&full());
+    let designs = widget.views.iter().flat_map(|v| &v.designs);
+    for part in designs.flat_map(|d| all(&d.parts)) {
+        assert!(part.turn.is_none() || part.title.is_some(), "{part:?}");
+        assert!(part.span.is_none() || part.detail.is_some(), "{part:?}");
+        let tile = part.kind == Kind::Tile;
+        let more = part.detail.is_some() || part.label.is_some() || part.rank.is_some();
+        assert!(!(tile && more), "{part:?}");
+    }
+}
+
+#[test]
+fn a_short_list_leads_to_the_whole_one() {
+    let widget = draw(&full());
+    let most = all(&at(view(&widget, "Songs-OneYear"), 534, 645).parts);
+    let below = most.iter().filter(|part| part.kind == Kind::Subheading);
+    let below: Vec<_> = below.map(|part| part.turn.as_deref()).collect();
+    let wanted = ["Artists-OneYear", "Genres-OneYear", "Plays"];
+    assert_eq!(below, wanted.map(Some));
+}
+
+#[test]
+fn two_known_days_are_enough_for_a_chart() {
+    let music = Music {
+        log: Some(log(&[(14, 3), (13, 1)], 12)),
+        ..full()
+    };
+    let widget = draw(&music);
+    assert!(has(at(view(&widget, "Plays"), 276, 280), Kind::Day));
+}
+
+#[test]
 fn without_the_highlight_all_places_look_the_same() {
     let prefs = choose(|prefs| prefs.highlight_first = false);
     let widget = widget(&full(), &prefs, Language::En).unwrap();
