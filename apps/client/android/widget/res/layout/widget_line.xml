@@ -10,9 +10,12 @@
         android:layout_height="46dp" />
     <LinearLayout style="@style/WidgetTexts">
         <TextView
+            android:id="@+id/widget_label"
+            style="@style/WidgetDetail"
+            android:fontFamily="sans-serif-medium" />
+        <TextView
             android:id="@+id/widget_title"
-            style="@style/WidgetTitle"
-            android:maxLines="2" />
+            style="@style/WidgetTitle" />
         <TextView
             android:id="@+id/widget_detail"
             style="@style/WidgetDetail" />

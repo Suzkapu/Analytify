@@ -1,7 +1,8 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="0dp"
-    android:layout_weight="1"
+    android:layout_height="42dp"
+    android:id="@+id/widget_open"
+    android:minHeight="42dp"
     android:gravity="center_vertical"
     android:orientation="horizontal">
     <TextView
@@ -19,4 +20,9 @@
             android:id="@+id/widget_detail"
             style="@style/WidgetDetail" />
     </LinearLayout>
+    <TextView
+        android:id="@+id/widget_label"
+        style="@style/WidgetDetail"
+        android:layout_width="wrap_content"
+        android:layout_marginStart="6dp" />
 </LinearLayout>

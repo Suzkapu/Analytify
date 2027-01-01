@@ -183,7 +183,17 @@ widget_edges() {
   adb shell cat /data/local/tmp/screen.xml | tr '>' '\n' | grep -F 'resource-id="android:id/background"' \
     | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tail -1 | tr -c '0-9\n' ' ' || true
 }
+# A touch on the widget leads into the app.
+app_comes_up() {
+  for _ in $(seq 10); do
+    sleep 1
+    if adb shell dumpsys activity activities | grep ResumedActivity | grep -q "$app"; then return; fi
+  done
+  echo "The touch on the widget did not open the app: $1" >&2
+  return 1
+}
 # The app asks Android for the widget, the home screen draws it, and it shows more once it is larger.
+# Touches change the period and the list without the app.
 home_screen_has_a_widget() {
   local left top right bottom
   adb shell input tap $(find_text "More")
@@ -214,12 +224,31 @@ home_screen_has_a_widget() {
   adb shell input swipe $(((left + right) / 2)) "$bottom" $(((left + right) / 2)) $((bottom + 700)) 1500
   sleep 2
   picture widget-larger
-  find_text 'text="Top artists"'
   adb shell input keyevent HOME
-  # A touch opens the app.
   adb shell input tap $(find_text 'text="Aurora, Slowly"')
-  sleep 2
-  adb shell dumpsys activity activities | grep ResumedActivity | grep -q "$app"
+  app_comes_up "the first place"
+  adb shell input keyevent HOME
+  adb shell input tap $(find_text '4 weeks, touch for the next period"')
+  find_text '6 months, touch for the next period"'
+  picture widget-period
+  # A row of the list, which is a different kind of touch for Android.
+  adb shell input tap $(find_text "text=\"2\" resource-id=\"$app:id/widget_rank\"")
+  app_comes_up "a row"
+  adb shell input keyevent HOME
+  adb shell input tap $(find_text 'content-desc="Top songs, touch for the next list"')
+  for _ in $(seq 10); do
+    sleep 1
+    # The same words can also stand lower, over a short list.
+    top=$(place_of 'content-desc="Top artists, touch for the next list"')
+    bottom=$(place_of '6 months, touch for the next period"')
+    if [ "$top" -gt 0 ] && [ $((top - bottom)) -ge -20 ] && [ $((top - bottom)) -le 20 ]; then break; fi
+    top=0
+  done
+  picture widget-list
+  if [ "$top" = 0 ]; then
+    echo "The touch on the heading did not show the next list." >&2
+    return 1
+  fi
 }
 report() {
   picture last

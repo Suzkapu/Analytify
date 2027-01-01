@@ -17,8 +17,7 @@
             android:fontFamily="sans-serif-medium" />
         <TextView
             android:id="@+id/widget_title"
-            style="@style/WidgetTitle"
-            android:textSize="15sp" />
+            style="@style/WidgetTitle" />
         <TextView
             android:id="@+id/widget_detail"
             style="@style/WidgetDetail" />

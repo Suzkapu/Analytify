@@ -1,6 +1,7 @@
 use crate::screen::Section;
+use analytify_core::Period;
 use analytify_platform::{self as platform, Store};
-use analytify_ui::use_ui;
+use analytify_ui::{Segmented, Switch, WidgetList, use_ui};
 use dioxus::prelude::*;
 
 /// Noted once someone asks for the widget. The app then fills it while the person still looks for a
@@ -17,13 +18,40 @@ pub fn WidgetSettings() -> Element {
     if !offered {
         return rsx! {};
     }
+    let mut prefs = ui.prefs;
+    let widget = prefs.read().widget.clone();
+    let genres = ui.source.read().capabilities().genres;
+    let mut lists = WidgetList::ALL.to_vec();
+    lists.retain(|list| genres || *list != WidgetList::Genres);
+    let mut shown = widget.lists();
+    shown.retain(|list| lists.contains(list));
     rsx! {
         Section { title: "Widget", scope: l.t("Startbildschirm", "Home screen"),
             p {
                 {l.t(
-                    "Zeigt deine Top-Songs, je nach Größe auch Artists und zuletzt gehörte Songs. Halte das Widget gedrückt, um die Größe zu ändern. Es aktualisiert sich, wenn du Analytify öffnest, und leert sich beim Abmelden.",
-                    "Shows your top songs, and with more room also artists and recently played songs. Hold the widget to change its size. It updates when you open Analytify and empties when you sign out.",
+                    "Halte das Widget gedrückt, um die Größe zu ändern. Seine Überschrift wechselt beim Antippen zur nächsten Liste, der Zeitraum zum nächsten. Ein Song oder Artist öffnet sich in Spotify, alles andere in Analytify. Pfeile vergleichen mit der Woche davor, sobald ein Tag gespeichert ist. Es aktualisiert sich, wenn du Analytify öffnest, und leert sich beim Abmelden.",
+                    "Hold the widget to change its size. A touch on its heading shows the next list, and one on the period the next period. A song or artist opens in Spotify, everything else in Analytify. Arrows compare with the week before, once a day is saved. It updates when you open Analytify and empties when you sign out.",
                 )}
+            }
+            h3 { {l.t("Was es zeigt", "What it shows")} }
+            for list in lists {
+                Switch {
+                    key: "{list:?}",
+                    label: list.name(l),
+                    hint: if shown == [list] { l.t("Eine Liste bleibt immer", "One list always stays") } else { "" },
+                    checked: shown.contains(&list),
+                    disabled: shown == [list],
+                    onchange: move |on| prefs.write().widget.show(list, on),
+                }
+            }
+            if shown.iter().any(|list| *list != WidgetList::Plays) {
+                h3 { {l.t("Zeitraum zu Beginn", "Period to start with")} }
+                Segmented {
+                    label: l.t("Zeitraum zu Beginn", "Period to start with"),
+                    options: Period::ALL.map(|period| (period, l.period(period).to_string())).to_vec(),
+                    value: widget.period,
+                    onchange: move |period| prefs.write().widget.period = period,
+                }
             }
             button {
                 r#type: "button",

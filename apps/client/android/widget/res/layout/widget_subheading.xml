@@ -2,6 +2,4 @@
     android:id="@+id/widget_title"
     style="@style/WidgetTitle"
     android:gravity="center_vertical"
-    android:layout_marginBottom="5dp"
-    android:layout_marginTop="5dp"
-    android:minHeight="18dp" />
+    android:minHeight="28dp" />
