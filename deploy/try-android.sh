@@ -228,14 +228,18 @@ home_screen_has_a_widget() {
   adb shell input tap $(find_text 'text="Aurora, Slowly"')
   app_comes_up "the first place"
   adb shell input keyevent HOME
-  adb shell input tap $(find_text '4 weeks, touch for the next period"')
+  # The upper right corner, well away from the words. A finger is rarely more exact.
+  find_text '4 weeks, touch for the next period"'
+  read -r left top right bottom <<< "$(widget_edges)"
+  adb shell input tap $((right - 15)) $((top + 15))
   find_text '6 months, touch for the next period"'
   picture widget-period
   # A row of the list, which is a different kind of touch for Android.
   adb shell input tap $(find_text "text=\"2\" resource-id=\"$app:id/widget_rank\"")
   app_comes_up "a row"
   adb shell input keyevent HOME
-  adb shell input tap $(find_text 'content-desc="Top songs, touch for the next list"')
+  find_text 'content-desc="Top songs, touch for the next list"'
+  adb shell input tap $((left + 15)) $((top + 15))
   for _ in $(seq 10); do
     sleep 1
     # The same words can also stand lower, over a short list.

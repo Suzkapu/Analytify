@@ -2,4 +2,6 @@
     android:id="@+id/widget_title"
     style="@style/WidgetTitle"
     android:gravity="center_vertical"
-    android:minHeight="28dp" />
+    android:layout_marginTop="-12dp"
+    android:minHeight="40dp"
+    android:paddingTop="12dp" />

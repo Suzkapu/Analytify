@@ -127,6 +127,38 @@ fn lists_only_stand_in_frames() {
     }
 }
 
+/// The words of a heading are small, and a finger is not. Clear areas over them reach to the edges of the
+/// widget and take the touches, so that nothing looks larger.
+#[test]
+fn a_finger_hits_every_heading() {
+    for (frame, areas) in [
+        ("card", &["turn", "span"][..]),
+        ("card_list", &["turn", "span"]),
+        ("card_split", &["turn", "span"]),
+        ("card_columns", &["turn", "span", "right"]),
+    ] {
+        let layout = layout(frame);
+        // What comes last in a frame lies on top of the rest.
+        let (_, top) = layout.rsplit_once("<LinearLayout").unwrap();
+        assert!(top.contains("android:layout_width=\"match_parent\""));
+        assert!(top.contains("android:layout_height=\"48dp\""), "{frame}");
+        assert!(!top.contains("padding") && !top.contains("margin"));
+        let found = top.split("@+id/widget_touch_").skip(1);
+        let found: Vec<_> = found.map(|rest| rest.split('"').next().unwrap()).collect();
+        assert_eq!(found, areas, "{frame}");
+    }
+    // This one reaches over the end of the list above it instead.
+    let heading = layout("subheading");
+    assert!(heading.contains("android:minHeight=\"40dp\""));
+    assert!(heading.contains("android:layout_marginTop=\"-12dp\""));
+    assert!(heading.contains("android:paddingTop=\"12dp\""));
+    let below = layout("card_list");
+    let (_, below) = below.split_once("@+id/widget_below").unwrap();
+    let below = below.split("/>").next().unwrap();
+    assert!(below.contains("android:layout_marginTop=\"-12dp\""));
+    assert!(below.contains("android:paddingTop=\"12dp\""));
+}
+
 /// The class counts how many rows fit, and the sizes in Rust do too.
 #[test]
 fn rows_are_as_high_as_everyone_counts() {
