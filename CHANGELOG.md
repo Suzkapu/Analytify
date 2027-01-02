@@ -2,6 +2,10 @@
 
 What changed for people who use Analytify, newest first. All versions so far are previews. The files are under [Releases](https://github.com/Suzkapu/Analytify/releases).
 
+## 2 January 2027
+
+- The headings and the period on the Android widget are much easier to hit. They look the same, but the area around them reacts too.
+
 ## 1 January 2027
 
 - The widget for the Android home screen has more in it. Lists fill the whole height and can be scrolled, every size says what it shows, and there are charts for your genres and for how much you played each day. Arrows show who climbed or fell.
