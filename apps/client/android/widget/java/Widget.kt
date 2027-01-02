@@ -197,6 +197,13 @@ private class Drawing(private val context: Context) {
         color(views, R.id.widget_surface, "setColorFilter", "surface")
         color(views, R.id.widget_rim, "setColorFilter", "rim")
         opensApp(context, views)
+        // The words are small, so clear areas over them take the touches. They reach to the edges.
+        val headings = (columns.orEmpty().flatten() + parts).filter { it.getString("kind") == "heading" }
+        headings.getOrNull(0)?.let {
+            turns(views, it, "turn", R.id.widget_touch_turn)
+            turns(views, it, "span", R.id.widget_touch_span)
+        }
+        headings.getOrNull(1)?.let { turns(views, it, "turn", R.id.widget_touch_right) }
         if (columns == null) {
             fill(views, parts, more, R.id.widget_parts, R.id.widget_list, R.id.widget_still)
             return views
@@ -275,8 +282,13 @@ private class Drawing(private val context: Context) {
         if (kind == "heading") {
             views.setViewVisibility(R.id.widget_logo, if (part.optBoolean("logo")) View.VISIBLE else View.GONE)
         }
-        turns(views, part, "turn", R.id.widget_title, "title", R.string.widget_turn)
-        turns(views, part, "span", R.id.widget_detail, "detail", R.string.widget_span)
+        for ((way, name, id) in listOf(
+            Triple("turn", "title", R.id.widget_title),
+            Triple("span", "detail", R.id.widget_detail),
+        )) {
+            if (part.has(way)) views.setTextViewText(id, "${part.getString(name)} ›")
+        }
+        if (kind == "subheading") turns(views, part, "turn", R.id.widget_title)
         opens(views, part, kind, listed)
         color(views, R.id.widget_tint, "setColorFilter", "tint")
         val chart = part.optJSONObject("chart")
@@ -296,10 +308,13 @@ private class Drawing(private val context: Context) {
     }
 
     // A touch on a heading shows the next list or period, without the app.
-    private fun turns(views: RemoteViews, part: JSONObject, way: String, id: Int, name: String, hint: Int) {
+    private fun turns(views: RemoteViews, part: JSONObject, way: String, id: Int) {
         if (!part.has(way)) return
-        val text = part.getString(name)
-        views.setTextViewText(id, "$text ›")
+        val (text, hint) = when (way) {
+            "turn" -> Pair(part.getString("title"), R.string.widget_turn)
+            else -> Pair(part.getString("detail"), R.string.widget_span)
+        }
+        views.setViewVisibility(id, View.VISIBLE)
         views.setContentDescription(id, "$text, ${context.getString(hint)}")
         val to = Uri.Builder().scheme("widget").authority("${this.id}").appendPath(start() + part.getString(way)).build()
         val turn = Intent(context, Widget::class.java).setAction(TURN).setData(to)

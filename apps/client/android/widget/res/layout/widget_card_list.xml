@@ -45,6 +45,25 @@
             android:id="@+id/widget_below"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="-12dp"
+            android:paddingTop="12dp"
             android:orientation="vertical" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/widget_touch_turn"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="3"
+            android:visibility="gone" />
+        <FrameLayout
+            android:id="@+id/widget_touch_span"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="2"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>
