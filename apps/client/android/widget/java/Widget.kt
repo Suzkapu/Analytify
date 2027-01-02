@@ -134,6 +134,9 @@ private fun opensApp(context: Context, views: RemoteViews) {
 
 private const val TURN = "turn"
 
+// Clear areas over the headings.
+private val TOUCHES = listOf(R.id.widget_touch_turn, R.id.widget_touch_span, R.id.widget_touch_right)
+
 // The height of a row, as in its layout.
 private const val ROW = 42
 
@@ -197,6 +200,8 @@ private class Drawing(private val context: Context) {
         color(views, R.id.widget_surface, "setColorFilter", "surface")
         color(views, R.id.widget_rim, "setColorFilter", "rim")
         opensApp(context, views)
+        // Android can draw this over another view, whose areas must not stay.
+        for (id in TOUCHES) views.setViewVisibility(id, View.GONE)
         // The words are small, so clear areas over them take the touches. They reach to the edges.
         val headings = (columns.orEmpty().flatten() + parts).filter { it.getString("kind") == "heading" }
         headings.getOrNull(0)?.let {

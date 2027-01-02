@@ -159,6 +159,22 @@ fn a_finger_hits_every_heading() {
     assert!(below.contains("android:paddingTop=\"12dp\""));
 }
 
+/// Android draws a new view over the one before. An area that only the one before needed would otherwise
+/// keep taking touches there and lead to the wrong list.
+#[test]
+fn touch_areas_start_hidden_in_every_drawing() {
+    let class = read("widget/java/Widget.kt");
+    let hidden = class
+        .find("for (id in TOUCHES) views.setViewVisibility(id, View.GONE)")
+        .expect("hidden");
+    assert!(hidden < class.find("turns(views, it,").unwrap());
+    let (_, all) = class.split_once("TOUCHES = listOf(").unwrap();
+    let all = all.split(')').next().unwrap();
+    for area in ["turn", "span", "right"] {
+        assert!(all.contains(&format!("R.id.widget_touch_{area}")), "{area}");
+    }
+}
+
 /// The class counts how many rows fit, and the sizes in Rust do too.
 #[test]
 fn rows_are_as_high_as_everyone_counts() {
